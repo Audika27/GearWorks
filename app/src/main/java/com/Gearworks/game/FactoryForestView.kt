@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
 import kotlin.math.max
 import kotlin.math.min
@@ -58,6 +59,10 @@ class FactoryForestView @JvmOverloads constructor(
         // col runs along the back-right edge, row along the back-left edge.
         private const val GRID = 5
     }
+
+    var onNavigateHero: (() -> Unit)? = null
+    var onNavigateZone: (() -> Unit)? = null
+    var onEnlargeFactory: (() -> Unit)? = null
 
     private val brown = Color.rgb(73, 53, 45)
     private val dark = Color.rgb(39, 33, 32)
@@ -702,6 +707,41 @@ class FactoryForestView @JvmOverloads constructor(
                 imagePaint.alpha = 255
             }
         }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            val scale = min(
+                width.toFloat() / DESIGN_WIDTH,
+                height.toFloat() / DESIGN_HEIGHT
+            )
+            val contentWidth = DESIGN_WIDTH * scale
+            val contentHeight = DESIGN_HEIGHT * scale
+            val offsetX = (width - contentWidth) / 2f
+            val offsetY = (height - contentHeight) / 2f
+
+            val designX = (event.x - offsetX) / scale
+            val designY = (event.y - offsetY) / scale
+
+            // Check HERO button click in bottom menu (X: 476..878, Y: 2868..2982)
+            if (designX in 476f..878f && designY in 2868f..2982f) {
+                onNavigateHero?.invoke()
+                return true
+            }
+
+            // Check ZONE button click in bottom menu (X: 907..1309, Y: 2868..2982)
+            if (designX in 907f..1309f && designY in 2868f..2982f) {
+                onNavigateZone?.invoke()
+                return true
+            }
+
+            // Klik area panel Factory (Y >= 1662f) untuk membuka layar Factory interaktif
+            if (designY in 1662f..2830f) {
+                onEnlargeFactory?.invoke() ?: onNavigateZone?.invoke()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
     }
 
     // (x, y) is the point on the ground where the trunk touches the tile.
