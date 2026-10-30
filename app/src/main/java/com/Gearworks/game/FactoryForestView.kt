@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.view.MotionEvent
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.max
@@ -56,6 +57,8 @@ class FactoryForestView @JvmOverloads constructor(
         // col runs along the back-right edge, row along the back-left edge.
         private const val GRID = 5
     }
+
+    var onEnlargeFactory: (() -> Unit)? = null
 
     private val brown = Color.rgb(73, 53, 45)
     private val dark = Color.rgb(39, 33, 32)
@@ -566,6 +569,29 @@ class FactoryForestView @JvmOverloads constructor(
         } else {
             drawCenteredText(canvas, text, x + w / 2f, y + 98f, 26f, Color.WHITE)
         }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            val scale = min(
+                width.toFloat() / DESIGN_WIDTH,
+                height.toFloat() / DESIGN_HEIGHT
+            )
+            val contentWidth = DESIGN_WIDTH * scale
+            val contentHeight = DESIGN_HEIGHT * scale
+            val offsetX = (width - contentWidth) / 2f
+            val offsetY = (height - contentHeight) / 2f
+
+            val designX = (event.x - offsetX) / scale
+            val designY = (event.y - offsetY) / scale
+
+            // Klik area panel Factory (Y >= 1662f) untuk membuka layar Factory penuh
+            if (designY in 1662f..2830f) {
+                onEnlargeFactory?.invoke()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
     }
 
     private fun drawDrawableFit(
