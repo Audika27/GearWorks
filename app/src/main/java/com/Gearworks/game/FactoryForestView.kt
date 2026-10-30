@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
 import kotlin.math.max
 import kotlin.math.min
@@ -28,6 +29,9 @@ class FactoryForestView @JvmOverloads constructor(
         private const val DESIGN_HEIGHT = 3014f
         private const val ASSET_ROOT = "game/object/"
     }
+
+    var onNavigateHero: (() -> Unit)? = null
+    var onNavigateZone: (() -> Unit)? = null
 
     private val brown = Color.rgb(73, 53, 45)
     private val dark = Color.rgb(39, 33, 32)
@@ -199,7 +203,7 @@ class FactoryForestView @JvmOverloads constructor(
             378f to 1269f,
             485f to 1407f
         )
-        grassPositions.forEachIndexed { index, point ->
+        grassPositions.forEachIndexed { _, point ->
             val bitmap = grassBitmap
             if (bitmap != null) {
                 drawBitmapCover(canvas, bitmap, point.first, point.second, 154f, 138f)
@@ -277,13 +281,13 @@ class FactoryForestView @JvmOverloads constructor(
             drawCenteredText(canvas, "HUTAN AWAL", 251f, 340f, 42f, cream)
         }
 
-        // Coin counter panel.
+        // Coin counter panel (synced with HeroGameState.coins)
         drawPanel(canvas, 665f, 18f, 660f, 205f, dark, brown, 24f)
         coinBitmap?.let {
             drawBitmapFit(canvas, it, 700f, 42f, 100f, 112f)
         } ?: fillCircle(canvas, Color.rgb(241, 193, 55), 749f, 95f, 34f)
         drawText(canvas, "COIN", 815f, 87f, 32f, cream)
-        drawText(canvas, "0", 815f, 151f, 42f, Color.WHITE)
+        drawText(canvas, HeroGameState.coins.toString(), 815f, 151f, 42f, Color.WHITE)
     }
 
     private fun drawFactoryHeader(canvas: Canvas) {
@@ -388,10 +392,16 @@ class FactoryForestView @JvmOverloads constructor(
         fillRect(canvas, brown, 0f, 2837f, DESIGN_WIDTH, 177f)
         fillRect(canvas, parchment, 0f, 2870f, DESIGN_WIDTH, 144f)
 
+        // Equalized 340f navigation boards for HOME, HERO, ZONE (Symmetrical layout)
+        val homeX = 84f
+        val heroX = 507f
+        val zoneX = 930f
+        val navW = 340f
+
         // Use the actual navigation icons and labels when available.
-        drawNavigationItem(canvas, homeIconBitmap, homeLabelBitmap, 70f, 2878f, 230f, "HOME")
-        drawNavigationItem(canvas, heroIconBitmap, heroLabelBitmap, 490f, 2878f, 340f, "HERO")
-        drawNavigationItem(canvas, zoneIconBitmap, zoneLabelBitmap, 930f, 2878f, 340f, "ZONE")
+        drawNavigationItem(canvas, homeIconBitmap, homeLabelBitmap, homeX, 2878f, navW, "HOME", isActive = true)
+        drawNavigationItem(canvas, heroIconBitmap, heroLabelBitmap, heroX, 2878f, navW, "HERO", isActive = false)
+        drawNavigationItem(canvas, zoneIconBitmap, zoneLabelBitmap, zoneX, 2878f, navW, "ZONE", isActive = false)
     }
 
     private fun drawNavigationItem(
@@ -401,9 +411,15 @@ class FactoryForestView @JvmOverloads constructor(
         x: Float,
         y: Float,
         itemWidth: Float,
-        fallback: String
+        fallback: String,
+        isActive: Boolean = false
     ) {
-        drawPanel(canvas, x, y, itemWidth, 93f, dark, brown, 12f)
+        if (isActive) {
+            fillRoundRect(canvas, Color.rgb(213, 160, 86), x, y, itemWidth, 93f, 16f)
+            fillRoundRect(canvas, dark, x + 4f, y + 4f, itemWidth - 8f, 85f, 12f)
+        } else {
+            drawPanel(canvas, x, y, itemWidth, 93f, dark, brown, 12f)
+        }
         if (icon != null) {
             drawBitmapFit(canvas, icon, x + 12f, y + 8f, 75f, 75f)
         }
@@ -412,6 +428,35 @@ class FactoryForestView @JvmOverloads constructor(
         } else {
             drawCenteredText(canvas, fallback, x + itemWidth * 0.62f, y + 58f, 30f, Color.WHITE)
         }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_DOWN) {
+            val scale = min(
+                width.toFloat() / DESIGN_WIDTH,
+                height.toFloat() / DESIGN_HEIGHT
+            )
+            val contentWidth = DESIGN_WIDTH * scale
+            val contentHeight = DESIGN_HEIGHT * scale
+            val offsetX = (width - contentWidth) / 2f
+            val offsetY = (height - contentHeight) / 2f
+
+            val designX = (event.x - offsetX) / scale
+            val designY = (event.y - offsetY) / scale
+
+            // Check HERO button click in bottom menu (X: 507..847, Y: 2850..3014)
+            if (designX in 507f..847f && designY in 2850f..3014f) {
+                onNavigateHero?.invoke()
+                return true
+            }
+
+            // Check ZONE button click in bottom menu (X: 930..1270, Y: 2850..3014)
+            if (designX in 930f..1270f && designY in 2850f..3014f) {
+                onNavigateZone?.invoke()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
     }
 
     // ---------- Asset loading ----------
