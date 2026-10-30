@@ -1,0 +1,120 @@
+package com.Gearworks.game
+
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * GearWorks - Forest world state (data + rules, no drawing).
+ *
+ * Grid coordinates: the island is GRID x GRID tiles. Tile (col, row) has its
+ * center at (col + 0.5, row + 0.5). The view turns those into screen pixels.
+ */
+enum class TreeType { ROUND, PINE }
+
+enum class HeroState { IDLE, WALKING, CHOPPING }
+
+class Tree(val col: Int, val row: Int, val type: TreeType) {
+    // Tweak these to balance the game.
+    val maxHp: Int = if (type == TreeType.ROUND) 4 else 3
+    val woodYield: Int = if (type == TreeType.ROUND) 3 else 2
+
+    var hp: Int = maxHp
+    var growth: Float = 1f        // 0..1, only used while a tree grows back
+    var regrowTimer: Float = 0f   // seconds left until a felled tree grows back
+    var shake: Float = 0f         // 1..0, set when the tree is hit
+
+    val isStanding: Boolean get() = hp > 0
+    val isChoppable: Boolean get() = hp > 0 && growth >= 1f
+}
+
+class Hero(var x: Float, var y: Float) {
+    var state: HeroState = HeroState.IDLE
+    var facingRight: Boolean = true
+    var animTime: Float = 0f
+}
+
+/** Floating "+3" text that rises from a felled tree. */
+class WoodPopup(val x: Float, val y: Float, val amount: Int) {
+    var age: Float = 0f
+}
+
+class ForestWorld {
+
+    companion object {
+        const val GRID = 5
+        const val REGROW_SECONDS = 15f
+        const val POPUP_SECONDS = 1.2f
+        private const val GROW_SPEED = 1.5f
+    }
+
+    val trees: List<Tree> = listOf(
+        Tree(0, 0, TreeType.ROUND),  // big round tree, back corner
+        Tree(0, 1, TreeType.PINE),
+        Tree(3, 0, TreeType.ROUND),  // big round tree, right
+        Tree(0, 4, TreeType.PINE),   // left corner
+        Tree(4, 2, TreeType.PINE),
+        Tree(2, 4, TreeType.ROUND)   // front-left
+    )
+
+    val hero = Hero(3.5f, 3.5f)
+    val popups = mutableListOf<WoodPopup>()
+
+    // Starts at 12 to match the Figma wireframe.
+    var wood: Int = 12
+
+    // Tiles the hero is on / walking through. A felled tree will not grow back on them.
+    private val reserved = BooleanArray(GRID * GRID)
+
+    fun isInside(col: Int, row: Int): Boolean = col in 0 until GRID && row in 0 until GRID
+
+    fun treeAt(col: Int, row: Int): Tree? = trees.firstOrNull { it.col == col && it.row == row }
+
+    fun isWalkable(col: Int, row: Int): Boolean {
+        if (!isInside(col, row)) return false
+        val tree = treeAt(col, row)
+        return tree == null || !tree.isStanding
+    }
+
+    fun clearReservations() {
+        reserved.fill(false)
+    }
+
+    fun reserve(col: Int, row: Int) {
+        if (isInside(col, row)) reserved[row * GRID + col] = true
+    }
+
+    private fun isReserved(col: Int, row: Int): Boolean = reserved[row * GRID + col]
+
+    /** One hit with the axe. Returns true when the tree has just been felled. */
+    fun hitTree(tree: Tree): Boolean {
+        if (!tree.isChoppable) return false
+        tree.hp -= 1
+        tree.shake = 1f
+        if (tree.hp > 0) return false
+
+        tree.hp = 0
+        tree.regrowTimer = REGROW_SECONDS
+        wood += tree.woodYield
+        popups.add(WoodPopup(tree.col + 0.5f, tree.row + 0.5f, tree.woodYield))
+        return true
+    }
+
+    fun update(dt: Float) {
+        trees.forEach { tree ->
+            if (tree.shake > 0f) tree.shake = max(0f, tree.shake - dt * 4f)
+
+            if (tree.hp <= 0) {
+                tree.regrowTimer -= dt
+                if (tree.regrowTimer <= 0f && !isReserved(tree.col, tree.row)) {
+                    tree.hp = tree.maxHp
+                    tree.growth = 0f
+                }
+            } else if (tree.growth < 1f) {
+                tree.growth = min(1f, tree.growth + dt * GROW_SPEED)
+            }
+        }
+
+        popups.forEach { it.age += dt }
+        popups.removeAll { it.age >= POPUP_SECONDS }
+    }
+}
