@@ -251,6 +251,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
         // 32x32 smooth circular texture
         val circlePixmap = Pixmap(32, 32, Pixmap.Format.RGBA8888).apply {
+            setBlending(Pixmap.Blending.None)
+            setColor(1f, 1f, 1f, 0f)
+            fill()
             setColor(Color.WHITE)
             fillCircle(16, 16, 15)
         }
@@ -565,17 +568,17 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.end()
 
         // 3. Navigation: Switch screens on bottom nav tap
-        if (homeReveal >= 0.99f && Gdx.input.justTouched()) {
+        if (!game.heroOverlayVisible && !game.navigationLocked && homeReveal >= 0.99f && Gdx.input.justTouched()) {
             touchVector.set(Gdx.input.x.toFloat(), Gdx.input.y.toFloat(), 0f)
             viewport.unproject(touchVector)
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
-            if (uiX in 1182f..1282f && uiY in 72f..176f) HeroGameState.coins += 10
+            if (uiX in 1174f..1266f && uiY in 116f..216f) HeroGameState.coins += 10
             if (uiY in 2850f..3000f) {
                 if (uiX in 476f..891f) {
                     game.onOpenHeroScreen?.invoke()
                 } else if (uiX in 907f..1322f) {
-                    game.navigateToZone()
+                    game.onNavigateZone?.invoke()
                 }
 
             }
@@ -1085,17 +1088,17 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     // TOP INTERFACE (Starting Forest Banner & Pixel-Centered Coin Box)
     // -------------------------------------------------------------------------
     private fun drawTopInterface(yOffset: Float) {
-        val y = 48f + yOffset
-        drawPanel(42f, y, 620f, 152f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 10f)
+        val y = 100f + yOffset
+        drawPanel(64f, y, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
-        forestLogoRegion?.let { drawReg(it, 50f, y + 12f, 604f, 128f) }
-        drawPanel(692f, y, 620f, 152f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 10f)
+        forestLogoRegion?.let { drawReg(it, 72f, y + 9f, 544f, 115f) }
+        drawPanel(730f, y, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
-        goldCoinRegion?.let { drawReg(it, 724f, y + 24f, 104f, 104f) }
-        drawPanel(852f, y + 22f, 300f, 108f, 0.110f, 0.094f, 0.086f, 1f, 0.153f, 0.129f, 0.125f, 1f, 6f)
-        drawCenteredText(HeroGameState.coins.toString(), 1002f, y + 76f, 1.35f, 1f, 1f, 1f, 1f)
-        drawPanel(1182f, y + 24f, 100f, 104f, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
-        drawCenteredText("+", 1232f, y + 76f, 1.45f, 1f, 0.96f, 0.84f, 1f)
+        goldCoinRegion?.let { drawReg(it, 752f, y + 20f, 92f, 92f) }
+        drawPanel(862f, y + 18f, 286f, 96f, 0.110f, 0.094f, 0.086f, 1f, 0.153f, 0.129f, 0.125f, 1f, 6f)
+        drawCenteredText(HeroGameState.coins.toString(), 1005f, y + 66f, 1.20f, 1f, 1f, 1f, 1f)
+        drawPanel(1174f, y + 16f, 92f, 100f, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
+        drawCenteredText("+", 1220f, y + 66f, 1.35f, 1f, 0.96f, 0.84f, 1f)
     }
 
     // -------------------------------------------------------------------------

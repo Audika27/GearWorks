@@ -41,6 +41,7 @@ class FactoryScreenView @JvmOverloads constructor(
     var onNavigateHero: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
 
+    var panelOffsetY = 0f
     var panelExpansion = 0f
     var panelAnimating = false
     var homeVisible: (() -> Boolean)? = null
@@ -621,8 +622,8 @@ class FactoryScreenView @JvmOverloads constructor(
         offY = (height - DH * scaleF) / 2f
         val reveal = homeReveal?.invoke() ?: 1f
         val p = panelExpansion.coerceIn(0f, 1f)
-        val top = 1662f * (1f - p) + 1352f * (1f - reveal)
-        val bottom = 2830f + 184f * (1f - reveal)
+        val top = 1662f * (1f - p) + 1352f * (1f - reveal) + panelOffsetY
+        val bottom = 2830f + 184f * (1f - reveal) + panelOffsetY
         val machineryScale = (1168f / 1120f) * (1f - p) + p
 
         // One anchored panel grows upwards. No second window covers the Home preview.
@@ -927,7 +928,7 @@ class FactoryScreenView @JvmOverloads constructor(
                 val cx = x + w / 2f
                 val cy = y + h / 2f
                 val img = icon(machinePaths[i])
-                if (i == 0) {
+                if (i == 0 && smeltAct) {
                     // SMELTER: pulsing furnace glow, matching its active production effect.
                     val flick = 0.5f + 0.5f * sin(animTime * 11f)
                     shapePaint.style = Paint.Style.FILL

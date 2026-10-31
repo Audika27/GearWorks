@@ -16,6 +16,11 @@ class GearWorksGame : Game() {
     var zoneScreen: ZoneGdxScreen? = null
 
     var onOpenHeroScreen: (() -> Unit)? = null
+    @Volatile var heroOverlayVisible = false
+    @Volatile var navigationLocked = false
+    var onNavigateHome: (() -> Unit)? = null
+    var onNavigateZone: (() -> Unit)? = null
+    var onToggleZonePanel: (() -> Unit)? = null
     var onOpenFactoryScreen: (() -> Unit)? = null
 
     override fun create() {
@@ -40,7 +45,11 @@ class GearWorksGame : Game() {
 
     fun navigateToZone() {
         try {
-            val screen = zoneScreen ?: ZoneGdxScreen(this).also { zoneScreen = it }
+            val screen = zoneScreen ?: ZoneGdxScreen(this).also { candidate ->
+                // Keep the previous page visible until the new GL resources are ready.
+                candidate.show()
+                zoneScreen = candidate
+            }
             setScreen(screen)
         } catch (e: Throwable) {
             Log.e("GearWorksGame", "CRASH in navigateToZone()", e)
