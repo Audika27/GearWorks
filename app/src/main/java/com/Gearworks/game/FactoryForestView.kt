@@ -981,35 +981,6 @@ class FactoryForestView @JvmOverloads constructor(
         }
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_DOWN) {
-            val scale = min(
-                width.toFloat() / DESIGN_WIDTH,
-                height.toFloat() / DESIGN_HEIGHT
-            )
-            val contentWidth = DESIGN_WIDTH * scale
-            val contentHeight = DESIGN_HEIGHT * scale
-            val offsetX = (width - contentWidth) / 2f
-            val offsetY = (height - contentHeight) / 2f
-
-            val designX = (event.x - offsetX) / scale
-            val designY = (event.y - offsetY) / scale
-
-            // Check HERO button click in bottom menu (X: 476..878, Y: 2868..2982)
-            if (designX in 476f..878f && designY in 2868f..2982f) {
-                onNavigateHero?.invoke()
-                return true
-            }
-
-            // Check ZONE button click in bottom menu (X: 907..1309, Y: 2868..2982)
-            if (designX in 907f..1309f && designY in 2868f..2982f) {
-                onNavigateZone?.invoke()
-                return true
-            }
-        }
-        return super.onTouchEvent(event)
-    }
-
     private fun drawDrawableFit(
         canvas: Canvas,
         drawable: Drawable,
