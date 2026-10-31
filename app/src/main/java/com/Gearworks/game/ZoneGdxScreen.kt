@@ -19,39 +19,15 @@ import com.badlogic.gdx.utils.viewport.Viewport
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * 100% Zero-Allocation Hardware-Accelerated (OpenGL ES) LibGDX Zone Screen.
- * Fully matching the game's aesthetic and pixel UI specifications:
- *
- * Screen Structure:
- * A. Top Area:
- *    - Sky background (game/object/OTHER/BG/BG GRASS.png)
- *    - Floating Island (game/object/OTHER/LAND/LAND GRASS.png), alive with trees, swaying wind, hero chopping.
- *    - Top HUD: Starting Forest Logo (game/object/OTHER/LOGO/LOGO STARTING FOREST.png),
- *      Coin pill with gold_coin.png and centered "50" text with (+) button.
- * B. Middle Area:
- *    - Header Bar: Castle icon (LOGO KASTIL.png) + "ZONE MAP" text in pixel font.
- *    - Parchment board background (24f, 1893f, 1306f, 937f).
- *    - Left Column ("FOREST BIOME"):
- *      - Header badge with Tree icon (pohon forest biome logo.png) & "FOREST BIOME / CHOOSE YOUR DESTINATION"
- *      - Destination 1: "MINING ZONE" with stone icon (batu.png) + Green "GO TO" pill button
- *      - Destination 2: "FOREST ZONE" with round tree icon (POHON BOLA PELER.png) - Current / Active indicator
- *      - Destination 3: "MONSTER ZONE" with wolf icon (SERIGALA.png) + Green "GO TO" pill button
- *      - Destination 4: "CRYSTAL CLIFF" with gold crystal ore icon (BATU GOLD.png) + Grey "LOCKED" button with lock icon
- *      - Destination 5: "STONE GOLEM BOSS" with golden skull icon (LOGO TENGKORAK GOLD.png) + Grey "LOCKED" button with lock icon
- *    - Right Column:
- *      - "FOCUS MODE" Card:
- *        - Button 1: "COLLECT MATERIAL" with pine tree icon (pohon fokus material.png), active yellow highlight
- *        - Button 2: "HUNT" with beast skull icon (berburu.png)
- *        - Progress & percentage display below buttons
- *      - "ROW 2" Card:
- *        - Lock icon (gembok.png)
- *        - "ZONE 2" / "COMING SOON" / Unlock Requirement progress
- * C. Bottom Navigation Bar:
- *    - HOME tab (tapping it switches back to ForestGdxScreen: X 45f..460f, Y 2870f..2978f)
- *    - HERO tab (inactive)
- *    - ZONE tab (ACTIVE with orange fill: X 907f..1322f, Y 2870f..2978f)
+ * Supports seamless transition between:
+ *  - Starting Forest (currentDestinationIndex == 1)
+ *  - Monster Nest / Zona Monster (currentDestinationIndex == 2) with Live Combat Simulation
+ *  - Mining Zone (currentDestinationIndex == 0)
+ * And matches the exact Figma `ZONA MONSTER` (#101:421) card layout & visuals.
  */
 class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
@@ -61,7 +37,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         private const val HERO_DRAW = 165f
 
-        // Floating island geometry (1:1 matching ForestGdxScreen)
+        // Floating island geometry (Forest)
         private const val LAND_X = 37f
         private const val LAND_Y = 675f
         private const val LAND_W = 1280f
@@ -78,12 +54,73 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         private const val LEFT_Y = 686f
 
         private const val GRID = 5
+
+        // Monster Zone island geometry (Figma #101:421)
+        private const val DUNGEON_LAND_X = 83f
+        private const val DUNGEON_LAND_Y = 690f
+        private const val DUNGEON_LAND_W = 1220f
+        private const val DUNGEON_LAND_H = 1002f
+        private const val TINY_RPG_SIZE = 1050f
+        private const val HERO_DRAW_SIZE = 380f
     }
 
     enum class FocusMode {
         MATERIAL,
         HUNT
     }
+
+    enum class MobType {
+        ORC,
+        WOLF,
+        BOAR
+    }
+
+    enum class MobState {
+        IDLE,
+        WALKING,
+        ATTACKING,
+        HURT,
+        DYING
+    }
+
+    enum class HeroCombatState {
+        IDLE,
+        WALKING,
+        ATTACKING,
+        SPECIAL,
+        HURT,
+        DYING
+    }
+
+    private class MonsterEntity(
+        val type: MobType = MobType.ORC,
+        val homeX: Float,
+        val homeY: Float,
+        val maxHp: Int = 4
+    ) {
+        var x: Float = homeX
+        var y: Float = homeY
+        var hp: Int = maxHp
+        var state: MobState = MobState.IDLE
+        var facingRight: Boolean = false
+        var animTime: Float = (Math.random() * 2f).toFloat()
+        var attackTimer: Float = 0f
+        var attackVariant: Int = 0
+        var hurtTimer: Float = 0f
+        var knockbackTimer: Float = 0f
+        var knockbackDir: Float = 1f
+        var deathTimer: Float = 0f
+        var respawnTimer: Float = 0f
+
+        val isAlive: Boolean get() = hp > 0 && state != MobState.DYING && respawnTimer <= 0f
+    }
+
+    private class LootPopup(
+        var x: Float,
+        var y: Float,
+        var amount: Int,
+        var age: Float = 0f
+    )
 
     private val camera = OrthographicCamera()
     private val viewport: Viewport = FitViewport(DESIGN_WIDTH, DESIGN_HEIGHT, camera)
@@ -98,13 +135,21 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private val glyphLayout = GlyphLayout()
     private val texturesToDispose = ArrayList<Texture>()
 
-    // Top Area Regions
+    // Top Area Regions (Forest)
     private var bgRegion: TextureRegion? = null
     private var landRegion: TextureRegion? = null
     private var grassTuftRegion: TextureRegion? = null
     private var treeBallRegion: TextureRegion? = null
     private var treeKajungRegion: TextureRegion? = null
     private var axeRegion: TextureRegion? = null
+
+    // Top Area Regions (Monster Zone / Dungeon)
+    private var bgDungeonRegion: TextureRegion? = null
+    private var landDungeonRegion: TextureRegion? = null
+    private var gearWorksLogoRegion: TextureRegion? = null
+    private var monsterNestLogoRegion: TextureRegion? = null
+    private var swordRegion: TextureRegion? = null
+    private var boarRegion: TextureRegion? = null
 
     // Top HUD Regions
     private var forestLogoRegion: TextureRegion? = null
@@ -136,12 +181,29 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // Materials & Popups
     private var logRegion: TextureRegion? = null
 
-    // Hero Animations
+    // Hero Animations (Woodcutter - Forest Biome)
     private var idleFrames = Array<TextureRegion>()
     private var walkFrames = Array<TextureRegion>()
     private var attackFrames = Array<TextureRegion>()
+
     private var currentEquippedAxeId: String? = null
     private val axeAnimationMap = mutableMapOf<String, Triple<Array<TextureRegion>, Array<TextureRegion>, Array<TextureRegion>>>()
+
+    // Custom Red-Scarf Hero Animations (Monster Zone)
+    private var heroIdleFrames = Array<TextureRegion>()
+    private var heroWalkFrames = Array<TextureRegion>()
+    private var heroAttackFrames = Array<TextureRegion>()
+    private var heroHurtFrames = Array<TextureRegion>()
+    private var heroDeathFrames = Array<TextureRegion>()
+    private var heroSpecialFrames = Array<TextureRegion>()
+
+    // Tiny RPG Orc Animations (Mobs - Monster Zone)
+    private var orcIdleFrames = Array<TextureRegion>()
+    private var orcWalkFrames = Array<TextureRegion>()
+    private var orcAttack1Frames = Array<TextureRegion>()
+    private var orcAttack2Frames = Array<TextureRegion>()
+    private var orcHurtFrames = Array<TextureRegion>()
+    private var orcDeathFrames = Array<TextureRegion>()
 
     // Audio
     private var chopSound: Sound? = null
@@ -151,7 +213,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // Interactive State
     private var focusMode: FocusMode = FocusMode.MATERIAL
     private var currentDestinationIndex: Int = 1 // 0: Mining, 1: Forest (Active), 2: Monster, 3: Crystal, 4: Golem
-    private var coinCount: Int = 50
+    private var zoneTransitionFlash: Float = 0f
+    private var coinCount: Int
+        get() = HeroGameState.coins
+        set(value) { HeroGameState.coins = value }
     private var coinButtonFeedbackTimer: Float = 0f
     private var focusProgressTime: Float = 0f
 
@@ -159,6 +224,25 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private val world get() = game.world
     private val heroController get() = game.heroController
     private var islandTime = 0f
+
+    // Live Monster Zone Combat Simulation (Red-Scarf Hero vs Orc Mobs)
+    private var monsterHeroX = 460f
+    private var monsterHeroY = 1180f
+    private var monsterHeroCombatState = HeroCombatState.IDLE
+    private var monsterHeroFacingRight = true
+    private var monsterHeroAnimTime = 0f
+    private var monsterAttackTimer = 0f
+    private var monsterKillCount = 0
+    private var monsterHasHitThisSwing = false
+    private var monsterTargetIndex = -1
+    private var monsterHeroHpRatio = 0.90f
+
+    private val monsters = arrayOf(
+        MonsterEntity(MobType.ORC, homeX = 760f, homeY = 1140f, maxHp = 4),
+        MonsterEntity(MobType.ORC, homeX = 640f, homeY = 1220f, maxHp = 3),
+        MonsterEntity(MobType.ORC, homeX = 820f, homeY = 1260f, maxHp = 4)
+    )
+    private val monsterPopups = ArrayList<LootPopup>(16)
 
     // Reusable sorting container (Zero Heap Allocation)
     private val drawables = ArrayList<Any>(32)
@@ -243,7 +327,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             BitmapFont(BitmapFont.BitmapFontData(), whiteRegion, true)
         }
 
-        // Top Area Assets
+        // Top Area Assets (Forest)
         bgRegion = loadRegion("game/object/OTHER/BG/BG GRASS.png")
         landRegion = loadRegion("game/object/OTHER/LAND/LAND GRASS.png")
         grassTuftRegion = loadRegion("game/object/OTHER/LAND/RUMPUT.png")
@@ -251,6 +335,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         treeKajungRegion = loadRegion("game/object/OTHER/LAND/POHON/POHON KAJUNG.png")
         axeRegion = loadRegion("game/object/OTHER/EQUIPMENT/TOOLS/kapak_kayu_clean.png")
             ?: loadRegion("game/object/OTHER/EQUIPMENT/TOOLS/kapak kayu.png")
+
+        // Top Area Assets (Monster Zone / Dungeon)
+        bgDungeonRegion = loadRegion("game/object/OTHER/BG/BG DUNGEON.png")
+        landDungeonRegion = loadRegion("game/object/OTHER/LAND/LAND DUNGEON.png")
+        gearWorksLogoRegion = loadRegion("game/object/OTHER/LOGO/LOGO GEARWORKS.png")
+        monsterNestLogoRegion = loadRegion("game/object/OTHER/LOGO/LOGO MONSTER NEST.png")?.let { TextureRegion(it, 94, 126, 469, 118) }
+            ?: loadRegion("game/object/OTHER/LOGO/LOGO MONSTER NEST.jpg")
+        swordRegion = loadRegion("game/object/OTHER/EQUIPMENT/TOOLS/pedang besi.png")
+        boarRegion = loadRegion("game/object/OTHER/MOBS/BABI.png")
 
         // Top HUD Assets
         forestLogoRegion = loadRegion("game/object/OTHER/LOGO/LOGO STARTING FOREST.png")
@@ -283,8 +376,24 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Materials & Popups
         logRegion = loadRegion("game/object/OTHER/MATERIAL/LOG.png")
 
-        // Hero Animations (Modular native sprite loading)
+        // Hero Animations (Woodcutter - Forest Biome)
         checkAndUpdateEquippedAxe()
+
+        // Custom Red-Scarf Hero Animations (Monster Zone)
+        heroIdleFrames = loadStripFrames("game/object/CHAR/hero/Hero_Idle.png", 4, 160, 160)
+        heroWalkFrames = loadStripFrames("game/object/CHAR/hero/Hero_Walk.png", 7, 160, 160)
+        heroAttackFrames = loadStripFrames("game/object/CHAR/hero/Hero_Attack.png", 8, 160, 160)
+        heroHurtFrames = loadStripFrames("game/object/CHAR/hero/Hero_Hurt.png", 3, 160, 160)
+        heroDeathFrames = loadStripFrames("game/object/CHAR/hero/Hero_Death.png", 4, 160, 160)
+        heroSpecialFrames = loadStripFrames("game/object/CHAR/hero/Hero_Special.png", 6, 160, 160)
+
+        // Tiny RPG Orc Animations (Mobs - Monster Zone)
+        orcIdleFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Idle.png", 6, 100, 100)
+        orcWalkFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Walk.png", 8, 100, 100)
+        orcAttack1Frames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Attack01.png", 6, 100, 100)
+        orcAttack2Frames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Attack02.png", 6, 100, 100)
+        orcHurtFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Hurt.png", 4, 100, 100)
+        orcDeathFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Death.png", 4, 100, 100)
 
         // Audio & Callbacks
         try {
@@ -292,10 +401,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             treeFallSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/tree_fall.wav"))
             pickupSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/wood_pickup.wav"))
 
-            world.onChopSound = { chopSound?.play(0.85f) }
-            world.onTreeFallSound = { treeFallSound?.play(0.90f) }
-            world.onWoodPickupSound = { pickupSound?.play(0.75f) }
-            world.onImpactSparks = { col, row -> spawnImpactParticles(col, row) }
+            world.onChopSound = { if (currentDestinationIndex != 2) chopSound?.play(0.85f) }
+            world.onTreeFallSound = { if (currentDestinationIndex != 2) treeFallSound?.play(0.90f) }
+            world.onWoodPickupSound = { if (currentDestinationIndex != 2) pickupSound?.play(0.75f) }
+            world.onImpactSparks = { col, row ->
+                if (currentDestinationIndex != 2) spawnImpactParticles(col, row)
+            }
         } catch (_: Exception) {}
 
         // Ambient elements
@@ -372,6 +483,29 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         return arr
     }
 
+    private fun loadStripFrames(path: String, frameCount: Int, tileWidth: Int = 100, tileHeight: Int = 100): Array<TextureRegion> {
+        val arr = Array<TextureRegion>(frameCount)
+        try {
+            val file = Gdx.files.internal(path)
+            if (file.exists()) {
+                val tex = Texture(file).apply {
+                    setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
+                }
+                texturesToDispose.add(tex)
+                val split = TextureRegion.split(tex, tileWidth, tileHeight)
+                if (split.isNotEmpty() && split[0].isNotEmpty()) {
+                    val count = Math.min(frameCount, split[0].size)
+                    for (i in 0 until count) {
+                        arr.add(split[0][i])
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Gdx.app.log("ZoneGdxScreen", "Failed to load strip $path", e)
+        }
+        return arr
+    }
+
     private fun initWindWisps() {
         windWisps.clear()
         for (i in 0 until 5) {
@@ -425,12 +559,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         game.batch.draw(reg, x, glY, w, h)
     }
 
-    private fun drawRotatedReg(reg: TextureRegion?, x: Float, y: Float, w: Float, h: Float, rotationDegrees: Float) {
-        if (reg == null) return
-        val glY = DESIGN_HEIGHT - y - h
-        game.batch.draw(reg, x, glY, w / 2f, h / 2f, w, h, 1f, 1f, -rotationDegrees)
-    }
-
     private fun fillRect(r: Float, g: Float, b: Float, a: Float, x: Float, y: Float, w: Float, h: Float) {
         val glY = DESIGN_HEIGHT - y - h
         game.batch.setColor(r, g, b, a)
@@ -441,6 +569,21 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val glY = DESIGN_HEIGHT - cy - radius
         game.batch.setColor(r, g, b, a)
         game.batch.draw(circleRegion, cx - radius, glY, radius * 2f, radius * 2f)
+    }
+
+    private fun drawRoundedRect(r: Float, g: Float, b: Float, a: Float, x: Float, y: Float, w: Float, h: Float, radius: Float) {
+        val rad = radius.coerceAtMost(w / 2f).coerceAtMost(h / 2f)
+        if (rad <= 1f) {
+            fillRect(r, g, b, a, x, y, w, h)
+            return
+        }
+        fillRect(r, g, b, a, x + rad, y, w - rad * 2f, h)
+        fillRect(r, g, b, a, x, y + rad, rad, h - rad * 2f)
+        fillRect(r, g, b, a, x + w - rad, y + rad, rad, h - rad * 2f)
+        fillCircle(r, g, b, a, x + rad, y + rad, rad)
+        fillCircle(r, g, b, a, x + w - rad, y + rad, rad)
+        fillCircle(r, g, b, a, x + rad, y + h - rad, rad)
+        fillCircle(r, g, b, a, x + w - rad, y + h - rad, rad)
     }
 
     private fun drawPanel(
@@ -470,14 +613,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         pixelFont.draw(game.batch, text, x, glY)
     }
 
-    private fun drawRightText(text: String, rightX: Float, cy: Float, scale: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
-        pixelFont.data.setScale(scale)
-        pixelFont.setColor(r, g, b, a)
-        glyphLayout.setText(pixelFont, text)
-        val glY = DESIGN_HEIGHT - (cy - glyphLayout.height / 2f)
-        pixelFont.draw(game.batch, text, rightX - glyphLayout.width, glY)
-    }
-
     private fun gridToDesign(col: Float, row: Float): Pair<Float, Float> {
         val u = col / GRID
         val v = row / GRID
@@ -489,8 +624,17 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         )
     }
 
+    val isMonsterActive: Boolean get() = currentDestinationIndex == 2
+
+    fun advanceMonsterScene(dt: Float, fromHome: Boolean = false) {
+        if (fromHome) islandTime += dt
+        if (isMonsterActive) updateMonsterZoneSimulation(dt)
+    }
+
+    fun drawSharedMonsterScene() { drawMonsterZoneScene() }
+    fun drawSharedMonsterHeader() { drawMonsterZoneTopHud() }
+
     override fun render(delta: Float) {
-        checkAndUpdateEquippedAxe()
         val dt = delta.coerceAtMost(0.04f)
         islandTime += dt
         focusProgressTime += dt
@@ -498,10 +642,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         if (coinButtonFeedbackTimer > 0f) {
             coinButtonFeedbackTimer -= dt
         }
+        if (zoneTransitionFlash > 0f) {
+            zoneTransitionFlash = (zoneTransitionFlash - dt * 3.2f).coerceAtLeast(0f)
+        }
 
-        // Live Hero and Island Simulation
-        heroController.update(dt)
-        world.update(dt)
+        // Keep background forest simulation running seamlessly
+        game.forestScreen?.advanceSharedForest(dt)
+
+        // Update live combat simulation when in Monster Zone
+        advanceMonsterScene(dt)
 
         // Live wind and ambient particles
         updateWindLeaf(dt)
@@ -519,7 +668,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
         }
 
-        // OpenGL Screen Clear (rich forest deep backdrop)
+        // OpenGL Screen Clear
         Gdx.gl.glClearColor(0.094f, 0.133f, 0.094f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
@@ -527,20 +676,534 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         game.batch.projectionMatrix = camera.combined
         game.batch.begin()
 
-        // 1. Top Area (Sky, Floating Island, Trees, Hero, Wind FX)
-        drawForest()
+        // 1. Top Area & Top HUD (Switches between Forest Zone & Monster Zone)
+        if (currentDestinationIndex == 2) {
+            drawMonsterZoneScene()
+            drawMonsterZoneTopHud()
+        } else {
+            game.forestScreen?.drawSharedForestScene()
+            drawTopInterface()
+        }
 
-        // 2. Top HUD (Starting Forest Banner & Coin Pill with centered "50")
-        drawTopInterface()
+        // Smooth transition flash overlay on the top viewport when switching zones
+        if (zoneTransitionFlash > 0f) {
+            fillRect(1f, 0.98f, 0.90f, zoneTransitionFlash * 0.45f, 0f, 0f, DESIGN_WIDTH, 1688f)
+        }
 
-        // 3. Middle Area (Header Bar, Parchment Board, Biome & Focus Cards)
+        // 2. Middle Area (Header Bar, Parchment Board, Biome & Focus Cards matching Figma #101:421)
         drawMiddleArea()
 
-        // 4. Bottom Navigation Bar (Zone Tab active with orange fill)
+        // 3. Bottom Navigation Bar (Zone Tab active with orange fill)
         drawBottomMenu()
 
         game.batch.setColor(1f, 1f, 1f, 1f)
         game.batch.end()
+    }
+
+    // -------------------------------------------------------------------------
+    // LIVE MONSTER ZONE SIMULATION (SOLDIER HERO VS ORC MOBS)
+    // -------------------------------------------------------------------------
+    private fun updateMonsterZoneSimulation(dt: Float) {
+        monsterHeroAnimTime += dt
+
+        // 1. Update each Orc mob's timers & states
+        for (i in monsters.indices) {
+            val m = monsters[i]
+            m.animTime += dt
+            if (m.knockbackTimer > 0f) {
+                m.knockbackTimer = (m.knockbackTimer - dt).coerceAtLeast(0f)
+            }
+            if (m.hurtTimer > 0f) {
+                m.hurtTimer = (m.hurtTimer - dt).coerceAtLeast(0f)
+            }
+
+            when (m.state) {
+                MobState.HURT -> {
+                    if (m.hurtTimer <= 0f) {
+                        m.hurtTimer = 0f
+                        if (m.hp > 0) {
+                            // Counter-attack hero after recovering from hurt stun!
+                            m.state = MobState.ATTACKING
+                            m.attackTimer = 0f
+                            m.attackVariant = (m.attackVariant + 1) % 2
+                            monsterHeroHpRatio = (monsterHeroHpRatio - 0.04f).coerceAtLeast(0.35f)
+                        } else {
+                            m.state = MobState.DYING
+                        }
+                    }
+                }
+                MobState.ATTACKING -> {
+                    m.attackTimer += dt
+                    if (m.attackTimer >= 0.60f) {
+                        m.attackTimer = 0f
+                        m.state = MobState.IDLE
+                    }
+                }
+                MobState.DYING -> {
+                    m.deathTimer += dt
+                    if (m.deathTimer >= 1.2f) {
+                        m.deathTimer = 0f
+                        m.state = MobState.IDLE
+                        m.hp = 0
+                        m.respawnTimer = 3.5f
+                        m.hurtTimer = 0f
+                        m.knockbackTimer = 0f
+                    }
+                }
+                MobState.IDLE, MobState.WALKING -> {
+                    if (m.hp <= 0) {
+                        m.respawnTimer -= dt
+                        if (m.respawnTimer <= 0f) {
+                            m.hp = m.maxHp
+                            m.x = m.homeX
+                            m.y = m.homeY
+                            m.state = MobState.IDLE
+                            m.animTime = (Math.random() * 2f).toFloat()
+                            m.hurtTimer = 0f
+                            m.knockbackTimer = 0f
+                            m.attackTimer = 0f
+                            m.deathTimer = 0f
+                            m.respawnTimer = 0f
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Update floating loot popups
+        for (i in monsterPopups.indices.reversed()) {
+            val p = monsterPopups[i]
+            p.age += dt
+            if (p.age >= 0.75f) {
+                monsterPopups.removeAt(i)
+            }
+        }
+
+        // 3. Hero AI state machine in Monster Zone
+        val target = if (monsterTargetIndex in monsters.indices) monsters[monsterTargetIndex] else null
+        if (target == null || !target.isAlive) {
+            // Find next alive monster
+            var bestIdx = -1
+            var bestDist = Float.MAX_VALUE
+            for (i in monsters.indices) {
+                val m = monsters[i]
+                if (m.isAlive) {
+                    val dx = m.x - monsterHeroX
+                    val dy = m.y - monsterHeroY
+                    val d = dx * dx + dy * dy
+                    if (d < bestDist) {
+                        bestDist = d
+                        bestIdx = i
+                    }
+                }
+            }
+            monsterTargetIndex = bestIdx
+            if (bestIdx == -1) {
+                // Return to ready position on left side of dungeon island
+                val homeX = 460f
+                val homeY = 1180f
+                val dx = homeX - monsterHeroX
+                val dy = homeY - monsterHeroY
+                val dist = sqrt(dx * dx + dy * dy)
+                if (dist > 8f) {
+                    monsterHeroCombatState = HeroCombatState.WALKING
+                    monsterHeroFacingRight = dx >= 0f
+                    val step = 280f * dt
+                    monsterHeroX += (dx / dist) * step.coerceAtMost(dist)
+                    monsterHeroY += (dy / dist) * step.coerceAtMost(dist)
+                } else {
+                    monsterHeroCombatState = HeroCombatState.IDLE
+                    monsterHeroFacingRight = true
+                    // Slowly regenerate HP while waiting
+                    monsterHeroHpRatio = (monsterHeroHpRatio + dt * 0.10f).coerceAtMost(1f)
+                }
+                return
+            }
+        }
+
+        val activeTarget = monsters[monsterTargetIndex]
+        // Hero stands within striking range of the Orc
+        val standOffset = if (monsterHeroX <= activeTarget.x) -105f else 105f
+        val standX = activeTarget.x + standOffset
+        val standY = activeTarget.y
+        val dx = standX - monsterHeroX
+        val dy = standY - monsterHeroY
+        val dist = sqrt(dx * dx + dy * dy)
+
+        if (dist > 15f && monsterHeroCombatState != HeroCombatState.ATTACKING) {
+            monsterHeroCombatState = HeroCombatState.WALKING
+            monsterHeroFacingRight = activeTarget.x >= monsterHeroX
+            val step = 320f * dt
+            monsterHeroX += (dx / dist) * step.coerceAtMost(dist)
+            monsterHeroY += (dy / dist) * step.coerceAtMost(dist)
+        } else {
+            // In melee range: strike with Hero attack combo or ultimate special move!
+            if (monsterHeroCombatState != HeroCombatState.ATTACKING && monsterHeroCombatState != HeroCombatState.SPECIAL) {
+                // Every 2nd or 3rd kill, unleash the ultimate SPECIAL MOVE!
+                if (monsterKillCount >= 2 && Math.random() < 0.60) {
+                    monsterHeroCombatState = HeroCombatState.SPECIAL
+                } else {
+                    monsterHeroCombatState = HeroCombatState.ATTACKING
+                }
+                monsterAttackTimer = 0f
+                monsterHasHitThisSwing = false
+            }
+            monsterHeroFacingRight = activeTarget.x >= monsterHeroX
+            activeTarget.facingRight = monsterHeroX >= activeTarget.x
+            monsterAttackTimer += dt
+
+            val isSpecial = (monsterHeroCombatState == HeroCombatState.SPECIAL)
+            val attackDuration = if (isSpecial) 0.85f else 0.60f
+            val hitThreshold = if (isSpecial) 0.42f else 0.30f
+
+            if (monsterAttackTimer >= hitThreshold && !monsterHasHitThisSwing) {
+                monsterHasHitThisSwing = true
+                val damage = if (isSpecial) 2 else 1
+                activeTarget.hp -= damage
+                activeTarget.knockbackTimer = 0.35f
+                activeTarget.knockbackDir = if (activeTarget.x >= monsterHeroX) 1f else -1f
+                chopSound?.play(if (isSpecial) 1.0f else 0.85f)
+                spawnSwordSparks(activeTarget.x, activeTarget.y - 65f)
+
+                if (activeTarget.hp <= 0) {
+                    // Orc defeated!
+                    activeTarget.state = MobState.DYING
+                    activeTarget.deathTimer = 0f
+                    activeTarget.hurtTimer = 0f
+                    monsterKillCount++
+                    val reward = 5
+                    coinCount += reward
+                    monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 85f, reward))
+                    pickupSound?.play(0.80f)
+                } else {
+                    activeTarget.hurtTimer = 0.35f
+                    activeTarget.state = MobState.HURT
+                    activeTarget.animTime = 0f
+                }
+            }
+
+            if (monsterAttackTimer >= attackDuration) {
+                monsterAttackTimer = 0f
+                monsterHeroAnimTime = 0f
+                monsterHasHitThisSwing = false
+                if (!activeTarget.isAlive) {
+                    monsterHeroCombatState = HeroCombatState.IDLE
+                    monsterTargetIndex = -1
+                }
+            }
+        }
+    }
+
+    private fun spawnSwordSparks(px: Float, py: Float) {
+        for (i in 0 until 10) {
+            val angle = (Math.random() * Math.PI * 2.0).toFloat()
+            val speed = 280f + Math.random().toFloat() * 340f
+            val vx = cos(angle) * speed
+            val vy = sin(angle) * speed - 120f
+            val life = 0.16f + Math.random().toFloat() * 0.16f
+            val size = 6f + Math.random().toFloat() * 6f
+            val isRed = i % 2 == 0
+            val r = if (isRed) 1.0f else 1.0f
+            val g = if (isRed) 0.32f else 0.92f
+            val b = if (isRed) 0.25f else 0.55f
+            if (particles.size < 45) {
+                particles.add(ImpactParticle(px, py, vx, vy, life, life, r, g, b, size))
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // MONSTER ZONE SCENE RENDERING (FIGMA #101:421 + RED-SCARF HERO VS ORCS)
+    // -------------------------------------------------------------------------
+    private fun drawMonsterZoneScene() {
+        game.batch.setColor(1f, 1f, 1f, 1f)
+
+        // 1. Dark Dungeon Valley Background (image 44)
+        bgDungeonRegion?.let {
+            drawReg(it, -10f, 0f, 1374f, 1720f)
+        } ?: fillRect(0.18f, 0.24f, 0.28f, 1f, 0f, 0f, DESIGN_WIDTH, 1720f)
+
+        val floatOffset = sin(islandTime * 1.25f) * 8.5f
+
+        // 2. Floating Dungeon Stone Island with Skull Sign & Bones (LAND #126:1095)
+        landDungeonRegion?.let {
+            drawReg(it, DUNGEON_LAND_X, DUNGEON_LAND_Y + floatOffset, DUNGEON_LAND_W, DUNGEON_LAND_H)
+        }
+
+        // Ambient mist wisps across the dungeon island
+        drawWindWisps(floatOffset)
+
+        // 3. Draw Monsters & Hero depth-sorted by Y coordinate
+        val heroFootY = monsterHeroY
+        var heroDrawn = false
+
+        for (i in monsters.indices) {
+            val m = monsters[i]
+            if (!heroDrawn && heroFootY < m.y) {
+                drawMonsterZoneHero(floatOffset)
+                heroDrawn = true
+            }
+            drawMonsterEntity(m, floatOffset)
+        }
+        if (!heroDrawn) {
+            drawMonsterZoneHero(floatOffset)
+        }
+
+        // 4. Sword Impact Particles & Loot Popups
+        drawImpactParticles(floatOffset)
+        drawMonsterLootPopups(floatOffset)
+    }
+
+    private fun drawHeroCharacter(
+        region: TextureRegion,
+        x: Float,
+        y: Float,
+        facingRight: Boolean,
+        alpha: Float = 1f,
+        tintR: Float = 1f,
+        tintG: Float = 1f,
+        tintB: Float = 1f
+    ) {
+        val size = HERO_DRAW_SIZE
+        val originX = size * 0.50f
+        val originY = size * 0.25f
+        val glX = x - originX
+        val glY = DESIGN_HEIGHT - y - originY
+        val scaleX = if (facingRight) 1f else -1f
+
+        game.batch.setColor(tintR, tintG, tintB, alpha)
+        game.batch.draw(
+            region,
+            glX,
+            glY,
+            originX,
+            originY,
+            size,
+            size,
+            scaleX,
+            1f,
+            0f
+        )
+        game.batch.setColor(1f, 1f, 1f, 1f)
+    }
+
+    private fun drawOrcCharacter(
+        region: TextureRegion,
+        x: Float,
+        y: Float,
+        facingRight: Boolean,
+        alpha: Float = 1f,
+        tintR: Float = 1f,
+        tintG: Float = 1f,
+        tintB: Float = 1f
+    ) {
+        val size = TINY_RPG_SIZE
+        val originX = size * 0.50f
+        val originY = size * 0.40f
+        val glX = x - originX
+        val glY = DESIGN_HEIGHT - y - originY
+        val scaleX = if (facingRight) 1f else -1f
+
+        game.batch.setColor(tintR, tintG, tintB, alpha)
+        game.batch.draw(
+            region,
+            glX,
+            glY,
+            originX,
+            originY,
+            size,
+            size,
+            scaleX,
+            1f,
+            0f
+        )
+        game.batch.setColor(1f, 1f, 1f, 1f)
+    }
+
+    private fun drawMonsterEntity(m: MonsterEntity, floatOffset: Float) {
+        if (m.hp <= 0 && m.state != MobState.DYING) return
+
+        // Knockback displacement when hurt ("temundur ketika diserang")
+        val knockbackX = if (m.knockbackTimer > 0f) {
+            val progress = (m.knockbackTimer / 0.35f).coerceIn(0f, 1f)
+            val knockDist = 45f * sin(progress * Math.PI.toFloat())
+            m.knockbackDir * knockDist
+        } else 0f
+
+        val x = m.x + knockbackX
+        val y = m.y + floatOffset
+
+        val frames = when (m.state) {
+            MobState.IDLE -> orcIdleFrames
+            MobState.WALKING -> orcWalkFrames
+            MobState.ATTACKING -> if (m.attackVariant == 0) orcAttack1Frames else orcAttack2Frames
+            MobState.HURT -> orcHurtFrames
+            MobState.DYING -> orcDeathFrames
+        }
+
+        if (frames.size > 0) {
+            val frameDuration = when (m.state) {
+                MobState.IDLE -> 0.14f
+                MobState.WALKING -> 0.10f
+                MobState.ATTACKING -> 0.10f
+                MobState.HURT -> 0.0875f
+                MobState.DYING -> 0.18f
+            }
+            val looping = (m.state == MobState.IDLE || m.state == MobState.WALKING)
+            val time = when (m.state) {
+                MobState.ATTACKING -> m.attackTimer
+                MobState.HURT -> 0.35f - m.hurtTimer
+                MobState.DYING -> m.deathTimer
+                else -> m.animTime
+            }
+            val rawIndex = (time / frameDuration).toInt()
+            val frameIndex = if (looping) {
+                rawIndex % frames.size
+            } else {
+                rawIndex.coerceIn(0, frames.size - 1)
+            }
+
+            // Alpha fade during death animation
+            val alpha = if (m.state == MobState.DYING) {
+                (1f - (m.deathTimer - 0.5f) / 0.7f).coerceIn(0f, 1f)
+            } else 1f
+
+            // Red hit flash effect ONLY during knockback ("merah gitu terpicu ketika knocback doang")
+            val flash = if (m.knockbackTimer > 0f) {
+                (m.knockbackTimer / 0.35f).coerceIn(0f, 1f)
+            } else 0f
+            val tintR = 1f
+            val tintG = if (flash > 0f) 1f - flash * 0.85f else 1f // drops down to 0.15f (intense red!)
+            val tintB = if (flash > 0f) 1f - flash * 0.85f else 1f
+
+            drawOrcCharacter(
+                region = frames[frameIndex],
+                x = x,
+                y = y,
+                facingRight = m.facingRight,
+                alpha = alpha,
+                tintR = tintR,
+                tintG = tintG,
+                tintB = tintB
+            )
+        }
+
+        // Monster Health Bar above head (Figma #239:29-#239:31: Red + Green split bar)
+        if (m.state != MobState.DYING && m.hp > 0) {
+            val barW = 125f
+            val barH = 20f
+            val barX = x - barW / 2f
+            val barY = y - 170f
+
+            // Outer black border
+            fillRect(0.08f, 0.06f, 0.06f, 1f, barX - 4f, barY - 4f, barW + 8f, barH + 8f)
+            // Red damaged portion on left / background
+            fillRect(0.86f, 0.20f, 0.18f, 1f, barX, barY, barW, barH)
+            // Green remaining HP portion on right
+            val hpRatio = (m.hp.toFloat() / m.maxHp.toFloat()).coerceIn(0f, 1f)
+            val greenW = barW * hpRatio
+            fillRect(0.28f, 0.78f, 0.29f, 1f, barX + (barW - greenW), barY, greenW, barH)
+        }
+    }
+
+    private fun drawMonsterZoneHero(floatOffset: Float) {
+        val x = monsterHeroX
+        val y = monsterHeroY + floatOffset
+
+        val frames = when (monsterHeroCombatState) {
+            HeroCombatState.IDLE -> heroIdleFrames
+            HeroCombatState.WALKING -> heroWalkFrames
+            HeroCombatState.ATTACKING -> heroAttackFrames
+            HeroCombatState.SPECIAL -> heroSpecialFrames
+            HeroCombatState.HURT -> heroHurtFrames
+            HeroCombatState.DYING -> heroDeathFrames
+        }
+
+        if (frames.size > 0) {
+            val frameDuration = when (monsterHeroCombatState) {
+                HeroCombatState.IDLE -> 0.16f
+                HeroCombatState.WALKING -> 0.085f
+                HeroCombatState.ATTACKING -> 0.075f
+                HeroCombatState.SPECIAL -> 0.14f
+                HeroCombatState.HURT -> 0.10f
+                HeroCombatState.DYING -> 0.15f
+            }
+            val looping = (monsterHeroCombatState == HeroCombatState.IDLE || monsterHeroCombatState == HeroCombatState.WALKING)
+            val isAttack = (monsterHeroCombatState == HeroCombatState.ATTACKING || monsterHeroCombatState == HeroCombatState.SPECIAL)
+            val time = if (isAttack) monsterAttackTimer else monsterHeroAnimTime
+            val rawIndex = (time / frameDuration).toInt()
+            val frameIndex = if (looping) {
+                rawIndex % frames.size
+            } else {
+                rawIndex.coerceIn(0, frames.size - 1)
+            }
+
+            drawHeroCharacter(
+                region = frames[frameIndex],
+                x = x,
+                y = y,
+                facingRight = monsterHeroFacingRight,
+                alpha = 1f,
+                tintR = 1f,
+                tintG = 1f,
+                tintB = 1f
+            )
+        }
+
+        // Hero Health Bar (Figma #239:28)
+        val barW = 125f
+        val barH = 18f
+        val barBorder = 4f
+        val barX = x - barW / 2f
+        val barY = y - 145f
+
+        // Black outer frame
+        fillRect(0.08f, 0.06f, 0.06f, 1f, barX - barBorder, barY - barBorder, barW + barBorder * 2f, barH + barBorder * 2f)
+        // Red background
+        fillRect(0.86f, 0.20f, 0.18f, 1f, barX, barY, barW, barH)
+        // Green remaining HP
+        fillRect(0.278f, 0.772f, 0.290f, 1f, barX, barY, barW * monsterHeroHpRatio, barH)
+    }
+
+    private fun drawMonsterLootPopups(floatOffset: Float) {
+        for (i in 0 until monsterPopups.size) {
+            val popup = monsterPopups[i]
+            val progress = (popup.age / 0.75f).coerceIn(0f, 1f)
+            val easeOut = 1f - (1f - progress) * (1f - progress)
+            val curY = popup.y - 95f * easeOut + floatOffset
+
+            val alphaNorm = when {
+                progress < 0.12f -> progress / 0.12f
+                progress > 0.65f -> (1f - progress) / 0.35f
+                else -> 1f
+            }.coerceIn(0f, 1f)
+
+            if (alphaNorm <= 0f) continue
+
+            val pillW = 155f
+            val pillH = 66f
+            val pillX = popup.x - pillW / 2f
+
+            drawPanel(
+                pillX, curY - pillH / 2f, pillW, pillH,
+                0.063f, 0.078f, 0.102f, alphaNorm * 0.88f,
+                0.95f, 0.76f, 0.25f, alphaNorm,
+                6f
+            )
+            drawCenteredText("+${popup.amount}", pillX + 46f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
+            goldCoinRegion?.let {
+                game.batch.setColor(1f, 1f, 1f, alphaNorm)
+                drawReg(it, pillX + 88f, curY - 24f, 48f, 48f)
+            }
+        }
+        game.batch.setColor(1f, 1f, 1f, 1f)
+    }
+
+    private fun drawMonsterZoneTopHud() {
+        drawTopInterface()
+        drawPanel(42f, 48f, 620f, 152f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 10f)
+        game.batch.setColor(1f, 1f, 1f, 1f)
+        monsterNestLogoRegion?.let { drawReg(it, 98f, 60f, 508f, 128f) }
     }
 
     private fun updateWindLeaf(dt: Float) {
@@ -587,15 +1250,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     // -------------------------------------------------------------------------
-    // TOP AREA: FLOATING ISLAND & LIVE SIMULATION
+    // TOP AREA: FLOATING ISLAND & LIVE SIMULATION (FOREST)
     // -------------------------------------------------------------------------
     private fun drawForest() {
         game.batch.setColor(1f, 1f, 1f, 1f)
 
         // Sky Background
         bgRegion?.let {
-            drawReg(it, 0f, 0f, DESIGN_WIDTH, 1662f)
-        } ?: fillRect(0.255f, 0.412f, 0.239f, 1f, 0f, 0f, DESIGN_WIDTH, 1662f)
+            drawReg(it, 0f, 0f, DESIGN_WIDTH, 1695f)
+        } ?: fillRect(0.255f, 0.412f, 0.239f, 1f, 0f, 0f, DESIGN_WIDTH, 1695f)
 
         // Slow gentle floating island cadence
         val floatOffset = sin(islandTime * 1.25f) * 8.5f
@@ -678,9 +1341,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val (x, y) = gridToDesign(tree.col + 0.5f, tree.row + 0.5f)
 
         val size = 0.2f + 0.8f * tree.growth.coerceIn(0f, 1f)
-        val reg = (if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion)
-            ?: (if (tree.type == TreeType.ROUND) game.forestScreen?.treeBallRegion else game.forestScreen?.treeKajungRegion)
-            ?: treeBallRegion ?: treeKajungRegion ?: return
+        val reg = if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion ?: return
         val treeW = if (tree.type == TreeType.ROUND) 350f * size else 220f * size
         val treeH = if (tree.type == TreeType.ROUND) 375f * size else 280f * size
 
@@ -699,7 +1360,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         var rotation = totalAngle
         if (tree.isFalling) {
             val p = tree.fallProgress.coerceIn(0f, 1f)
-            val fallEase = p * p // Natural gravity acceleration
+            val fallEase = p * p
             val fallDir = tree.fallDirection
             rotation = totalAngle + fallEase * 85f * fallDir
             val alpha = if (p > 0.70f) (1f - (p - 0.70f) / 0.30f).coerceIn(0f, 1f) else 1f
@@ -797,7 +1458,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         when (hero.state) {
             HeroState.IDLE -> {
-                // Hand that swings (fist center at x ~ 22.2..23.6, y ~ 40.1..41.8)
                 when (frameIndex % 8) {
                     0, 1, 2, 7 -> { handPx = 22.2f; handPy = 40.1f; angle = -15f }
                     3 -> { handPx = 22.3f; handPy = 41.3f; angle = -15f }
@@ -807,7 +1467,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 }
             }
             HeroState.WALKING -> {
-                // Hand swaying smoothly with walking stride
                 when (frameIndex % 8) {
                     0 -> { handPx = 23.2f; handPy = 43.2f; angle = -12f }
                     1 -> { handPx = 23.6f; handPy = 43.0f; angle = -14f }
@@ -820,32 +1479,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 }
             }
             HeroState.CHOPPING -> {
-                // Powerful downward timber chopping arc towards tree
                 when (frameIndex % 4) {
-                    0 -> {
-                        // Frame 0: Cocked back in swinging hand ready to chop
-                        handPx = 22.0f
-                        handPy = 38.0f
-                        angle = -45f
-                    }
-                    1 -> {
-                        // Frame 1: Swinging hand lunges forward and downward
-                        handPx = 29.0f
-                        handPy = 42.0f
-                        angle = 15f
-                    }
-                    2 -> {
-                        // Frame 2: Impact strike deep into trunk
-                        handPx = 35.0f
-                        handPy = 46.0f
-                        angle = 75f
-                    }
-                    else -> {
-                        // Frame 3: Follow-through and recovery
-                        handPx = 25.0f
-                        handPy = 41.0f
-                        angle = 20f
-                    }
+                    0 -> { handPx = 23.8f; handPy = 42.0f; angle = -35f }
+                    1 -> { handPx = 10.0f; handPy = 41.0f; angle = 20f }
+                    2 -> { handPx = 6.0f; handPy = 33.0f; angle = 65f }
+                    else -> { handPx = 27.5f; handPy = 38.0f; angle = 40f }
                 }
             }
         }
@@ -871,17 +1509,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val glX = glHandX - originX
         val glY = glHandY - originY
 
-        // Blade direction:
-        // In kapak_kayu_clean.png, raw blade points LEFT.
-        // Facing Right -> flip horizontally (-1f) so blade points forward to right (towards tree)
-        // Facing Left  -> normal (+1f) so blade points forward to left (towards tree)
         val scaleX = if (hero.facingRight) -1f else 1f
         val effectiveAngle = if (hero.facingRight) angle else -angle
 
         game.batch.setColor(1f, 1f, 1f, 1f)
         game.batch.draw(axe, glX, glY, originX, originY, axeW, axeH, scaleX, 1f, -effectiveAngle)
 
-        // Hero's hand knuckles rendered over the handle
         fillRect(0.98f, 0.73f, 0.52f, 1f, handX - 4f, handY - 4f, 8f, 7f)
         fillRect(0.88f, 0.55f, 0.41f, 1f, handX - 2f, handY - 2f, 5f, 4f)
     }
@@ -954,14 +1587,20 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // TOP HUD: STARTING FOREST BANNER & COIN BADGE
     // -------------------------------------------------------------------------
     private fun drawTopInterface() {
+        val y = 48f
+        drawPanel(42f, y, 620f, 152f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 10f)
         game.batch.setColor(1f, 1f, 1f, 1f)
+        forestLogoRegion?.let { drawReg(it, 50f, y + 12f, 604f, 128f) }
+        drawPanel(692f, y, 620f, 152f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 10f)
+        game.batch.setColor(1f, 1f, 1f, 1f)
+        goldCoinRegion?.let { drawReg(it, 724f, y + 24f, 104f, 104f) }
+        drawPanel(852f, y + 22f, 300f, 108f, 0.110f, 0.094f, 0.086f, 1f, 0.153f, 0.129f, 0.125f, 1f, 6f)
+        drawCenteredText(HeroGameState.coins.toString(), 1002f, y + 76f, 1.35f, 1f, 1f, 1f, 1f)
+        drawPanel(1182f, y + 24f, 100f, 104f, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
+        drawCenteredText("+", 1232f, y + 76f, 1.45f, 1f, 0.96f, 0.84f, 1f)
+    }
 
-        // Starting Forest Logo: crisp aspect ratio 1.79:1 (540 x 301)
-        forestLogoRegion?.let {
-            drawReg(it, 42f, 48f, 540f, 301f)
-        }
-
-        // Gold Coin Badge Pill (Top Right)
+    private fun drawCoinBadgePill() {
         val coinPillX = 807f
         val coinPillY = 47f
         val coinPillW = 503f
@@ -977,6 +1616,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Authentic Gold Coin Icon
         goldCoinRegion?.let {
+            game.batch.setColor(1f, 1f, 1f, 1f)
             drawReg(it, 845f, coinPillY + 26f, 100f, 100f)
         }
 
@@ -1014,464 +1654,281 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     // -------------------------------------------------------------------------
-    // MIDDLE AREA: ZONE MAP HEADER, PARCHMENT BOARD & CARDS
+    // MIDDLE AREA: ZONE MAP HEADER, PARCHMENT BOARD & CARDS (1:1 FIGMA #101:421)
     // -------------------------------------------------------------------------
     private fun drawMiddleArea() {
         // Dark brown board backdrop
-        fillRect(0.286f, 0.208f, 0.176f, 1f, 0f, 1662f, DESIGN_WIDTH, 1352f)
+        fillRect(0.286f, 0.208f, 0.176f, 1f, 0f, 1688f, DESIGN_WIDTH, 1149f)
 
-        // Header Bar: Castle icon + "ZONE MAP"
-        drawPanel(
-            6f, 1662f, 1342f, 238f,
-            0.153f, 0.129f, 0.125f, 1f,
-            0.286f, 0.208f, 0.176f, 1f,
-            32f
-        )
+        // Header Bar: Castle icon + "ZONE MAP" (Figma #101:514: y=1693, h=224)
+        drawRoundedRect(0.286f, 0.208f, 0.176f, 1f, 0f, 1688f, DESIGN_WIDTH, 224f, 38f)
+        drawRoundedRect(0.153f, 0.129f, 0.125f, 1f, 24f, 1712f, DESIGN_WIDTH - 48f, 176f, 28f)
+
         castleLogoRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, 42f, 1693f, 160f, 165f)
+            drawReg(it, 38f, 1723f, 160f, 153f)
         }
-        drawLeftText("ZONE MAP", 230f, 1781f, 2.6f, 1f, 1f, 1f, 1f)
+        drawLeftText("ZONE MAP", 221f, 1800f, 2.5f, 1f, 1f, 1f, 1f)
 
-        // Parchment Board Background (24f, 1893f, 1306f, 937f)
+        // Parchment Board Background (#E9D9B4)
         drawPanel(
-            24f, 1893f, 1306f, 937f,
+            24f, 1912f, 1306f, 925f,
             0.914f, 0.851f, 0.706f, 1f,
             0.286f, 0.208f, 0.176f, 1f,
-            24f
+            16f
         )
 
-        // Contents inside Parchment: Left Column and Right Column
-        drawLeftColumn()
-        drawRightColumn()
+        // Left Column ("FOREST BIOME" container #101:471) & Right Column ("FOCUS MODE" #101:462 + "ROH 2" #101:472)
+        drawLeftColumnFigma()
+        drawRightColumnFigma()
     }
 
     // -------------------------------------------------------------------------
-    // LEFT COLUMN: "FOREST BIOME" & DESTINATION CARDS
+    // LEFT COLUMN: EXACT FIGMA #101:421 LAYOUT & COLORS
     // -------------------------------------------------------------------------
-    private fun drawLeftColumn() {
-        val colX = 58f
-        val colW = 718f
+    private fun drawLeftColumnFigma() {
+        // Outer brown rounded container (#101:471: x=44, y=1948, w=756.78, h=847.14, fill=#49352D, radius=50)
+        val containerX = 44f
+        val containerY = 1948f
+        val containerW = 757f
+        val containerH = 847f
+        drawRoundedRect(0.286f, 0.208f, 0.176f, 1f, containerX, containerY, containerW, containerH, 46f)
 
-        // A. Header Badge with Tree Icon & Title/Subtitle
-        val headerY = 1927f
-        val headerH = 100f
-        drawPanel(
-            colX, headerY, colW, headerH,
-            0.153f, 0.129f, 0.125f, 1f,
-            0.286f, 0.208f, 0.176f, 1f,
-            8f
-        )
+        val cardX = 55f
+        val cardW = 735f
 
-        // Tree Icon on Left
+        // 1. Header Card "HUTAN AWAL" (#101:483: x=55, y=1965, w=735.7, h=166.4, fill=#261109, radius=25)
+        val headerY = 1965f
+        val headerH = 166f
+        drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, cardX, headerY, cardW, headerH, 25f)
+
         forestBiomeLogoRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, colX + 12f, headerY + 8f, 84f, 84f)
+            drawReg(it, 70f, 1973f, 132f, 146f)
         }
+        drawLeftText("FOREST BIOME", 229f, 2028f, 1.32f, 1f, 1f, 1f, 1f)
+        drawLeftText("CHOOSE YOUR DESTINATION", 229f, 2082f, 0.62f, 1f, 1f, 1f, 0.78f)
 
-        // Text: FOREST BIOME / CHOOSE YOUR DESTINATION (balanced & clean)
-        drawLeftText("FOREST BIOME", colX + 112f, headerY + 34f, 0.75f, 0.98f, 0.88f, 0.35f, 1f)
-        drawLeftText("CHOOSE YOUR DESTINATION", colX + 112f, headerY + 74f, 0.44f, 0.85f, 0.82f, 0.78f, 1f)
+        // Separator lines between cards (#101:477)
+        val sepColorR = 0.08f
+        val sepColorG = 0.04f
+        val sepColorB = 0.02f
 
-        // B. Destination 1 to 5
-        val cardH = 142f
-        val cardSpacing = 10f
-        var startY = headerY + headerH + 12f
-
-        // Destination 1: "MINING ZONE" with stone icon & Green "GO TO" pill button
-        drawDestinationCard(
-            index = 0,
-            x = colX, y = startY, w = colW, h = cardH,
+        // 2. Destination 1: "MINING ZONE" (#101:486: y=2158, h=105)
+        val row1Y = 2158f
+        val rowH = 105f
+        fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row1Y - 12f, containerW - 24f, 3f)
+        drawFigmaDestinationRow(
+            y = row1Y, h = rowH,
             title = "MINING ZONE",
-            subtitle = "RESOURCE: STONE",
             icon = stoneRegion,
-            isActive = (currentDestinationIndex == 0),
-            isLocked = false,
-            buttonText = if (currentDestinationIndex == 0) "CURRENT" else "GO TO"
+            iconX = 78f, iconY = row1Y + 6f, iconW = 96f, iconH = 92f,
+            isCurrent = (currentDestinationIndex == 0),
+            isLocked = false
         )
 
-        // Destination 2: "FOREST ZONE" with round tree icon - Current / Active indicator
-        startY += cardH + cardSpacing
-        drawDestinationCard(
-            index = 1,
-            x = colX, y = startY, w = colW, h = cardH,
+        // 3. Destination 2: "FOREST ZONE" (#101:491: y=2286, h=105)
+        val row2Y = 2286f
+        fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row2Y - 12f, containerW - 24f, 3f)
+        drawFigmaDestinationRow(
+            y = row2Y, h = rowH,
             title = "FOREST ZONE",
-            subtitle = "CURRENT LOCATION",
             icon = treeBallRegion,
-            isActive = (currentDestinationIndex == 1),
-            isLocked = false,
-            buttonText = if (currentDestinationIndex == 1) "CURRENT" else "GO TO"
+            iconX = 76f, iconY = row2Y - 6f, iconW = 98f, iconH = 114f,
+            isCurrent = (currentDestinationIndex == 1),
+            isLocked = false
         )
 
-        // Destination 3: "MONSTER ZONE" with wolf icon & Green "GO TO" pill button
-        startY += cardH + cardSpacing
-        drawDestinationCard(
-            index = 2,
-            x = colX, y = startY, w = colW, h = cardH,
+        // 4. Destination 3: "MONSTER ZONE" (#101:494: y=2415, h=105)
+        val row3Y = 2415f
+        fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row3Y - 12f, containerW - 24f, 3f)
+        drawFigmaDestinationRow(
+            y = row3Y, h = rowH,
             title = "MONSTER ZONE",
-            subtitle = "MONSTERS & LOOT",
             icon = wolfRegion,
-            isActive = (currentDestinationIndex == 2),
-            isLocked = false,
-            buttonText = if (currentDestinationIndex == 2) "CURRENT" else "GO TO"
+            iconX = 72f, iconY = row3Y - 4f, iconW = 112f, iconH = 112f,
+            isCurrent = (currentDestinationIndex == 2),
+            isLocked = false
         )
 
-        // Destination 4: "CRYSTAL CLIFF" with gold crystal ore icon & Grey "LOCKED" button
-        startY += cardH + cardSpacing
-        drawDestinationCard(
-            index = 3,
-            x = colX, y = startY, w = colW, h = cardH,
+        // 5. Destination 4: "CRYSTAL CLIFF" (#101:499: y=2543, h=105)
+        val row4Y = 2543f
+        fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row4Y - 12f, containerW - 24f, 3f)
+        drawFigmaDestinationRow(
+            y = row4Y, h = rowH,
             title = "CRYSTAL CLIFF",
-            subtitle = "REQ: REACH LEVEL 10",
             icon = goldOreRegion,
-            isActive = false,
-            isLocked = true,
-            buttonText = "LOCKED"
+            iconX = 74f, iconY = row4Y + 8f, iconW = 99f, iconH = 88f,
+            isCurrent = false,
+            isLocked = true
         )
 
-        // Destination 5: "STONE GOLEM BOSS" with golden skull icon & Grey "LOCKED" button
-        startY += cardH + cardSpacing
-        drawDestinationCard(
-            index = 4,
-            x = colX, y = startY, w = colW, h = cardH,
+        // 6. Destination 5: "STONE GOLEM BOSS" (#101:504: y=2672, h=105)
+        val row5Y = 2672f
+        fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row5Y - 12f, containerW - 24f, 3f)
+        drawFigmaDestinationRow(
+            y = row5Y, h = rowH,
             title = "STONE GOLEM BOSS",
-            subtitle = "REQ: DEFEAT CLIFF MOB",
             icon = bossSkullRegion,
-            isActive = false,
-            isLocked = true,
-            buttonText = "LOCKED"
+            iconX = 76f, iconY = row5Y + 8f, iconW = 102f, iconH = 89f,
+            isCurrent = false,
+            isLocked = true
         )
     }
 
-    private fun drawDestinationCard(
-        index: Int,
-        x: Float, y: Float, w: Float, h: Float,
+    private fun drawFigmaDestinationRow(
+        y: Float,
+        h: Float,
         title: String,
-        subtitle: String,
         icon: TextureRegion?,
-        isActive: Boolean,
-        isLocked: Boolean,
-        buttonText: String
+        iconX: Float,
+        iconY: Float,
+        iconW: Float,
+        iconH: Float,
+        isCurrent: Boolean,
+        isLocked: Boolean
     ) {
-        // Outer Card Container
-        if (isActive) {
-            drawPanel(
-                x, y, w, h,
-                0.165f, 0.220f, 0.165f, 1f,
-                0.320f, 0.760f, 0.340f, 1f,
-                8f
-            )
-        } else if (isLocked) {
-            drawPanel(
-                x, y, w, h,
-                0.125f, 0.118f, 0.125f, 1f,
-                0.220f, 0.200f, 0.220f, 1f,
-                6f
-            )
-        } else {
-            drawPanel(
-                x, y, w, h,
-                0.153f, 0.129f, 0.125f, 1f,
-                0.286f, 0.208f, 0.176f, 1f,
-                6f
-            )
-        }
+        val cardX = 55f
+        val cardW = 735f
 
-        // Inset Icon Slot (Left)
-        val iconSlotX = x + 16f
-        val iconSlotY = y + 16f
-        val iconSlotSize = 110f
-        drawPanel(
-            iconSlotX, iconSlotY, iconSlotSize, iconSlotSize,
-            0.090f, 0.082f, 0.078f, 1f,
-            if (isActive) 0.320f else 0.220f,
-            if (isActive) 0.760f else 0.180f,
-            if (isActive) 0.340f else 0.160f,
-            1f,
-            4f
-        )
+        // Dark espresso card background (#261109, borderRadius=25px)
+        drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, cardX, y, cardW, h, 25f)
 
-        // Icon Graphic
+        // Icon
         icon?.let {
-            if (isLocked) {
-                game.batch.setColor(0.65f, 0.65f, 0.65f, 0.75f)
-            } else {
-                game.batch.setColor(1f, 1f, 1f, 1f)
-            }
-            drawReg(it, iconSlotX + 12f, iconSlotY + 12f, iconSlotSize - 24f, iconSlotSize - 24f)
+            game.batch.setColor(1f, 1f, 1f, 1f)
+            drawReg(it, iconX, iconY, iconW, iconH)
         }
 
-        // Title & Subtitle (Middle, balanced and clean with no clipping)
-        val textX = iconSlotX + iconSlotSize + 16f
-        val titleColorR = if (isActive) 0.45f else if (isLocked) 0.65f else 1.0f
-        val titleColorG = if (isActive) 0.98f else if (isLocked) 0.65f else 1.0f
-        val titleColorB = if (isActive) 0.48f else if (isLocked) 0.65f else 1.0f
-        val titleScale = if (title.length > 14) 0.58f else 0.65f
-        drawLeftText(title, textX, y + 44f, titleScale, titleColorR, titleColorG, titleColorB, 1f)
+        // Destination Title
+        drawLeftText(title, 221f, y + h / 2f, 0.68f, 1f, 1f, 1f, 1f)
 
-        val subColorR = if (isActive) 0.98f else if (isLocked) 0.50f else 0.78f
-        val subColorG = if (isActive) 0.85f else if (isLocked) 0.50f else 0.78f
-        val subColorB = if (isActive) 0.35f else if (isLocked) 0.50f else 0.78f
-        drawLeftText(subtitle, textX, y + 92f, 0.44f, subColorR, subColorG, subColorB, 1f)
-
-        // Action Pill Button (Right, ample internal padding)
-        val btnW = 176f
-        val btnH = 62f
-        val btnX = x + w - btnW - 20f
-        val btnY = y + (h - btnH) / 2f
+        // Right Pill Button (Figma: when a zone is active/current, the button is hidden! Otherwise green "GO TO" or grey "LOCKED")
+        val pillX = 579f
+        val pillY = y + 24.5f
+        val pillW = 189f
+        val pillH = 56f
 
         if (isLocked) {
-            // Grey Locked Pill Button with Lock Icon
-            drawPanel(
-                btnX, btnY, btnW, btnH,
-                0.200f, 0.190f, 0.205f, 1f,
-                0.320f, 0.300f, 0.320f, 1f,
-                6f
-            )
-            lockRegion?.let {
-                game.batch.setColor(0.70f, 0.70f, 0.70f, 0.85f)
-                drawReg(it, btnX + 18f, btnY + 16f, 26f, 30f)
-            }
-            drawLeftText("LOCKED", btnX + 50f, btnY + btnH / 2f, 0.48f, 0.68f, 0.68f, 0.68f, 1f)
-        } else if (isActive) {
-            // Bright Current/Active Badge
-            drawPanel(
-                btnX, btnY, btnW, btnH,
-                0.180f, 0.380f, 0.200f, 1f,
-                0.350f, 0.780f, 0.350f, 1f,
-                6f
-            )
-            drawCenteredText("CURRENT", btnX + btnW / 2f, btnY + btnH / 2f, 0.52f, 0.55f, 1f, 0.55f, 1f)
-        } else {
-            // Green "GO TO" Pill Button
-            drawPanel(
-                btnX, btnY, btnW, btnH,
-                0.220f, 0.680f, 0.280f, 1f,
-                0.350f, 0.850f, 0.400f, 1f,
-                6f
-            )
-            drawCenteredText("GO TO", btnX + btnW / 2f, btnY + btnH / 2f, 0.68f, 1f, 1f, 1f, 1f)
+            // Grey pill (#8E8E93) with black "LOCKED" text (#101:500 / #101:505)
+            drawRoundedRect(0.557f, 0.557f, 0.576f, 1f, pillX, pillY, pillW, pillH, 28f)
+            drawCenteredText("LOCKED", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 0f, 0f, 0f, 1f)
+        } else if (!isCurrent) {
+            // Green pill (#30A04A) with white "GO TO" text (#101:487 / #124:22)
+            drawRoundedRect(0.188f, 0.627f, 0.290f, 1f, pillX, pillY, pillW, pillH, 28f)
+            drawCenteredText("GO TO", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 1f, 1f, 1f, 1f)
         }
     }
 
     // -------------------------------------------------------------------------
-    // RIGHT COLUMN: "FOCUS MODE" & "ROW 2" (ZONE 2 COMING SOON) CARDS
+    // RIGHT COLUMN: EXACT FIGMA #101:421 ("FOCUS MODE" & "ROH 2 / ZONA 2")
     // -------------------------------------------------------------------------
-    private fun drawRightColumn() {
-        val colX = 796f
-        val colW = 506f
+    private fun drawRightColumnFigma() {
+        val colX = 827f
+        val colW = 484f
 
-        // Card 1: "FOCUS MODE" Card
-        val focusCardY = 1927f
-        val focusCardH = 450f
-        drawPanel(
-            colX, focusCardY, colW, focusCardH,
-            0.153f, 0.129f, 0.125f, 1f,
-            0.286f, 0.208f, 0.176f, 1f,
-            10f
-        )
+        // 1. FOCUS MODE Outer Container (#101:462: x=827, y=1948, w=483.78, h=605.95, fill=#49352D, radius=50)
+        val focusY = 1948f
+        val focusH = 606f
+        drawRoundedRect(0.286f, 0.208f, 0.176f, 1f, colX, focusY, colW, focusH, 46f)
 
-        // Header Banner: "FOCUS MODE"
-        val bannerW = colW - 32f
-        val bannerH = 48f
-        drawPanel(
-            colX + 16f, focusCardY + 14f, bannerW, bannerH,
-            0.224f, 0.161f, 0.137f, 1f,
-            0.286f, 0.208f, 0.176f, 1f,
-            6f
-        )
-        drawCenteredText("FOCUS MODE", colX + colW / 2f, focusCardY + 14f + bannerH / 2f, 0.72f, 0.98f, 0.88f, 0.35f, 1f)
+        // Header Pill (#101:466: x=840, y=1966, w=460.69, h=76.74, fill=#261109, radius=50)
+        drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, 840f, 1966f, 458f, 77f, 38f)
+        drawCenteredText("FOCUS MODE", colX + colW / 2f, 1966f + 38.5f, 1.0f, 0.855f, 0.702f, 0.231f, 1f)
 
-        // Subtitle (Comfortable spacing & clear scale)
-        drawCenteredText("AUTO PROGRESS ACTION", colX + colW / 2f, focusCardY + 80f, 0.44f, 0.85f, 0.82f, 0.78f, 1f)
+        // Button 1: "COLLECT MATERIAL" (#101:463: x=850, y=2070, w=439.62, h=156.47, radius=25)
+        val btnX = 850f
+        val btnW = 440f
+        val btnH = 156f
+        val btn1Y = 2070f
+        val isMaterial = (focusMode == FocusMode.MATERIAL)
 
-        // Button 1: "COLLECT MATERIAL" with Pine Tree Icon
-        val btnW = colW - 32f
-        val btnH = 86f
-        val btn1Y = focusCardY + 100f
-        val isMaterialActive = (focusMode == FocusMode.MATERIAL)
-
-        if (isMaterialActive) {
-            // Active Yellow / Golden Highlight
-            drawPanel(
-                colX + 16f, btn1Y, btnW, btnH,
-                0.878f, 0.650f, 0.180f, 1f,
-                0.980f, 0.880f, 0.400f, 1f,
-                8f
-            )
+        if (isMaterial) {
+            drawRoundedRect(0.855f, 0.702f, 0.231f, 1f, btnX, btn1Y, btnW, btnH, 25f)
         } else {
-            drawPanel(
-                colX + 16f, btn1Y, btnW, btnH,
-                0.180f, 0.150f, 0.145f, 1f,
-                0.286f, 0.208f, 0.176f, 1f,
-                6f
-            )
+            drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, btnX, btn1Y, btnW, btnH, 25f)
         }
 
-        // Pine Tree Icon
         focusMaterialRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, colX + 24f, btn1Y + 10f, 66f, 66f)
+            drawReg(it, 848f, 2071f, 152f, 152f)
         }
+        val matTextR = if (isMaterial) 0f else 1f
+        val matTextG = if (isMaterial) 0f else 1f
+        val matTextB = if (isMaterial) 0f else 1f
+        drawLeftText("COLLECT", 1026f, btn1Y + 62f, 0.68f, matTextR, matTextG, matTextB, 1f)
+        drawLeftText("MATERIAL", 1026f, btn1Y + 98f, 0.68f, matTextR, matTextG, matTextB, 1f)
 
-        val text1ColorR = if (isMaterialActive) 0.10f else 0.90f
-        val text1ColorG = if (isMaterialActive) 0.08f else 0.90f
-        val text1ColorB = if (isMaterialActive) 0.05f else 0.90f
-        drawLeftText("COLLECT MATERIAL", colX + 98f, btn1Y + btnH / 2f, 0.44f, text1ColorR, text1ColorG, text1ColorB, 1f)
-
-        // Pill status tag
-        val tagW = 52f
-        val tagH = 30f
-        val tagX = colX + 16f + btnW - tagW - 12f
-        val tagY = btn1Y + (btnH - tagH) / 2f
-        if (isMaterialActive) {
-            drawPanel(tagX, tagY, tagW, tagH, 0.22f, 0.68f, 0.28f, 1f, 0.15f, 0.45f, 0.20f, 1f, 4f)
-            drawCenteredText("ON", tagX + tagW / 2f, tagY + tagH / 2f, 0.44f, 1f, 1f, 1f, 1f)
-        }
-
-        // Button 2: "HUNT" with Beast Skull Icon
-        val btn2Y = btn1Y + btnH + 10f
-        val isHuntActive = (focusMode == FocusMode.HUNT)
-
-        if (isHuntActive) {
-            // Active Yellow / Golden Highlight
-            drawPanel(
-                colX + 16f, btn2Y, btnW, btnH,
-                0.878f, 0.650f, 0.180f, 1f,
-                0.980f, 0.880f, 0.400f, 1f,
-                8f
-            )
+        // Button 2: "HUNT" (#101:464: x=850, y=2253, w=439.62, h=156.47, radius=25)
+        val btn2Y = 2253f
+        val isHunt = (focusMode == FocusMode.HUNT)
+        if (isHunt) {
+            drawRoundedRect(0.855f, 0.702f, 0.231f, 1f, btnX, btn2Y, btnW, btnH, 25f)
         } else {
-            drawPanel(
-                colX + 16f, btn2Y, btnW, btnH,
-                0.180f, 0.150f, 0.145f, 1f,
-                0.286f, 0.208f, 0.176f, 1f,
-                6f
-            )
+            drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, btnX, btn2Y, btnW, btnH, 25f)
         }
 
-        // Beast Skull Icon
         huntRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, colX + 24f, btn2Y + 10f, 66f, 66f)
+            drawReg(it, 843f, 2251f, 163f, 163f)
         }
+        val huntTextR = if (isHunt) 0f else 1f
+        val huntTextG = if (isHunt) 0f else 1f
+        val huntTextB = if (isHunt) 0f else 1f
+        drawLeftText("HUNT", 1026f, btn2Y + btnH / 2f, 0.85f, huntTextR, huntTextG, huntTextB, 1f)
 
-        val text2ColorR = if (isHuntActive) 0.10f else 0.90f
-        val text2ColorG = if (isHuntActive) 0.08f else 0.90f
-        val text2ColorB = if (isHuntActive) 0.05f else 0.90f
-        drawLeftText("HUNT", colX + 98f, btn2Y + btnH / 2f, 0.68f, text2ColorR, text2ColorG, text2ColorB, 1f)
+        // Bottom Box inside Focus Mode (#101:465: x=827, y=2427, w=483.78, h=126.57, fill=#261109, radius=25)
+        drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, colX, 2427f, colW, 127f, 25f)
+        drawLeftText("your percentage.", 843f, 2466f, 0.54f, 1f, 1f, 1f, 1f)
 
-        if (isHuntActive) {
-            drawPanel(tagX, btn2Y + (btnH - tagH) / 2f, tagW, tagH, 0.22f, 0.68f, 0.28f, 1f, 0.15f, 0.45f, 0.20f, 1f, 4f)
-            drawCenteredText("ON", tagX + tagW / 2f, btn2Y + btnH / 2f, 0.44f, 1f, 1f, 1f, 1f)
-        }
+        // 2. ZONA 2 Card (#101:472: x=827, y=2581, w=483.78, h=214.28, fill=#534949, radius=50)
+        val zona2Y = 2581f
+        val zona2H = 214f
+        drawRoundedRect(0.325f, 0.286f, 0.286f, 1f, colX, zona2Y, colW, zona2H, 46f)
 
-        // Progress & Percentage Display Below Buttons
-        val statY = btn2Y + btnH + 16f
-        val yieldText = if (isMaterialActive) "YIELD RATE: +25% BONUS" else "HUNT RATE: +25% XP"
-        drawCenteredText(yieldText, colX + colW / 2f, statY, 0.44f, 0.35f, 0.92f, 0.40f, 1f)
+        // "ROH 2" Header Text (#101:476)
+        drawLeftText("ROH 2", 864f, zona2Y + 36f, 0.85f, 1f, 1f, 1f, 1f)
 
-        // Custom Progress Bar
-        val pBarW = colW - 36f
-        val pBarH = 30f
-        val pBarX = colX + 18f
-        val pBarY = statY + 14f
-        drawPanel(
-            pBarX, pBarY, pBarW, pBarH,
-            0.080f, 0.080f, 0.080f, 1f,
-            0.220f, 0.180f, 0.160f, 1f,
-            4f
-        )
-        // Green Animated Progress Fill (cycling 0.75..0.95)
-        val fillPct = 0.75f + (sin(focusProgressTime * 1.5f) + 1f) * 0.10f
-        fillRect(0.278f, 0.772f, 0.290f, 1f, pBarX + 4f, pBarY + 4f, (pBarW - 8f) * fillPct, pBarH - 8f)
-        drawCenteredText("${(fillPct * 100).toInt()}%", pBarX + pBarW / 2f, pBarY + pBarH / 2f, 0.46f, 1f, 1f, 1f, 1f)
+        // Inner Dark Box (#101:474: x=849, y=2648, w=439.62, h=115.61, fill=#352F2C, radius=25)
+        drawRoundedRect(0.208f, 0.184f, 0.173f, 1f, 849f, 2648f, 440f, 116f, 25f)
 
-        val detailText = if (isMaterialActive) "WOOD: +3.5/S   STONE: +1.2/S" else "MEAT: +2.0/S   BONES: +1.0/S"
-        drawCenteredText(detailText, colX + colW / 2f, pBarY + pBarH + 16f, 0.38f, 0.75f, 0.75f, 0.75f, 1f)
-
-        // Card 2: "ROW 2" Card ("ZONE 2" / "COMING SOON" / Unlock Requirement)
-        val row2Y = focusCardY + focusCardH + 14f
-        val row2H = 430f
-        drawPanel(
-            colX, row2Y, colW, row2H,
-            0.125f, 0.115f, 0.140f, 1f,
-            0.220f, 0.190f, 0.240f, 1f,
-            10f
-        )
-
-        // Centered Lock Icon
+        // Padlock Icon (#101:475)
         lockRegion?.let {
-            game.batch.setColor(0.92f, 0.75f, 0.35f, 0.90f)
-            drawReg(it, colX + colW / 2f - 28f, row2Y + 18f, 56f, 60f)
+            game.batch.setColor(1f, 1f, 1f, 1f)
+            drawReg(it, 870f, 2652f, 107f, 107f)
         }
 
-        // Title: ZONE 2
-        drawCenteredText("ZONE 2", colX + colW / 2f, row2Y + 108f, 0.95f, 0.95f, 0.90f, 0.85f, 1f)
-
-        // Subtitle: COMING SOON
-        drawCenteredText("COMING SOON", colX + colW / 2f, row2Y + 150f, 0.60f, 0.95f, 0.65f, 0.20f, 1f)
-
-        // Unlock Requirement text
-        drawCenteredText("UNLOCK REQUIREMENT:", colX + colW / 2f, row2Y + 192f, 0.42f, 0.70f, 0.70f, 0.70f, 1f)
-        drawCenteredText("CLEAR FOREST BIOME (3/5)", colX + colW / 2f, row2Y + 224f, 0.38f, 0.98f, 0.88f, 0.35f, 1f)
-
-        // Progress Bar
-        val z2PbarY = row2Y + 252f
-        drawPanel(
-            pBarX, z2PbarY, pBarW, pBarH,
-            0.080f, 0.080f, 0.080f, 1f,
-            0.220f, 0.180f, 0.160f, 1f,
-            4f
-        )
-        // 60% Unlock Fill
-        fillRect(0.850f, 0.550f, 0.200f, 1f, pBarX + 4f, z2PbarY + 4f, (pBarW - 8f) * 0.60f, pBarH - 8f)
-        drawCenteredText("60%", pBarX + pBarW / 2f, z2PbarY + pBarH / 2f, 0.46f, 1f, 1f, 1f, 1f)
-
-        drawCenteredText("MORE CONTENT UNLOCKED SOON", colX + colW / 2f, row2Y + 316f, 0.36f, 0.55f, 0.55f, 0.55f, 1f)
+        // "ZONA 2" & "COMING SOON" (#101:512 & #101:513)
+        drawLeftText("ZONA 2", 1026f, 2692f, 0.85f, 1f, 1f, 1f, 1f)
+        drawLeftText("COMING SOON", 1026f, 2734f, 0.52f, 1f, 1f, 1f, 1f)
     }
 
     // -------------------------------------------------------------------------
     // BOTTOM NAVIGATION BAR (ZONE TAB ACTIVE WITH ORANGE FILL)
     // -------------------------------------------------------------------------
     private fun drawBottomMenu() {
-        // Base Dark Wood Footer Bar
-        fillRect(0.286f, 0.208f, 0.176f, 1f, 0f, 2830f, DESIGN_WIDTH, 184f)
-        fillRect(0.224f, 0.161f, 0.137f, 1f, 0f, 2830f, DESIGN_WIDTH, 10f)
-        drawPanel(
-            29f, 2859f, 1303f, 132f,
-            0.173f, 0.149f, 0.141f, 1f,
-            0.224f, 0.161f, 0.137f, 1f,
-            12f
-        )
-
-        val btnW = 415f
-        val btnH = 108f
-        val y = 2870f
-
-        // Dividers
-        fillRect(0.286f, 0.208f, 0.176f, 1f, 468f, 2885f, 6f, 76f)
-        fillRect(0.286f, 0.208f, 0.176f, 1f, 899f, 2885f, 6f, 76f)
-
-        // HOME Tab (INACTIVE - tapping switches back to ForestGdxScreen)
+        val offset = 0f
+        fillRect(0.286f, 0.208f, 0.176f, 1f, 0f, 2830f + offset, DESIGN_WIDTH, 184f)
+        fillRect(0.133f, 0.118f, 0.110f, 1f, 29f, 2859f + offset, 1303f, 132f)
+        val icons = arrayOf(homeIconRegion, heroIconRegion, zoneIconRegion)
+        val labels = arrayOf("HOME", "HERO", "ZONE")
+        for (i in 0..2) {
+            val x = 45f + 431f * i
+            val y = 2870f + offset
+            val active = i == 2
+            if (active) drawPanel(x, y, 415f, 108f, 0.878f, 0.616f, 0.224f, 1f, 0.96f, 0.76f, 0.39f, 1f, 5f)
+            if (i > 0) fillRect(0.286f, 0.208f, 0.176f, 1f, x - 8f, y + 10f, 3f, 88f)
+            val tint = if (active) 0.09f else 0.72f
+            game.batch.setColor(tint, tint, tint, 1f)
+            icons[i]?.let { icon ->
+                val fit = minOf(62f / icon.regionWidth, 60f / icon.regionHeight)
+                val w = icon.regionWidth * fit
+                val h = icon.regionHeight * fit
+                drawReg(icon, x + 207.5f - w / 2f, y + 9f, w, h)
+            }
+            drawCenteredText(labels[i], x + 207.5f, y + 88f, 0.58f, tint, tint, tint, 1f)
+        }
         game.batch.setColor(1f, 1f, 1f, 1f)
-        homeIconRegion?.let { drawReg(it, 45f + 45f, y + 20f, 70f, 68f) }
-        homeLabelRegion?.let { drawReg(it, 45f + 130f, y + 25f, 210f, 58f) }
-
-        // HERO Tab (INACTIVE)
-        heroIconRegion?.let { drawReg(it, 476f + 45f, y + 20f, 70f, 68f) }
-        heroLabelRegion?.let { drawReg(it, 476f + 130f, y + 25f, 210f, 58f) }
-
-        // ZONE Tab (ACTIVE with Orange Fill)
-        drawPanel(
-            907f, y, btnW, btnH,
-            0.878f, 0.616f, 0.224f, 1f,
-            0.286f, 0.208f, 0.176f, 1f,
-            10f
-        )
-        game.batch.setColor(1f, 1f, 1f, 1f)
-        zoneIconRegion?.let { drawReg(it, 907f + 45f, y + 20f, 70f, 68f) }
-        zoneLabelRegion?.let { drawReg(it, 907f + 130f, y + 25f, 210f, 58f) }
     }
 
     // -------------------------------------------------------------------------
@@ -1489,12 +1946,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             return true
         }
 
-        // Navigation: HERO Tab (X in 476f..891f, Y in 2870f..2978f)
-        if (uiX in 476f..891f && uiY in 2870f..2978f) {
-            game.onOpenHeroScreen?.invoke()
-            return true
-        }
-
         // 2. Coin (+) Button (X in 1185f..1277f, Y in 75f..171f)
         if (uiX in 1180f..1285f && uiY in 70f..175f) {
             coinCount += 10
@@ -1504,39 +1955,56 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
 
         // 3. Focus Mode Selection (Right Column)
-        // Button 1: COLLECT MATERIAL (uiX in 814f..1270f, uiY in 2042f..2134f)
-        if (uiX in 810f..1280f && uiY in 2040f..2135f) {
+        // Button 1: COLLECT MATERIAL (uiX in 850f..1290f, uiY in 2070f..2226f)
+        if (uiX in 840f..1300f && uiY in 2065f..2230f) {
             focusMode = FocusMode.MATERIAL
             pickupSound?.play(0.70f)
             return true
         }
 
-        // Button 2: HUNT (uiX in 814f..1270f, uiY in 2146f..2238f)
-        if (uiX in 810f..1280f && uiY in 2144f..2240f) {
+        // Button 2: HUNT (uiX in 850f..1290f, uiY in 2253f..2409f)
+        if (uiX in 840f..1300f && uiY in 2248f..2415f) {
             focusMode = FocusMode.HUNT
             pickupSound?.play(0.70f)
             return true
         }
 
-        // 4. Destination Card Selection (Left Column)
-        // Dest 1: MINING ZONE (uiY in 2039f..2181f)
-        if (uiX in 58f..776f && uiY in 2039f..2181f) {
-            currentDestinationIndex = 0
-            pickupSound?.play(0.75f)
+        // 4. Destination Card Selection (Left Column - Figma coordinates)
+        // Dest 1: MINING ZONE (uiY in 2158f..2263f)
+        if (uiX in 55f..790f && uiY in 2150f..2268f) {
+            if (currentDestinationIndex != 0) {
+                currentDestinationIndex = 0
+                zoneTransitionFlash = 1f
+                pickupSound?.play(0.75f)
+            }
             return true
         }
 
-        // Dest 2: FOREST ZONE (uiY in 2191f..2333f)
-        if (uiX in 58f..776f && uiY in 2191f..2333f) {
-            currentDestinationIndex = 1
-            pickupSound?.play(0.75f)
+        // Dest 2: FOREST ZONE (uiY in 2286f..2391f)
+        if (uiX in 55f..790f && uiY in 2280f..2396f) {
+            if (currentDestinationIndex != 1) {
+                currentDestinationIndex = 1
+                focusMode = FocusMode.MATERIAL
+                zoneTransitionFlash = 1f
+                pickupSound?.play(0.75f)
+            }
             return true
         }
 
-        // Dest 3: MONSTER ZONE (uiY in 2343f..2485f)
-        if (uiX in 58f..776f && uiY in 2343f..2485f) {
-            currentDestinationIndex = 2
-            pickupSound?.play(0.75f)
+        // Dest 3: MONSTER ZONE (uiY in 2415f..2520f)
+        if (uiX in 55f..790f && uiY in 2410f..2525f) {
+            if (currentDestinationIndex != 2) {
+                currentDestinationIndex = 2
+                zoneTransitionFlash = 1f
+                pickupSound?.play(0.75f)
+                for (m in monsters) {
+                    m.knockbackTimer = 0f
+                    m.hurtTimer = 0f
+                    if (m.state == MobState.HURT) {
+                        m.state = MobState.IDLE
+                    }
+                }
+            }
             return true
         }
 

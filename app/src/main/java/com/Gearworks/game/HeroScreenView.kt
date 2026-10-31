@@ -1525,29 +1525,33 @@ class HeroScreenView @JvmOverloads constructor(
     }
 
     private fun drawBottomMenu(canvas: Canvas) {
-        fillRect(canvas, brownBorder, 0f, 2837f, DESIGN_WIDTH, 177f)
-        fillRect(canvas, parchmentBg, 0f, 2870f, DESIGN_WIDTH, 144f)
-
-        // Equalized 340f navigation boards for HOME, HERO, ZONE (Symmetrical layout)
-        val homeX = 84f
-        val heroX = 507f
-        val zoneX = 930f
-        val navW = 340f
-
-        // HOME item
-        drawNavigationItem(canvas, homeIconBitmap, homeLabelBitmap, homeX, 2878f, navW, "HOME", isActive = false)
-        touchRegions.add(TouchTarget(RectF(homeX, 2850f, homeX + navW, 3014f)) {
-            onNavigateHome?.invoke()
-        })
-
-        // HERO item (ACTIVE - highlighted with golden pill)
-        drawNavigationItem(canvas, heroIconBitmap, heroLabelBitmap, heroX, 2878f, navW, "HERO", isActive = true)
-
-        // ZONE item
-        drawNavigationItem(canvas, zoneIconBitmap, zoneLabelBitmap, zoneX, 2878f, navW, "ZONE", isActive = false)
-        touchRegions.add(TouchTarget(RectF(zoneX, 2850f, zoneX + navW, 3014f)) {
-            onNavigateZone?.invoke()
-        })
+        fillRect(canvas, Color.rgb(73, 53, 45), 0f, 2830f, DESIGN_WIDTH, 184f)
+        fillRect(canvas, Color.rgb(34, 30, 28), 29f, 2859f, 1303f, 132f)
+        val icons = arrayOf(homeIconBitmap, heroIconBitmap, zoneIconBitmap)
+        val labels = arrayOf("HOME", "HERO", "ZONE")
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = false }
+        for (i in 0..2) {
+            val x = 45f + 431f * i
+            val y = 2870f
+            val active = i == 1
+            if (active) {
+                fillRoundRect(canvas, Color.rgb(245, 194, 99), x, y, 415f, 108f, 5f)
+                fillRoundRect(canvas, Color.rgb(224, 157, 57), x + 5f, y + 5f, 405f, 98f, 3f)
+            }
+            if (i > 0) fillRect(canvas, Color.rgb(73, 53, 45), x - 8f, y + 10f, 3f, 88f)
+            val color = if (active) Color.rgb(23, 23, 23) else Color.rgb(184, 184, 184)
+            paint.colorFilter = android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN)
+            icons[i]?.let { icon ->
+                val fit = min(62f / icon.width, 60f / icon.height)
+                val w = icon.width * fit
+                val hh = icon.height * fit
+                canvas.drawBitmap(icon, null, RectF(x + 207.5f - w / 2f, y + 9f, x + 207.5f + w / 2f, y + 9f + hh), paint)
+            }
+            drawCenteredText(canvas, labels[i], x + 207.5f, y + 100f, 24f, color)
+            if (i != 1) touchRegions.add(TouchTarget(RectF(x, 2850f, x + 415f, 3014f)) {
+                if (i == 0) onNavigateHome?.invoke() else onNavigateZone?.invoke()
+            })
+        }
     }
 
     private fun drawNavigationItem(
