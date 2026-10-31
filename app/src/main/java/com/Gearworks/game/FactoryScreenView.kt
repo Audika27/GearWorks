@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -614,15 +616,40 @@ class FactoryScreenView @JvmOverloads constructor(
         if (attached) postInvalidateOnAnimation()
     }
 
+    private val expandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isFilterBitmap = true
+        colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    }
+    private val expandIcon by lazy { decode(ROOT + "MENU/TOMBOL PERBESAR.png", 128) }
+
+    /** Reuse the live factory renderer for the Home panel, without the inventory tabs. */
+    fun drawHomePreview(canvas: Canvas) {
+
+        val now = System.nanoTime()
+        val dt = if (lastNanos == 0L) 0f else min(0.1f, (now - lastNanos) / 1_000_000_000f)
+        lastNanos = now
+        if (visibility != View.VISIBLE) update(dt)
+        canvas.save()
+        canvas.clipRect(0f, 0f, DW, 1120f)
+        fillRect(canvas, frameBrown, 0f, 0f, DW, 1120f)
+        fillRect(canvas, cream, 26f, 250f, DW - 52f, 870f)
+        drawMachineArea(canvas)
+        drawHeader(canvas, false)
+        drawTickRow(canvas)
+        canvas.restore()
+    }
+
     // ---- header, tick, production
 
-    private fun drawHeader(c: Canvas) {
+    private fun drawHeader(c: Canvas, interactive: Boolean = true) {
         // bayangan di bawah header
         fillRoundRect(c, Color.argb(70, 0, 0, 0), 30f, 268f, 1296f, 22f, 10f)
         fillRoundRect(c, headerBorder, 22f, 22f, 1310f, 246f, 26f)
         fillRoundRect(c, darkIn, 44f, 42f, 1266f, 206f, 14f)
         icon("LOGO/LOGO KASTIL.png")?.let { drawFit(c, it, 58f, 68f, 142f, 150f) }
         textW(c, "FACTORY", 207f, 170f, 505f, Color.WHITE)
+        expandIcon?.let { c.drawBitmap(it, null, RectF(1165f, 94f, 1257f, 186f), expandPaint) }
+        if (interactive) hits.add(Hit("menu", RectF(1125f, 50f, 1300f, 235f)) { onClose?.invoke() })
     }
 
     private fun drawTickRow(c: Canvas) {
@@ -674,25 +701,7 @@ class FactoryScreenView @JvmOverloads constructor(
         drawPanel(c, 1046f, 324f, 262f, 72f, Color.rgb(36, 34, 38), Color.rgb(22, 20, 22), 8f, 4f)
         textW(c, "PRODUCTION", 1177f, 372f, 188f, textLight, Paint.Align.CENTER)
 
-        // tombol bulat = MENU (kembali ke layar utama)
-        val cx = 1207f
-        val cy = 552f
-        val r = 54f
-        val oy = if (pressedKey == "menu") 4f else 0f
-        fillCircle(c, Color.rgb(236, 230, 218), cx, cy + oy, r)
-        fillCircle(c, Color.rgb(16, 14, 14), cx, cy + oy, r - 6f)
-        shapePaint.style = Paint.Style.STROKE
-        shapePaint.strokeWidth = 3f
-        shapePaint.color = Color.rgb(70, 62, 56)
-        for (k in 0 until 8) {
-            val a = k * 0.785f + animTime * 0.6f
-            c.drawLine(
-                cx + cos(a) * 14f, cy + oy + sin(a) * 14f,
-                cx + cos(a) * 40f, cy + oy + sin(a) * 40f, shapePaint
-            )
-        }
-        shapePaint.style = Paint.Style.FILL
-        hits.add(Hit("menu", RectF(cx - r, cy - r, cx + r, cy + r)) { onClose?.invoke() })
+
     }
 
     // ---- machines + belt (dua jalur: kiri -> tengah, kanan -> tengah)

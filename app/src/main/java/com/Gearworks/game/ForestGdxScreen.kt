@@ -489,8 +489,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 } else if (uiX in 907f..1322f) {
                     game.navigateToZone()
                 }
-            } else if (uiX in 1130f..1274f && uiY in 1886f..2030f) {
-                game.onOpenFactoryScreen?.invoke()
+
             }
         }
     }
@@ -990,8 +989,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         if (headerP > 0f) {
             val ease = 1f - (1f - headerP) * (1f - headerP)
             val headerOffset = (1f - ease) * -380f
-            drawFactoryHeader(headerOffset)
-            drawTickPanel(headerOffset)
+            // Factory header is rendered by the shared live Canvas preview.
+
         }
 
         // 3. Conveyor Belt & Machine Stations (Slides up: 1.46s - 1.64s)
@@ -999,7 +998,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         if (convP > 0f) {
             val ease = 1f - (1f - convP) * (1f - convP)
             val convOffset = (1f - ease) * 320f
-            drawConveyor(convOffset)
+            // Conveyor is rendered by the shared live Canvas preview.
         }
 
         // 4. Material & Production Panels (Slides up: 1.54s - 1.72s)
@@ -1007,8 +1006,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         if (matP > 0f) {
             val ease = 1f - (1f - matP) * (1f - matP)
             val matOffset = (1f - ease) * 320f
-            drawMaterialPanel(matOffset)
-            drawProductionPanel(matOffset)
+
+
         }
 
         // 5. Bottom Navigation (Slides up from bottom: 1.62s - 1.80s)
