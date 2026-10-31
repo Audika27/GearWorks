@@ -15,6 +15,8 @@ class GearWorksGame : Game() {
     var forestScreen: ForestGdxScreen? = null
     var zoneScreen: ZoneGdxScreen? = null
 
+    var onOpenHeroScreen: (() -> Unit)? = null
+
     override fun create() {
         try {
             batch = SpriteBatch()

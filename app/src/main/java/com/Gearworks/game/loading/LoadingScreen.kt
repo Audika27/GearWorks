@@ -59,7 +59,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 // Realistic 17.5s background asset compilation & blacksmith forging cadence
-private const val PROGRESS_MS = 17_500
+private const val PROGRESS_MS = 3_800
 
 private val TWO_PI = 2.0 * PI
 
@@ -250,19 +250,19 @@ fun LoadingScreen(onFinished: () -> Unit) {
         }
         // Blacksmith hammer strikes synchronized with major asset compilation milestones (25%, 50%, 75%, 90%)
         launch {
-            delay(4_100) // 25% milestone: Shaders compiled
+            delay(900) // 25% milestone
             audioManager.playAnvilStrike(pitch = 0.92f, volume = 0.55f)
         }
         launch {
-            delay(8_200) // 50% milestone: Sprites & weapon atlases unpacked
+            delay(1_800) // 50% milestone
             audioManager.playAnvilStrike(pitch = 1.00f, volume = 0.58f)
         }
         launch {
-            delay(12_500) // 75% milestone: Audio banks & world chunks mounted
+            delay(2_700) // 75% milestone
             audioManager.playAnvilStrike(pitch = 1.08f, volume = 0.62f)
         }
         launch {
-            delay(15_300) // 90% milestone: Save data & gear simulation verified
+            delay(3_300) // 90% milestone
             audioManager.playAnvilStrike(pitch = 1.18f, volume = 0.65f)
         }
 
@@ -273,19 +273,10 @@ fun LoadingScreen(onFinished: () -> Unit) {
                 animationSpec = keyframes {
                     durationMillis = PROGRESS_MS
                     0.00f at 0
-                    0.06f at 900
-                    0.09f at 1_850  // stall while mounting forge_core.pak
-                    0.18f at 2_950
-                    0.25f at 4_100  // Strike #1 (Shader compile complete)
-                    0.28f at 5_350  // stall while compiling molten_blade.glsl
-                    0.42f at 6_900
-                    0.50f at 8_200  // Strike #2 (Texture atlases loaded)
-                    0.54f at 9_650  // stall while decoding OGG audio streams
-                    0.68f at 11_250
-                    0.75f at 12_500 // Strike #3 (Biome chunk built)
-                    0.79f at 13_900 // stall while syncing blacksmith profile
-                    0.90f at 15_300 // Strike #4 (Final tempering)
-                    0.94f at 16_450 // brief pause at 94% before final burst
+                    0.25f at 900
+                    0.50f at 1_800
+                    0.75f at 2_700
+                    0.90f at 3_300
                     1.00f at PROGRESS_MS
                 }
             )

@@ -2,10 +2,15 @@ package com.Gearworks.game
 
 import android.os.Bundle
 import android.util.Log
+import android.view.View
+import android.widget.FrameLayout
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 
 class GameActivity : AndroidApplication() {
+
+    private lateinit var game: GearWorksGame
+    private lateinit var heroScreenView: HeroScreenView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -16,9 +21,66 @@ class GameActivity : AndroidApplication() {
                 useAccelerometer = false
                 useCompass = false
             }
-            initialize(GearWorksGame(), config)
+
+            game = GearWorksGame()
+            val gameView = initializeForView(game, config)
+
+            heroScreenView = HeroScreenView(this).apply {
+                visibility = View.GONE
+            }
+
+            // Bottom navigation callbacks
+            game.onOpenHeroScreen = {
+                runOnUiThread {
+                    heroScreenView.visibility = View.VISIBLE
+                    heroScreenView.invalidate()
+                }
+            }
+
+            heroScreenView.onNavigateHome = {
+                runOnUiThread {
+                    heroScreenView.visibility = View.GONE
+                    game.navigateToForest()
+                }
+            }
+
+            heroScreenView.onNavigateZone = {
+                runOnUiThread {
+                    heroScreenView.visibility = View.GONE
+                    game.navigateToZone()
+                }
+            }
+
+            val rootLayout = FrameLayout(this).apply {
+                addView(
+                    gameView,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+                addView(
+                    heroScreenView,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+
+            setContentView(rootLayout)
         } catch (e: Throwable) {
             Log.e("GameActivity", "CRASH in initialize", e)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::heroScreenView.isInitialized && heroScreenView.visibility == View.VISIBLE) {
+            heroScreenView.visibility = View.GONE
+            game.navigateToForest()
+        } else {
+            super.onBackPressed()
         }
     }
 }

@@ -282,6 +282,24 @@ class HeroScreenView @JvmOverloads constructor(
         }
     }
 
+    private val axeKayuIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI KAPAK/KAPAK_KAYU/idle/$it.png")
+        }
+    }
+
+    private val axeBatuIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI KAPAK/KAPAK_BATU/idle/$it.png")
+        }
+    }
+
+    private val axeBesiIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI KAPAK/KAPAK_BESI/idle/$it.png")
+        }
+    }
+
     private val heroCompositeCache = mutableMapOf<String, Bitmap>()
 
     // Clean battle-ready hero stances wielding real equipment
@@ -306,11 +324,24 @@ class HeroScreenView @JvmOverloads constructor(
      * Composites the modular equipment layers (Sword in hand, Armor on torso)
      * over the 8-frame idle breathing animation cycle.
      */
-    private fun getHeroIdleFrame(frameIndex: Int, weaponId: String?, armorId: String?): Bitmap? {
-        val cacheKey = "idle_${frameIndex}_${weaponId ?: "none"}_${armorId ?: "none"}"
+    private fun getHeroIdleFrame(
+        frameIndex: Int,
+        weaponId: String?,
+        armorId: String?,
+        axeId: String? = null
+    ): Bitmap? {
+        val cacheKey = "idle_${frameIndex}_${weaponId ?: "none"}_${armorId ?: "none"}_${axeId ?: "none"}"
         heroCompositeCache[cacheKey]?.let { return it }
 
-        val baseFrame = idleFrames.getOrNull(frameIndex) ?: return heroCharBitmap
+        val baseList = when (axeId) {
+            "axe_batu" -> axeBatuIdleFrames
+            "axe_besi" -> axeBesiIdleFrames
+            "axe_kayu" -> axeKayuIdleFrames
+            else -> idleFrames
+        }
+        val baseFrame = (if (baseList.isNotEmpty()) baseList.getOrNull(frameIndex) else null)
+            ?: idleFrames.getOrNull(frameIndex)
+            ?: return heroCharBitmap
         if (weaponId == null && armorId == null) {
             heroCompositeCache[cacheKey] = baseFrame
             return baseFrame
@@ -604,20 +635,15 @@ class HeroScreenView @JvmOverloads constructor(
         // 2. EQUIPPED (Weapon and/or Armor): Genuine battle stance wielding real equipment with breathing bob!
         val currentWeapon = HeroGameState.equippedWeapon
         val currentArmor = HeroGameState.equippedArmor
+        val currentAxe = HeroGameState.equippedAxe
 
         val heroBitmapToDraw: Bitmap?
         var animBobY = 0f
         var animScale = 1.0f
 
-        if (currentWeapon == null && currentArmor == null) {
-            // Casual unequipped idle (8-frame loop)
-            val frameIndex = if (idleFrames.isNotEmpty()) {
-                ((System.currentTimeMillis() / 125L) % idleFrames.size).toInt()
-            } else 0
-            heroBitmapToDraw = idleFrames.getOrNull(frameIndex) ?: heroCharBitmap
-        } else if (currentWeapon != null && currentArmor != null) {
+        if (currentWeapon != null && currentArmor != null) {
             // Full Combat Stance: Actually wielding sword with both hands + armor
-            val isWood = currentWeapon?.id?.let { it.contains("wooden") || it.contains("kayu") } == true
+            val isWood = currentWeapon.id.let { it.contains("wooden") || it.contains("kayu") }
             heroBitmapToDraw = if (isWood) woodSwordArmorCleanBitmap else (ironSwordArmorCleanBitmap ?: woodSwordArmorCleanBitmap)
 
             // Gentle breathing animation in combat stance (sin wave)
@@ -626,18 +652,23 @@ class HeroScreenView @JvmOverloads constructor(
             animScale = 1.0f + (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 0.015).toFloat()
         } else if (currentWeapon != null && currentArmor == null) {
             // Weapon Only: Wielding sword in both hands with cream tunic
-            val isWood = currentWeapon?.id?.let { it.contains("wooden") || it.contains("kayu") } == true
+            val isWood = currentWeapon.id.let { it.contains("wooden") || it.contains("kayu") }
             heroBitmapToDraw = if (isWood) woodSwordOnlyCleanBitmap else (ironSwordOnlyCleanBitmap ?: woodSwordOnlyCleanBitmap)
 
             val breathTime = (System.currentTimeMillis() % 1600L) / 1600.0
             animBobY = (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 7.0).toFloat()
             animScale = 1.0f + (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 0.015).toFloat()
         } else {
-            // Armor Only: Hero wearing armor in standing idle pose
+            // Axe / Armor / Casual Idle:
             val frameIndex = if (idleFrames.isNotEmpty()) {
                 ((System.currentTimeMillis() / 125L) % idleFrames.size).toInt()
             } else 0
-            heroBitmapToDraw = getHeroIdleFrame(frameIndex, weaponId = null, armorId = currentArmor?.id)
+            heroBitmapToDraw = getHeroIdleFrame(
+                frameIndex = frameIndex,
+                weaponId = null,
+                armorId = currentArmor?.id,
+                axeId = currentAxe?.id
+            )
         }
 
         if (heroBitmapToDraw != null) {
@@ -711,6 +742,10 @@ class HeroScreenView @JvmOverloads constructor(
             slotH,
             slotIndex = 0
         )
+        touchRegions.add(TouchTarget(RectF(slot1X, slotStartY, slot1X + slotW, slotStartY + slotH)) {
+            HeroGameState.selectedTab = HeroTab.WEAPON
+            invalidate()
+        })
 
         // Slot 2: ARMOR (Matches GEAR and AXE when unequipped)
         val slot2X = slot1X + slotW + slotGap
@@ -726,6 +761,10 @@ class HeroScreenView @JvmOverloads constructor(
             slotH,
             slotIndex = 1
         )
+        touchRegions.add(TouchTarget(RectF(slot2X, slotStartY, slot2X + slotW, slotStartY + slotH)) {
+            HeroGameState.selectedTab = HeroTab.ARMOR
+            invalidate()
+        })
 
         // Slot 3: AXE
         val slot3X = slot2X + slotW + slotGap
@@ -741,6 +780,10 @@ class HeroScreenView @JvmOverloads constructor(
             slotH,
             slotIndex = 2
         )
+        touchRegions.add(TouchTarget(RectF(slot3X, slotStartY, slot3X + slotW, slotStartY + slotH)) {
+            HeroGameState.selectedTab = HeroTab.AXE
+            invalidate()
+        })
 
         // Slot 4: PICKAXE (Matches GEAR and AXE when unequipped)
         val slot4X = slot3X + slotW + slotGap
@@ -756,6 +799,10 @@ class HeroScreenView @JvmOverloads constructor(
             slotH,
             slotIndex = 3
         )
+        touchRegions.add(TouchTarget(RectF(slot4X, slotStartY, slot4X + slotW, slotStartY + slotH)) {
+            HeroGameState.selectedTab = HeroTab.PICKAXE
+            invalidate()
+        })
 
         // Divider under Row 2
         val div2Y = slotStartY + slotH + 18f

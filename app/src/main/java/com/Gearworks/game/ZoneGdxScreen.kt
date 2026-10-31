@@ -140,6 +140,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var idleFrames = Array<TextureRegion>()
     private var walkFrames = Array<TextureRegion>()
     private var attackFrames = Array<TextureRegion>()
+    private var currentEquippedAxeId: String? = null
+    private val axeAnimationMap = mutableMapOf<String, Triple<Array<TextureRegion>, Array<TextureRegion>, Array<TextureRegion>>>()
 
     // Audio
     private var chopSound: Sound? = null
@@ -281,10 +283,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Materials & Popups
         logRegion = loadRegion("game/object/OTHER/MATERIAL/LOG.png")
 
-        // Hero Animations (Flip attack so all frames face right by default)
-        idleFrames = loadFrames("idle", 8, flipX = false)
-        walkFrames = loadFrames("walk", 8, flipX = false)
-        attackFrames = loadFrames("attack", 4, flipX = false)
+        // Hero Animations (Modular native sprite loading)
+        checkAndUpdateEquippedAxe()
 
         // Audio & Callbacks
         try {
@@ -316,10 +316,36 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         } catch (_: Exception) { null }
     }
 
-    private fun loadFrames(folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
+    private fun checkAndUpdateEquippedAxe() {
+        val axeId = HeroGameState.equippedAxe?.id ?: "axe_kayu"
+        if (currentEquippedAxeId != axeId || idleFrames.size == 0) {
+            currentEquippedAxeId = axeId
+            val cached = axeAnimationMap[axeId]
+            if (cached != null) {
+                idleFrames = cached.first
+                walkFrames = cached.second
+                attackFrames = cached.third
+            } else {
+                val subDir = when (axeId) {
+                    "axe_batu" -> "KAPAK_BATU"
+                    "axe_besi" -> "KAPAK_BESI"
+                    else -> "KAPAK_KAYU"
+                }
+                val idle = loadFrames(subDir, "idle", 8, flipX = false)
+                val walk = loadFrames(subDir, "walk", 8, flipX = false)
+                val attack = loadFrames(subDir, "attack", 4, flipX = false)
+                axeAnimationMap[axeId] = Triple(idle, walk, attack)
+                idleFrames = idle
+                walkFrames = walk
+                attackFrames = attack
+            }
+        }
+    }
+
+    private fun loadFrames(subDir: String, folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
         val arr = Array<TextureRegion>(count)
         for (i in 1..count) {
-            val path = "game/object/CHAR/animate/char/VERSI KAPAK/$folder/$i.png"
+            val path = "game/object/CHAR/animate/char/VERSI KAPAK/$subDir/$folder/$i.png"
             val reg = loadRegion(path)
             if (reg != null) {
                 reg.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
@@ -448,6 +474,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     override fun render(delta: Float) {
+        checkAndUpdateEquippedAxe()
         val dt = delta.coerceAtMost(0.04f)
         islandTime += dt
         focusProgressTime += dt
@@ -1441,6 +1468,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // 1. Navigation: HOME Tab (X in 45f..460f, Y in 2870f..2978f)
         if (uiX in 45f..460f && uiY in 2870f..2978f) {
             game.navigateToForest()
+            return true
+        }
+
+        // Navigation: HERO Tab (X in 476f..891f, Y in 2870f..2978f)
+        if (uiX in 476f..891f && uiY in 2870f..2978f) {
+            game.onOpenHeroScreen?.invoke()
             return true
         }
 

@@ -132,8 +132,20 @@ object HeroGameState {
             isEquipped = false
         )
 
+        val ironAxe = EquipmentItem(
+            id = "axe_besi",
+            name = "Iron Axe",
+            statBonus = 0,
+            description = "High tier polished iron axe for rapid timber harvesting.",
+            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/kapak besi.png",
+            price = 50,
+            tab = HeroTab.AXE,
+            isEquipped = false
+        )
+
         axeInventory.add(woodenAxe)
         axeInventory.add(stoneAxe)
+        axeInventory.add(ironAxe)
         equippedAxe = woodenAxe
 
         // 4. Pickaxe Inventory (Mining tool)
@@ -234,7 +246,6 @@ object HeroGameState {
             HeroTab.ARMOR -> armorInventory.remove(item)
             HeroTab.AXE -> axeInventory.remove(item)
             HeroTab.PICKAXE -> pickaxeInventory.remove(item)
-            else -> false
         }
     }
 
