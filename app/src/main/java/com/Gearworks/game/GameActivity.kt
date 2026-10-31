@@ -33,6 +33,12 @@ class GameActivity : AndroidApplication() {
             homeReveal = { game.forestScreen?.homeReveal ?: 0f }
         }
 
+        game.scenePanelTop = {
+            if (game.screen is ZoneGdxScreen) game.zoneScreen?.panelTop ?: 1640f
+            else 1662f * (1f - factoryScreenView.panelExpansion) + factoryScreenView.panelOffsetY +
+                1352f * (1f - (game.forestScreen?.homeReveal ?: 0f))
+        }
+
         game.onOpenHeroScreen = { runOnUiThread { showHero() } }
         game.onNavigateHome = { runOnUiThread { goPage(false) } }
         game.onNavigateZone = { runOnUiThread { goPage(true) } }

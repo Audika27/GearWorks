@@ -568,25 +568,26 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // -------------------------------------------------------------------------
     @Volatile var panelExpansion = 0f
     @Volatile var panelOffsetY = 0f
+    val panelTop: Float get() = 1640f * (1f - panelExpansion) + panelOffsetY
     private var panelDrawing = false
     private var expandRegion: TextureRegion? = null
 
     private fun mappedY(y: Float): Float {
         if (!panelDrawing) return y
-        val top = 1688f * (1f - panelExpansion) + panelOffsetY
+        val top = 1640f * (1f - panelExpansion) + panelOffsetY
         val headerEnd = top + 229f
         val bodyScale = (2837f - (top - panelOffsetY) - 229f) / 920f
         return if (y <= 1917f) top + y - 1688f else headerEnd + (y - 1917f) * bodyScale
     }
 
     private fun inputPanelY(y: Float): Float {
-        val top = 1688f * (1f - panelExpansion) + panelOffsetY
+        val top = 1640f * (1f - panelExpansion) + panelOffsetY
         val bodyScale = (2837f - (top - panelOffsetY) - 229f) / 920f
         return if (y <= top + 229f) 1688f + y - top else 1917f + (y - top - 229f) / bodyScale
     }
 
     private fun drawZonePanel() {
-        val top = 1688f * (1f - panelExpansion) + panelOffsetY
+        val top = 1640f * (1f - panelExpansion) + panelOffsetY
         if (top >= 2837f) return
         game.batch.flush()
         val factor = viewport.screenHeight / DESIGN_HEIGHT
@@ -1000,9 +1001,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // 1. Dark Dungeon Valley Background (image 44)
         bgDungeonRegion?.let {
-            drawReg(it, -10f, 0f, 1374f, 1720f)
-        } ?: fillRect(0.18f, 0.24f, 0.28f, 1f, 0f, 0f, DESIGN_WIDTH, 1720f)
+            val cover = maxOf(DESIGN_WIDTH / it.regionWidth, DESIGN_HEIGHT / it.regionHeight)
+            val coverWidth = it.regionWidth * cover
+            drawReg(it, (DESIGN_WIDTH - coverWidth) / 2f, 0f, coverWidth, it.regionHeight * cover)
+            val fit = maxOf(DESIGN_WIDTH / it.regionWidth, game.visibleSceneHeight / it.regionHeight)
+            val width = it.regionWidth * fit
+            drawReg(it, (DESIGN_WIDTH - width) / 2f, 0f, width, it.regionHeight * fit)
+        } ?: fillRect(0.18f, 0.24f, 0.28f, 1f, 0f, 0f, DESIGN_WIDTH, game.visibleSceneHeight)
 
+        game.forestScreen?.beginFlexibleWorld()
         val floatOffset = sin(islandTime * 1.25f) * 8.5f
 
         // 2. Floating Dungeon Stone Island with Skull Sign & Bones (LAND #126:1095)
@@ -1032,6 +1039,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // 4. Sword Impact Particles & Loot Popups
         drawImpactParticles(floatOffset)
         drawMonsterLootPopups(floatOffset)
+        game.forestScreen?.endFlexibleWorld()
     }
 
     private fun drawHeroCharacter(
@@ -2050,7 +2058,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             return true
         }
 
-        if (rawY < 1688f * (1f - panelExpansion)) return false
+        if (rawY < 1640f * (1f - panelExpansion)) return false
 
         // 3. Focus Mode Selection (Right Column)
         // Button 1: COLLECT MATERIAL (uiX in 850f..1290f, uiY in 2070f..2226f)

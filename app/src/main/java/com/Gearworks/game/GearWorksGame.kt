@@ -16,6 +16,8 @@ class GearWorksGame : Game() {
     var zoneScreen: ZoneGdxScreen? = null
 
     var onOpenHeroScreen: (() -> Unit)? = null
+    var scenePanelTop: (() -> Float)? = null
+    val visibleSceneHeight: Float get() = (scenePanelTop?.invoke() ?: 1662f).coerceIn(1662f, 3014f)
     @Volatile var heroOverlayVisible = false
     @Volatile var navigationLocked = false
     var onNavigateHome: (() -> Unit)? = null

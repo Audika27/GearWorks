@@ -41,8 +41,8 @@ class FactoryScreenView @JvmOverloads constructor(
     var onNavigateHero: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
 
-    var panelOffsetY = 0f
-    var panelExpansion = 0f
+    @Volatile var panelOffsetY = 0f
+    @Volatile var panelExpansion = 0f
     var panelAnimating = false
     var homeVisible: (() -> Boolean)? = null
     var homeReveal: (() -> Float)? = null

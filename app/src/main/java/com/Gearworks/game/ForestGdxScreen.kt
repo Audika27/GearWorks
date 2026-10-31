@@ -13,6 +13,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.math.Vector3
+import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.utils.Array
 import com.badlogic.gdx.utils.viewport.FitViewport
 import com.badlogic.gdx.utils.viewport.Viewport
@@ -531,9 +532,34 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     }
 
+    private val flexibleWorldTransform = Matrix4()
+    private val identityWorldTransform = Matrix4()
+
+    fun beginFlexibleWorld() {
+        val extra = if (homeReveal >= 0.99f) (game.visibleSceneHeight - 1662f) / 1352f else 0f
+        val scale = 1f + 0.025f * extra
+        val centerX = DESIGN_WIDTH / 2f
+        val centerY = DESIGN_HEIGHT - 1160f
+        flexibleWorldTransform.idt()
+            .translate(centerX, centerY - 595f * extra, 0f)
+            .scale(scale, scale, 1f)
+            .translate(-centerX, -centerY, 0f)
+        game.batch.transformMatrix = flexibleWorldTransform
+    }
+
+    fun endFlexibleWorld() {
+        game.batch.transformMatrix = identityWorldTransform
+    }
+
+    private fun drawFlexibleForest() {
+        beginFlexibleWorld()
+        drawForest()
+        endFlexibleWorld()
+    }
+
     fun drawSharedForestScene() {
         drawLandscape()
-        drawForest()
+        drawFlexibleForest()
     }
 
     override fun render(delta: Float) {
@@ -555,7 +581,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         if (monsterZone != null) monsterZone.drawSharedMonsterScene() else {
             drawLandscape()
             game.batch.projectionMatrix = camera.combined
-            drawForest()
+            drawFlexibleForest()
         }
 
         game.batch.setColor(1f, 1f, 1f, 1f)
@@ -643,7 +669,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     private fun drawLandscape() {
         game.batch.setColor(1f, 1f, 1f, 1f)
-        val landscapeHeight = DESIGN_HEIGHT - 1352f * homeReveal
+        val landscapeHeight = game.visibleSceneHeight
         bgRegion?.let { region ->
             val shader = backgroundShader
             if (shader != null) {
@@ -653,6 +679,11 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 shader.setUniformf("u_time", islandTime)
                 shader.setUniformf("u_foregroundOnly", 0f)
             }
+            // Keep a full-viewport landscape behind the responsive layer, even if UI
+            // animation advances while the GL thread is loading the destination page.
+            val cover = maxOf(DESIGN_WIDTH / region.regionWidth, DESIGN_HEIGHT / region.regionHeight)
+            val coverWidth = region.regionWidth * cover
+            drawReg(region, (DESIGN_WIDTH - coverWidth) / 2f, 0f, coverWidth, region.regionHeight * cover)
             // Aspect-fill with one uniform scale: the landscape is never stretched.
             val fit = maxOf(DESIGN_WIDTH / region.regionWidth, landscapeHeight / region.regionHeight)
             val imageWidth = region.regionWidth * fit
