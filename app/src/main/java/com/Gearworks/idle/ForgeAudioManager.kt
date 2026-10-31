@@ -1,7 +1,5 @@
-package com.Gearworks.game.loading
-
+package com.gearworks.idle
 import com.Gearworks.game.R
-
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -25,7 +23,8 @@ class ForgeAudioManager(context: Context) {
     private var soundPool: SoundPool? = null
     private val readySoundIds: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
 
-    private var strikeSoundId: Int = 0
+    private val strikeBiteIds = IntArray(5)
+    private var lastBiteIndex: Int = -1
     private var shineSoundId: Int = 0
     private var quenchSoundId: Int = 0
     private var startSoundId: Int = 0
@@ -61,8 +60,12 @@ class ForgeAudioManager(context: Context) {
                 }
             }
 
-            // Load 16-bit PCM uncompressed Mono WAV assets (zero decoding delay, zero resampler crackle)
-            strikeSoundId = sp.load(appContext, R.raw.sfx_anvil_strike, 1)
+            // Load 16-bit PCM uncompressed Mono WAV assets (5 best anvil strike bites + shine, quench, start)
+            strikeBiteIds[0] = sp.load(appContext, R.raw.sfx_forge_bite_1, 1)
+            strikeBiteIds[1] = sp.load(appContext, R.raw.sfx_forge_bite_2, 1)
+            strikeBiteIds[2] = sp.load(appContext, R.raw.sfx_forge_bite_3, 1)
+            strikeBiteIds[3] = sp.load(appContext, R.raw.sfx_forge_bite_4, 1)
+            strikeBiteIds[4] = sp.load(appContext, R.raw.sfx_forge_bite_5, 1)
             shineSoundId = sp.load(appContext, R.raw.sfx_sword_shine, 1)
             quenchSoundId = sp.load(appContext, R.raw.sfx_quench_steam, 1)
             startSoundId = sp.load(appContext, R.raw.sfx_game_start, 1)
@@ -186,13 +189,32 @@ class ForgeAudioManager(context: Context) {
     }
 
     /**
-     * Play blacksmith anvil hammer strike with ascending pitch per milestone.
+     * Play blacksmith anvil hammer strike using the 5 best extracted bites from the user's audio.
+     * Cycles through bites 1..4 without immediate repetition during normal forging, and triggers
+     * bite 5 (bright high-harmonic masterwork ring) on the final climax blow.
      */
-    fun playAnvilStrike(pitch: Float = 1.0f, volume: Float = 0.55f) {
+    fun playAnvilStrike(pitch: Float = 1.0f, volume: Float = 0.72f) {
         if (isReleased) return
         val sp = soundPool ?: return
-        if (strikeSoundId != 0 && readySoundIds.contains(strikeSoundId)) {
-            sp.play(strikeSoundId, volume, volume, 1, 0, pitch.coerceIn(0.85f, 1.35f))
+        val biteIdx = if (pitch >= 1.14f) {
+            4 // Bite #5: bright 3953Hz climax ring for the final forging blow
+        } else {
+            val nextIdx = (lastBiteIndex + 1) % 4
+            lastBiteIndex = nextIdx
+            nextIdx
+        }
+        val sampleId = strikeBiteIds[biteIdx]
+        val finalVol = volume.coerceIn(0f, 1f)
+        // Keep playback rate close to 1.0f so the natural metallic ring of each bite stays authentic
+        val naturalRate = (1.0f + (pitch - 1.0f) * 0.35f).coerceIn(0.94f, 1.08f)
+        if (sampleId != 0 && readySoundIds.contains(sampleId)) {
+            sp.play(sampleId, finalVol, finalVol, 2, 0, naturalRate)
+        } else {
+            // Fallback to first loaded bite if needed
+            val fallback = strikeBiteIds.firstOrNull { it != 0 && readySoundIds.contains(it) } ?: 0
+            if (fallback != 0) {
+                sp.play(fallback, finalVol, finalVol, 2, 0, naturalRate)
+            }
         }
     }
 

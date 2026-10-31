@@ -38,15 +38,15 @@ class GameActivity : AndroidApplication() {
             }
 
             heroScreenView.onNavigateHome = {
-                runOnUiThread {
-                    heroScreenView.visibility = View.GONE
+                runOnUiThread { heroScreenView.visibility = View.GONE }
+                com.badlogic.gdx.Gdx.app.postRunnable {
                     game.navigateToForest()
                 }
             }
 
             heroScreenView.onNavigateZone = {
-                runOnUiThread {
-                    heroScreenView.visibility = View.GONE
+                runOnUiThread { heroScreenView.visibility = View.GONE }
+                com.badlogic.gdx.Gdx.app.postRunnable {
                     game.navigateToZone()
                 }
             }

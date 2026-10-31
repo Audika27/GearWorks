@@ -13,7 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.Gearworks.game.loading.LoadingScreen
+import com.gearworks.idle.LoadingScreen
 
 class MainActivity : AppCompatActivity() {
 

@@ -1,9 +1,8 @@
-package com.Gearworks.game.loading
-
+package com.gearworks.idle
 import com.Gearworks.game.R
 
-
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -36,7 +35,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -56,10 +58,11 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
-// Realistic 17.5s background asset compilation & blacksmith forging cadence
-private const val PROGRESS_MS = 3_800
+// Timed forging sequence used until the game exposes real loading progress.
+private const val PROGRESS_MS = 17_500
 
 private val TWO_PI = 2.0 * PI
 
@@ -117,6 +120,62 @@ private val FORGE_TIPS = listOf(
     "TIP: Kumpulkan material tambang untuk membuka resep baru!"
 )
 
+// Exact normalized UV of the hammer's striking nose ("moncong") in forge_hammer_user.png (500x500)
+private const val HAMMER_MONCONG_U = 0.892f
+private const val HAMMER_MONCONG_V = 0.440f
+
+private fun nextRandomHammerStrike(
+    random: Random,
+    previous: HammerStrikeSpec?,
+    sameSideStreak: Int,
+    currentProgress: Float
+): HammerStrikeSpec {
+    // Pick a random target spot along the horizontal sword blade lying flat on the anvil table,
+    // biased toward the active heated zone while jumping noticeably from the previous strike position.
+    val maxReach = (currentProgress + 0.12f).coerceIn(0.38f, 0.85f)
+    var bladeFrac = if (random.nextFloat() < 0.55f) {
+        (currentProgress - 0.06f + random.nextFloat() * 0.14f).coerceIn(0.20f, 0.85f)
+    } else {
+        0.20f + random.nextFloat() * (maxReach - 0.20f)
+    }
+    if (previous != null) {
+        var attempts = 0
+        while (abs(bladeFrac - previous.bladeFrac) < 0.14f && attempts < 10) {
+            bladeFrac = 0.20f + random.nextFloat() * 0.65f
+            attempts++
+        }
+    }
+
+    // Randomize left vs right front-screen perspective, preventing >2 hits from the same side in a row
+    val fromRight = when {
+        previous == null -> random.nextBoolean()
+        sameSideStreak >= 2 -> !previous.fromRight
+        else -> random.nextBoolean()
+    }
+
+    // In forge_hammer_user.png, the moncong points at +27.1° (unflipped) or +152.9° (horizontally flipped).
+    // Rotating by +42°..+66° (from left) or -42°..-66° (from right) aims the moncong steeply DOWN (+69°..+111°)
+    // directly onto the horizontal sword blade resting flat on the anvil table!
+    val magDeg = 42f + random.nextFloat() * 24f
+    val impactRotDeg = if (fromRight) -magDeg else magDeg
+    val moncongWorldDeg = if (!fromRight) (27.1f + impactRotDeg) else (152.9f + impactRotDeg)
+    val blowRad = Math.toRadians(moncongWorldDeg.toDouble()).toFloat()
+
+    return HammerStrikeSpec(
+        bladeFrac = bladeFrac,
+        normalOffset = -0.028f + random.nextFloat() * 0.056f,
+        fromRight = fromRight,
+        impactRotDeg = impactRotDeg,
+        swingArcDeg = 68f + random.nextFloat() * 18f,
+        foregroundScale = 1.38f + random.nextFloat() * 0.14f,
+        impactScale = 0.86f + random.nextFloat() * 0.08f,
+        effectPlaneDeg = (moncongWorldDeg - 90f) * 0.65f,
+        effectSquashY = 0.58f + random.nextFloat() * 0.12f,
+        blowDirX = cos(blowRad),
+        blowDirY = sin(blowRad)
+    )
+}
+
 @Composable
 fun LoadingScreen(onFinished: () -> Unit) {
     val context = LocalContext.current
@@ -134,6 +193,9 @@ fun LoadingScreen(onFinished: () -> Unit) {
     val rpgBarFrame = ImageBitmap.imageResource(R.drawable.ui_rpg_bar_frame)
     val rpgPlaque = ImageBitmap.imageResource(R.drawable.ui_rpg_plaque)
     val rpgChain = ImageBitmap.imageResource(R.drawable.ui_rpg_chain)
+    val anvilBitmap = ImageBitmap.imageResource(R.drawable.forge_anvil_external)
+    val hammerBitmap = ImageBitmap.imageResource(R.drawable.forge_hammer_user)
+    val impactBitmap = ImageBitmap.imageResource(R.drawable.forge_impact_yellow)
 
     DisposableEffect(Unit) {
         audioManager.startBgm(startPositionMs = 0)
@@ -217,7 +279,15 @@ fun LoadingScreen(onFinished: () -> Unit) {
     val tapPromptAlpha = remember { Animatable(0f) }
     val shine = remember { Animatable(-0.35f) }
     val progress = remember { Animatable(0f) }
+    val hammerSwing = remember { Animatable(0f) }
+    val hammerImpact = remember { Animatable(0f) }
+    var hammerVisible by remember { mutableStateOf(false) }
+    var hammerRebounding by remember { mutableStateOf(false) }
+    var currentStrikeSpec by remember { mutableStateOf(DefaultHammerStrikeSpec) }
+    val strikeRandom = remember { Random(System.currentTimeMillis()) }
     val quench = remember { Animatable(0f) }
+    val cooling = remember { Animatable(0f) }
+    val forgedLift = remember { Animatable(0f) }
     val veil = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
@@ -248,49 +318,96 @@ fun LoadingScreen(onFinished: () -> Unit) {
                 animationSpec = tween(1_100, delayMillis = 1_300, easing = FastOutSlowInEasing)
             )
         }
-        // Blacksmith hammer strikes synchronized with major asset compilation milestones (25%, 50%, 75%, 90%)
-        launch {
-            delay(900) // 25% milestone
-            audioManager.playAnvilStrike(pitch = 0.92f, volume = 0.55f)
+        // Randomized front-perspective blacksmith strikes directly onto the molten RPG loading bar
+        var prevSpec: HammerStrikeSpec? = null
+        var sideStreak = 0
+        suspend fun strike(pitch: Float, volume: Float) {
+            val nextSpec = nextRandomHammerStrike(
+                random = strikeRandom,
+                previous = prevSpec,
+                sameSideStreak = sideStreak,
+                currentProgress = progress.value
+            )
+            sideStreak = if (prevSpec?.fromRight == nextSpec.fromRight) sideStreak + 1 else 1
+            prevSpec = nextSpec
+            currentStrikeSpec = nextSpec
+
+            hammerRebounding = false
+            hammerVisible = true
+            hammerSwing.snapTo(0f)
+            // Accelerating downswing from front-screen foreground onto the molten loading bar
+            hammerSwing.animateTo(1f, tween(215, easing = FastOutLinearInEasing))
+            audioManager.playAnvilStrike(pitch = pitch, volume = volume)
+            hammerImpact.snapTo(1f)
+            launch { hammerImpact.animateTo(0f, tween(520, easing = LinearEasing)) }
+            // Brief hit-stop as the moncong bites into the molten bar, then rebound back toward viewer
+            delay(65)
+            hammerRebounding = true
+            hammerSwing.animateTo(0f, tween(245, easing = FastOutSlowInEasing))
+            hammerVisible = false
+            hammerRebounding = false
         }
+        // Dynamic randomized forging blows synchronized with heating & milestone phases
         launch {
-            delay(1_800) // 50% milestone
-            audioManager.playAnvilStrike(pitch = 1.00f, volume = 0.58f)
-        }
-        launch {
-            delay(2_700) // 75% milestone
-            audioManager.playAnvilStrike(pitch = 1.08f, volume = 0.62f)
-        }
-        launch {
-            delay(3_300) // 90% milestone
-            audioManager.playAnvilStrike(pitch = 1.18f, volume = 0.65f)
+            val schedule = listOf(
+                Triple(2_150L, 0.92f, 0.72f),
+                Triple(3_885L, 0.96f, 0.76f),
+                Triple(6_050L, 0.99f, 0.74f),
+                Triple(7_985L, 1.02f, 0.78f),
+                Triple(10_250L, 1.05f, 0.77f),
+                Triple(12_285L, 1.09f, 0.81f),
+                Triple(15_085L, 1.18f, 0.86f)
+            )
+            var elapsed = 0L
+            for ((index, item) in schedule.withIndex()) {
+                val (baseTimeMs, basePitch, vol) = item
+                // Slight organic timing & pitch variation while keeping key milestone strikes crisp
+                val jitterMs = if (index % 2 == 0) strikeRandom.nextLong(-140L, 140L) else strikeRandom.nextLong(-45L, 45L)
+                val targetTime = (baseTimeMs + jitterMs).coerceAtLeast(elapsed + 650L)
+                delay(targetTime - elapsed)
+                elapsed = targetTime
+                val pitchJitter = (strikeRandom.nextFloat() - 0.5f) * 0.04f
+                launch {
+                    strike(pitch = (basePitch + pitchJitter).coerceIn(0.88f, 1.25f), volume = vol)
+                }
+            }
         }
 
         launch {
-            // Non-linear asset compilation curve with realistic micro-pauses on heavy packs
+            // Forging cadence; replace this timer with actual asset progress on integration.
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = keyframes {
                     durationMillis = PROGRESS_MS
                     0.00f at 0
-                    0.25f at 900
-                    0.50f at 1_800
-                    0.75f at 2_700
-                    0.90f at 3_300
+                    0.06f at 900
+                    0.09f at 1_850
+                    0.18f at 2_950
+                    0.25f at 4_100  // Strike #1
+                    0.28f at 5_350
+                    0.42f at 6_900
+                    0.50f at 8_200  // Strike #2
+                    0.54f at 9_650
+                    0.68f at 11_250
+                    0.75f at 12_500 // Strike #3
+                    0.79f at 13_900
+                    0.90f at 15_300 // Strike #4
+                    0.94f at 16_450
                     1.00f at PROGRESS_MS
                 }
             )
-            // Di 100%: Kilat terang (Chime) + quench uap air (Steam Hiss) + Beliung muncul menyilang!
-            audioManager.playSwordShine(volume = 0.60f)
-            audioManager.playQuenchSteam(volume = 0.50f)
-
+            // The heated sword cools under steam on the anvil before lifting into its heroic masterwork pose.
+            audioManager.playQuenchSteam(volume = 0.38f)
             quench.snapTo(1f)
-            quench.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(750, easing = FastOutSlowInEasing)
-            )
+            launch { quench.animateTo(0f, tween(950, easing = FastOutSlowInEasing)) }
+            cooling.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
+            delay(450)
+            audioManager.playSwordShine(volume = 0.42f)
+            launch {
+                forgedLift.animateTo(1f, tween(680, easing = FastOutSlowInEasing))
+            }
 
-            delay(350)
+            delay(500)
 
             // Selesai quench: Panel RPG loading FADE OUT & SLIDE DOWN
             launch {
@@ -394,6 +511,7 @@ fun LoadingScreen(onFinished: () -> Unit) {
     ) {
         val screenW = maxWidth
         val screenH = maxHeight
+        val swordBoxSize = minOf(screenW * 0.72f, screenH * 0.33f)
 
         // 1. Living Portrait Background: Smooth horizontal parallax pan + vertical breathing zoom
         Image(
@@ -479,15 +597,15 @@ fun LoadingScreen(onFinished: () -> Unit) {
             }
         }
 
-        // 3. Soft vignette & contrast gradient so the forge centerpiece & RPG UI pop clearly
+        // 3. Soft vignette & contrast gradient so the forest valley & RPG UI pop clearly
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         0f to Color(0x22000000),
-                        0.22f to Color(0x12000000),
-                        0.45f to Color(0x380E0703),
+                        0.22f to Color(0x10000000),
+                        0.45f to Color(0x260E0703),
                         0.72f to Color(0x3D0E0703),
                         1f to Color(0x66000000)
                     )
@@ -543,25 +661,26 @@ fun LoadingScreen(onFinished: () -> Unit) {
             }
         }
 
-        // 5. Top GearWorks Logo: floating & periodic light sweep
+        // 5. Top GearWorks Logo: floating & periodic light sweep (the single iconic Sword + Pickaxe emblem)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(screenH * 0.052f))
+            Spacer(modifier = Modifier.height(screenH * 0.064f))
 
             Image(
                 painter = painterResource(id = R.drawable.logo_gearvorks),
                 contentDescription = "GearWorks",
                 modifier = Modifier
-                    .fillMaxWidth(0.96f)
+                    .fillMaxWidth(0.95f)
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.Offscreen
                         alpha = logoIn.value
 
-                        val scale = 0.96f + 0.04f * logoIn.value
+                        val readyBoost = if (phase == LoadingPhase.STARTING) 0.05f else if (phase == LoadingPhase.READY_TO_START) 0.02f else 0f
+                        val scale = 0.96f + 0.04f * logoIn.value + readyBoost
                         scaleX = scale
                         scaleY = scale
                         translationY = (1f - logoIn.value) * 12.dp.toPx() +
@@ -575,7 +694,7 @@ fun LoadingScreen(onFinished: () -> Unit) {
                         drawRect(
                             brush = Brush.linearGradient(
                                 0f to Color.Transparent,
-                                0.5f to Color(0xFFFFF1C9).copy(alpha = 0.26f),
+                                0.5f to Color(0xFFFFF1C9).copy(alpha = 0.28f),
                                 1f to Color.Transparent,
                                 start = Offset(centerX - halfBand, -size.height * 0.25f),
                                 end = Offset(centerX + halfBand, size.height * 1.25f)
@@ -587,65 +706,132 @@ fun LoadingScreen(onFinished: () -> Unit) {
             )
         }
 
-        // 6. Centerpiece Hero: Sword Forging (0..100%) -> Crossed Sword & Pickaxe at 100% Splash!
-        val swordBoxSize = minOf(screenW * 0.72f, screenH * 0.33f)
+        // 6. Opsi 1 Centerpiece: Crisp Pixel-Outlined Anvil + 1 Single Horizontal Sword Being Forged on Top
+        val swordBoxTop = screenH * 0.255f
+        val anvilSize = swordBoxSize * 0.76f
+
+        // 6a. Blacksmith Anvil Table (with crisp 1.5dp dark pixel outline matching sword.png & zero dark black circle)
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(x = swordBoxSize * 0.04f, y = swordBoxTop + swordBoxSize * 0.355f)
+                .size(anvilSize)
+                .graphicsLayer {
+                    val strike = hammerImpact.value.coerceIn(0f, 1f)
+                    val lift = forgedLift.value.coerceIn(0f, 1f)
+                    val spec = currentStrikeSpec
+                    alpha = swordIn.value * (1f - lift * 0.72f)
+                    translationX = spec.blowDirX * strike * 1.5.dp.toPx()
+                    translationY = (1f - swordIn.value) * 14.dp.toPx() +
+                        strike * 3.2.dp.toPx() + lift * 10.dp.toPx()
+                }
+        ) {
+            val aw = size.width.roundToInt().coerceAtLeast(1)
+            val ah = size.height.roundToInt().coerceAtLeast(1)
+            val outlinePx = 1.5.dp.toPx().roundToInt().coerceAtLeast(1)
+
+            // Subtle warm ground shadow under the anvil base (no giant black circle covering the valley!)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x88120804),
+                        Color(0x33120804),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 0.76f),
+                    radius = size.width * 0.48f
+                ),
+                topLeft = Offset(size.width * 0.04f, size.height * 0.64f),
+                size = Size(size.width * 0.92f, size.height * 0.24f)
+            )
+
+            // Crisp dark pixel outline around the 32x32 anvil so its art style matches sword.png
+            val outlineFilter = ColorFilter.tint(InkColor, BlendMode.SrcIn)
+            drawImage(
+                image = anvilBitmap,
+                dstOffset = IntOffset(-outlinePx, 0),
+                dstSize = IntSize(aw, ah),
+                colorFilter = outlineFilter,
+                filterQuality = FilterQuality.None
+            )
+            drawImage(
+                image = anvilBitmap,
+                dstOffset = IntOffset(outlinePx, 0),
+                dstSize = IntSize(aw, ah),
+                colorFilter = outlineFilter,
+                filterQuality = FilterQuality.None
+            )
+            drawImage(
+                image = anvilBitmap,
+                dstOffset = IntOffset(0, -outlinePx),
+                dstSize = IntSize(aw, ah),
+                colorFilter = outlineFilter,
+                filterQuality = FilterQuality.None
+            )
+            drawImage(
+                image = anvilBitmap,
+                dstOffset = IntOffset(0, outlinePx),
+                dstSize = IntSize(aw, ah),
+                colorFilter = outlineFilter,
+                filterQuality = FilterQuality.None
+            )
+
+            // Main pixel-art anvil sprite
+            drawImage(
+                image = anvilBitmap,
+                dstOffset = IntOffset.Zero,
+                dstSize = IntSize(aw, ah),
+                filterQuality = FilterQuality.None
+            )
+        }
+
+        // 6b. Single Sword Lying Flat Horizontally on the Anvil Table (lifts up at 100% completion)
         SwordForgeIndicator(
             progress = { progress.value },
             quench = { quench.value },
-            isReadyToStart = { phase != LoadingPhase.FORGING },
+            cooling = { cooling.value },
+            impact = { hammerImpact.value },
+            strikeSpec = { currentStrikeSpec },
+            forgedLift = { forgedLift.value },
+            isReadyToStart = { phase == LoadingPhase.READY_TO_START || phase == LoadingPhase.STARTING },
             isStarting = { phase == LoadingPhase.STARTING },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = screenH * 0.268f)
+                .offset(y = swordBoxTop)
                 .size(swordBoxSize)
                 .graphicsLayer {
                     alpha = swordIn.value
-                    val scale = 0.90f + 0.10f * swordIn.value
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = (1f - swordIn.value) * 16.dp.toPx()
+                    translationY = (1f - swordIn.value) * 14.dp.toPx()
                 }
         )
 
-        // 7. Industry-Standard Pixel RPG Hanging Wooden Loading Bar Assembly (visible during FORGING)
-        if (panelOut.value < 0.999f) {
-            val barWidth = screenW * 0.84f
-            // Preserve exact pixel aspect ratio of ui_rpg_bar_frame.png (222 x 46)
-            val barHeight = barWidth * (46f / 222f)
-            val plaqueWidth = barWidth * 0.76f
-            val plaqueHeight = plaqueWidth * (24f / 160f)
-            val chainHeight = 14.dp
-            val chainWidth = chainHeight * (6f / 18f)
+        // 7. Industry-Standard Pixel RPG Hanging Wooden Loading Bar Assembly
+        val barAssemblyTopFrac = 0.655f
+        val barWidth = screenW * 0.84f
+        // Preserve exact pixel aspect ratio of ui_rpg_bar_frame.png (222 x 46)
+        val barHeight = barWidth * (46f / 222f)
+        val plaqueWidth = barWidth * 0.76f
+        val plaqueHeight = plaqueWidth * (24f / 160f)
+        val chainHeight = 14.dp
+        val chainWidth = chainHeight * (6f / 18f)
 
+        if (panelOut.value < 0.999f) {
             val prog = progress.value.coerceIn(0f, 1f)
             val pct = (prog * 100f).toInt().coerceIn(0, 100)
-            val strike = run {
-                var s = 0f
-                for (m in floatArrayOf(0.25f, 0.50f, 0.75f, 0.90f)) {
-                    val d = abs(prog - m)
-                    if (d < 0.032f) s = maxOf(s, 1f - d / 0.032f)
-                }
-                s
-            }
+            val strike = hammerImpact.value.coerceIn(0f, 1f)
 
             val stageLabel = when {
-                pct < 12 -> "INIT ENGINE"
-                pct < 30 -> "COMPILE SHADER"
-                pct < 54 -> "LOAD SPRITES"
-                pct < 76 -> "MOUNT AUDIO"
-                pct < 92 -> "BUILD WORLD"
-                pct < 99 -> "VERIFY ASSETS"
-                else -> "ASSETS READY!"
+                pct < 12 -> "NYALAKAN TUNGKU"
+                pct < 90 -> "TEMPA BILAH PEDANG"
+                pct < 100 -> "SEPUH BAJA PANAS"
+                else -> "PEDANG SELESAI!"
             }
             val assetDetail = when {
-                pct < 10 -> "Mounting assets/forge_core.pak..."
-                pct < 24 -> "Compiling shader: molten_blade.glsl..."
-                pct < 38 -> "Unpacking sprite: sword_masterwork.png..."
-                pct < 52 -> "Unpacking sprite: pickaxe_iron.png..."
-                pct < 66 -> "Decoding audio: bgm_theme.ogg (44.1kHz)..."
-                pct < 80 -> "Building chunk: Forest_Forge_Biome_01..."
-                pct < 94 -> "Syncing blacksmith_save.json & gears..."
-                else -> "Finalizing quench & memory buffers..."
+                pct < 12 -> "Bara tungku mulai memanaskan bilah..."
+                pct < 40 -> "Menempa bilah pedang di atas paron..."
+                pct < 75 -> "Merapatkan struktur baja GearWorks..."
+                pct < 100 -> "Pukulan terakhir menyempurnakan mata bilah..."
+                else -> "Uap mereda, pedang utama siap digunakan!"
             }
             val dotCount = (dotClock.value * 4).toInt() % 4
             val dots = if (pct < 99) ".".repeat(dotCount) else ""
@@ -654,13 +840,13 @@ fun LoadingScreen(onFinished: () -> Unit) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = screenH * 0.592f)
+                    .offset(y = screenH * barAssemblyTopFrac)
                     .width(barWidth)
                     .graphicsLayer {
                         val currentAlpha = panelIn.value * (1f - panelOut.value)
                         alpha = currentAlpha
                         val swayY = sin(TWO_PI * floatClock.value + 0.8).toFloat() * 2.dp.toPx()
-                        val strikeJolt = strike * 3.dp.toPx()
+                        val strikeJolt = strike * 2.0.dp.toPx()
                         translationY = (1f - panelIn.value) * 16.dp.toPx() +
                             panelOut.value * 26.dp.toPx() + swayY + strikeJolt
                     },
@@ -972,6 +1158,200 @@ fun LoadingScreen(onFinished: () -> Unit) {
                         lineHeight = 16.sp,
                         textAlign = TextAlign.Center
                     )
+                }
+            }
+        }
+
+        // 8. 3D Front-Screen Perspective Blacksmith Hammer & Impact Overlay on the Horizontal Sword on the Anvil
+        if ((hammerVisible && phase == LoadingPhase.FORGING) || hammerImpact.value > 0.01f || quench.value > 0.01f) {
+            Canvas(Modifier.fillMaxSize()) {
+                val hit = hammerImpact.value.coerceIn(0f, 1f)
+                val coolFlash = quench.value.coerceIn(0f, 1f)
+                if (hit > 0.01f || coolFlash > 0.01f) {
+                    drawRect(
+                        color = GoldLight.copy(alpha = 0.08f * hit + 0.12f * coolFlash)
+                    )
+                }
+
+                // Exact screen coordinates of the Horizontal Sword Blade resting flat on the Anvil Table
+                val spec = currentStrikeSpec
+                val lift = forgedLift.value.coerceIn(0f, 1f)
+                val boxPx = swordBoxSize.toPx()
+                val boxLeft = (size.width - boxPx) * 0.5f
+                val boxTop = size.height * 0.255f + (1f - swordIn.value) * 14.dp.toPx()
+
+                // Local sword blade coordinates inside SwordForgeIndicator (inset by SWORD_INSET_FRAC = 0.13f)
+                val padX = boxPx * 0.13f
+                val padY = boxPx * 0.13f
+                val swordW = boxPx * 0.74f
+                val swordH = boxPx * 0.74f
+
+                val baseLocalX = padX + swordW * (21.5f / 65f)
+                val baseLocalY = padY + swordH * (45.0f / 67f)
+                val tipLocalX = padX + swordW * (64.0f / 65f)
+                val tipLocalY = padY + swordH * (2.0f / 67f)
+
+                val bdx = tipLocalX - baseLocalX
+                val bdy = tipLocalY - baseLocalY
+                val bLen = sqrt(bdx * bdx + bdy * bdy).coerceAtLeast(1f)
+                val bnx = -bdy / bLen
+                val bny = bdx / bLen
+
+                val unrotX = baseLocalX + bdx * spec.bladeFrac + bnx * (spec.normalOffset * swordW)
+                val unrotY = baseLocalY + bdy * spec.bladeFrac + bny * (spec.normalOffset * swordH)
+
+                // Match the exact rotation (+45.3° horizontal on anvil) & recoil of SwordForgeIndicator
+                val leverArm = (spec.bladeFrac - 0.50f) * (if (spec.fromRight) -1f else 1f)
+                val rotDeg = 45.3f * (1f - lift) + hit * leverArm * 3.8f
+                val rotRad = Math.toRadians(rotDeg.toDouble()).toFloat()
+                val cosR = cos(rotRad)
+                val sinR = sin(rotRad)
+
+                val cx = boxPx * 0.5f
+                val cy = boxPx * 0.5f
+                val rx = cx + (unrotX - cx) * cosR - (unrotY - cy) * sinR
+                val ry = cy + (unrotX - cx) * sinR + (unrotY - cy) * cosR
+
+                val shiftX = -boxPx * 0.10f * (1f - lift)
+                val strikePushX = spec.blowDirX * hit * 2.5.dp.toPx()
+                val strikePushY = spec.blowDirY * hit * 4.2.dp.toPx()
+
+                val strikePoint = Offset(
+                    x = boxLeft + shiftX + strikePushX + rx,
+                    y = boxTop + strikePushY + ry - lift * 6.dp.toPx()
+                )
+
+                // 8a. Perspective-aligned yellow impact sprite burst on the horizontal sword blade
+                if (hit > 0.01f) {
+                    val frame = ((1f - hit) * 8f).toInt().coerceIn(0, 7)
+                    val effectSize = (boxPx * 0.68f).roundToInt().coerceAtLeast(1)
+                    withTransform({
+                        translate(left = strikePoint.x, top = strikePoint.y)
+                        rotate(degrees = spec.effectPlaneDeg, pivot = Offset.Zero)
+                        scale(scaleX = 1.08f, scaleY = spec.effectSquashY, pivot = Offset.Zero)
+                    }) {
+                        drawImage(
+                            image = impactBitmap,
+                            srcOffset = IntOffset(frame * 160, 0),
+                            srcSize = IntSize(160, 160),
+                            dstOffset = IntOffset((-effectSize / 2f).roundToInt(), (-effectSize / 2f).roundToInt()),
+                            dstSize = IntSize(effectSize, effectSize),
+                            filterQuality = FilterQuality.None
+                        )
+                    }
+                }
+
+                // 8b. Front-screen 3D perspective hammer swing with moncong locked to strikePoint on the sword blade
+                if (hammerVisible && phase == LoadingPhase.FORGING) {
+                    val swing = hammerSwing.value.coerceIn(0f, 1f)
+                    val arcProgress = 1f - swing
+                    val sideSign = if (spec.fromRight) 1f else -1f
+                    val baseHammerPx = boxPx * 0.62f
+
+                    // Foreground-to-anvil 3D perspective trajectory:
+                    // Raised toward viewer in the foreground -> whipping down into strikePoint on the horizontal sword
+                    val pullX = sideSign * baseHammerPx * 0.34f * arcProgress - spec.blowDirX * baseHammerPx * 0.14f * arcProgress
+                    val pullY = -baseHammerPx * 0.44f * sin(arcProgress * PI * 0.5).toFloat() - spec.blowDirY * baseHammerPx * 0.18f * arcProgress
+                    val currentTipPos = Offset(strikePoint.x + pullX, strikePoint.y + pullY)
+
+                    val windupRot = spec.impactRotDeg + (if (spec.fromRight) spec.swingArcDeg else -spec.swingArcDeg)
+                    val currentRotDeg = windupRot + (spec.impactRotDeg - windupRot) * swing
+
+                    val perspScaleX = spec.foregroundScale + (spec.impactScale - spec.foregroundScale) * swing
+                    // 3D perspective foreshortening as the hammer tilts from foreground camera into the anvil plane
+                    val perspScaleY = perspScaleX * (0.86f + 0.14f * swing)
+
+                    val hammerAlpha = swordIn.value * if (hammerRebounding) {
+                        (swing * 1.45f).coerceIn(0f, 1f)
+                    } else {
+                        (swing * 3.8f).coerceIn(0f, 1f)
+                    }
+
+                    // Soft perspective shadow on the anvil & blade converging under the moncong as it descends
+                    withTransform({
+                        translate(
+                            left = strikePoint.x + sideSign * boxPx * 0.05f * arcProgress,
+                            top = strikePoint.y + boxPx * 0.03f * arcProgress
+                        )
+                        scale(scaleX = 1.35f, scaleY = 0.55f, pivot = Offset.Zero)
+                    }) {
+                        drawCircle(
+                            color = Color(0x77080402).copy(alpha = 0.42f * hammerAlpha * (0.4f + 0.6f * swing)),
+                            radius = boxPx * (0.045f + 0.055f * arcProgress),
+                            center = Offset.Zero
+                        )
+                    }
+
+                    // High-speed swing motion trail behind the moncong during the downswing
+                    if (!hammerRebounding && swing in 0.24f..0.98f) {
+                        val trailSwing = (swing - 0.13f).coerceIn(0f, 1f)
+                        val trailArc = 1f - trailSwing
+                        val trailTip = Offset(
+                            strikePoint.x + sideSign * baseHammerPx * 0.34f * trailArc - spec.blowDirX * baseHammerPx * 0.14f * trailArc,
+                            strikePoint.y - baseHammerPx * 0.44f * sin(trailArc * PI * 0.5).toFloat() - spec.blowDirY * baseHammerPx * 0.18f * trailArc
+                        )
+                        val trailRot = windupRot + (spec.impactRotDeg - windupRot) * trailSwing
+                        val trailScaleX = spec.foregroundScale + (spec.impactScale - spec.foregroundScale) * trailSwing
+                        val trailScaleY = trailScaleX * (0.86f + 0.14f * trailSwing)
+
+                        drawLine(
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    CreamColor.copy(alpha = 0.45f * hammerAlpha)
+                                ),
+                                start = trailTip,
+                                end = currentTipPos
+                            ),
+                            start = trailTip,
+                            end = currentTipPos,
+                            strokeWidth = 5.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+
+                        withTransform({
+                            translate(left = trailTip.x, top = trailTip.y)
+                            rotate(degrees = trailRot, pivot = Offset.Zero)
+                            scale(
+                                scaleX = if (spec.fromRight) -trailScaleX else trailScaleX,
+                                scaleY = trailScaleY,
+                                pivot = Offset.Zero
+                            )
+                        }) {
+                            drawImage(
+                                image = hammerBitmap,
+                                dstOffset = IntOffset(
+                                    (-HAMMER_MONCONG_U * baseHammerPx).roundToInt(),
+                                    (-HAMMER_MONCONG_V * baseHammerPx).roundToInt()
+                                ),
+                                dstSize = IntSize(baseHammerPx.roundToInt(), baseHammerPx.roundToInt()),
+                                alpha = (hammerAlpha * 0.24f).coerceIn(0f, 1f),
+                                filterQuality = FilterQuality.None
+                            )
+                        }
+                    }
+
+                    // Main hammer sprite with its striking moncong anchored to currentTipPos
+                    withTransform({
+                        translate(left = currentTipPos.x, top = currentTipPos.y)
+                        rotate(degrees = currentRotDeg, pivot = Offset.Zero)
+                        scale(
+                            scaleX = if (spec.fromRight) -perspScaleX else perspScaleX,
+                            scaleY = perspScaleY,
+                            pivot = Offset.Zero
+                        )
+                    }) {
+                        drawImage(
+                            image = hammerBitmap,
+                            dstOffset = IntOffset(
+                                (-HAMMER_MONCONG_U * baseHammerPx).roundToInt(),
+                                (-HAMMER_MONCONG_V * baseHammerPx).roundToInt()
+                            ),
+                            dstSize = IntSize(baseHammerPx.roundToInt(), baseHammerPx.roundToInt()),
+                            alpha = hammerAlpha.coerceIn(0f, 1f),
+                            filterQuality = FilterQuality.None
+                        )
+                    }
                 }
             }
         }

@@ -1,7 +1,5 @@
-package com.Gearworks.game.loading
-
+package com.gearworks.idle
 import com.Gearworks.game.R
-
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -31,18 +29,34 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+
+data class HammerStrikeSpec(
+    val bladeFrac: Float = 0.48f,
+    val normalOffset: Float = 0f,
+    val fromRight: Boolean = false,
+    val impactRotDeg: Float = 44f,
+    val swingArcDeg: Float = 72f,
+    val foregroundScale: Float = 1.40f,
+    val impactScale: Float = 0.90f,
+    val effectPlaneDeg: Float = -18f,
+    val effectSquashY: Float = 0.68f,
+    val blowDirX: Float = 0.30f,
+    val blowDirY: Float = 0.95f
+)
+
+val DefaultHammerStrikeSpec = HammerStrikeSpec()
 
 // Vibrant 4-tone molten forge palette preserving the 4 pixel-art bevel tiers of sword.svg
 private val Tier0Base = Color(0xFF9E1F06)
@@ -73,7 +87,6 @@ private const val SVG_GRID_H = 67f
 private const val SWORD_INSET_FRAC = 0.13f
 
 private val TAU = (PI * 2.0).toFloat()
-private val STRIKE_MILESTONES = floatArrayOf(0.25f, 0.50f, 0.75f, 0.90f)
 
 // Exact pixel rectangles extracted from <g id="blade"> in sword.svg (packed as 0xXXYYWWHH)
 private val BLADE_TIER_0 = intArrayOf(
@@ -170,11 +183,14 @@ private fun buildTierPath(
 fun SwordForgeIndicator(
     progress: () -> Float,
     quench: () -> Float,
+    cooling: () -> Float = { 0f },
+    impact: () -> Float = { 0f },
+    strikeSpec: () -> HammerStrikeSpec = { DefaultHammerStrikeSpec },
+    forgedLift: () -> Float = { 0f },
     isReadyToStart: () -> Boolean = { false },
     isStarting: () -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
-    var hasQuenched by remember { mutableStateOf(false) }
     val swordBitmap = ImageBitmap.imageResource(R.drawable.sword)
     val pickaxeBitmap = ImageBitmap.imageResource(R.drawable.pickaxe)
     val layerPaint = remember { Paint() }
@@ -248,16 +264,33 @@ fun SwordForgeIndicator(
 
     Canvas(
         modifier = modifier.graphicsLayer {
-            val p = progress().coerceIn(0f, 1f)
             val q = quench().coerceIn(0f, 1f)
             val ready = isReadyToStart()
             val starting = isStarting()
-            val strike = strikePulse(p)
-            val bob = sin(TAU * floatClock.value) * 3.dp.toPx()
-            val recoil = strike * 3.5.dp.toPx() + q * 2.5.dp.toPx() + (if (starting) -4.dp.toPx() else 0f)
-            translationX = -recoil * 0.7f
-            translationY = bob + recoil * 0.7f
-            val scale = 1f + strike * 0.035f + q * 0.045f + (if (starting) 0.06f else if (ready) 0.02f else 0f)
+            val strike = impact().coerceIn(0f, 1f)
+            val spec = strikeSpec()
+            val lift = forgedLift().coerceIn(0f, 1f)
+
+            // While lift == 0f (forging), rotate +45.3° and shift left -10% so the sword blade
+            // lies 100% horizontally flat on top of the anvil table. After 100% quench (lift -> 1f),
+            // lift the finished Masterwork Sword into its heroic diagonal pose.
+            val baseRot = 45.3f * (1f - lift)
+            val shiftX = -size.width * 0.10f * (1f - lift)
+            val bobAmp = if (lift > 0.5f) 3.0.dp.toPx() else 1.0.dp.toPx()
+            val bob = sin(TAU * floatClock.value) * bobAmp
+
+            val strikePushX = spec.blowDirX * strike * 2.5.dp.toPx()
+            val strikePushY = spec.blowDirY * strike * 4.2.dp.toPx()
+            val extraPush = q * 2.2.dp.toPx() + (if (starting) -4.dp.toPx() else 0f)
+
+            translationX = shiftX + strikePushX - extraPush * 0.5f
+            translationY = bob + strikePushY + extraPush * 0.5f - lift * 6.dp.toPx()
+
+            // Subtle physical torque on the anvil depending on where along the blade the hammer hits
+            val leverArm = (spec.bladeFrac - 0.50f) * (if (spec.fromRight) -1f else 1f)
+            rotationZ = baseRot + strike * leverArm * 3.8f
+
+            val scale = 1f + strike * 0.030f + q * 0.045f + (if (starting) 0.06f else if (ready) 0.03f else 0f)
             scaleX = scale
             scaleY = scale
         }
@@ -291,16 +324,13 @@ fun SwordForgeIndicator(
 
         val p = progress().coerceIn(0f, 1f)
         val q = quench().coerceIn(0f, 1f)
+        val cooled = cooling().coerceIn(0f, 1f)
         val ready = isReadyToStart()
         val starting = isStarting()
 
-        if (q > 0.05f) {
-            hasQuenched = true
-        }
-
         // Smooth pre-climax ramp from 82%..100% so the final forging phase glows white-hot
         val climax = maxOf(q, ((p - 0.82f) / 0.18f).coerceIn(0f, 1f))
-        val strike = strikePulse(p)
+        val strike = impact().coerceIn(0f, 1f)
         val flicker = (0.86f + 0.14f * sin(TAU * forgeClock.value)).toFloat()
 
         // Exact blade start (just above the gold guard) and blade tip inside the inset region
@@ -327,25 +357,11 @@ fun SwordForgeIndicator(
 
         val center = Offset(w * 0.50f, h * 0.50f)
 
-        // 1. Soft forge hearth backdrop strictly within 0.485f * w
-        val vignetteRadius = w * 0.485f
-        drawCircle(
-            brush = Brush.radialGradient(
-                0.0f to HearthDark,
-                0.50f to HearthMid,
-                0.78f to Color(0x1F120803),
-                1.0f to Color.Transparent,
-                center = center,
-                radius = vignetteRadius
-            ),
-            radius = vignetteRadius,
-            center = center
-        )
-
-        // 2. Ambient forge heat glow behind the blade / Golden aura in ready state
+        // 1. Ambient forge heat glow behind the blade / Golden aura in ready state
+        // (No dark black circle backdrop so the Anvil and sunlit forest background stay crisp and clear!)
         if (ready) {
             // Golden breathing aura of the masterwork weapon
-            val auraPulse = 0.22f + 0.14f * sin(TAU * floatClock.value).toFloat()
+            val auraPulse = 0.24f + 0.14f * sin(TAU * floatClock.value).toFloat()
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -364,12 +380,12 @@ fun SwordForgeIndicator(
                 base.x + (front.x - base.x) * 0.58f,
                 base.y + (front.y - base.y) * 0.58f
             )
-            val heatGlowRadius = w * (0.24f + 0.16f * p)
+            val heatGlowRadius = w * (0.22f + 0.14f * p)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        ForgeOrange.copy(alpha = (0.18f + 0.28f * p) * flicker),
-                        Tier0Mid.copy(alpha = (0.08f + 0.14f * p) * flicker),
+                        ForgeOrange.copy(alpha = (0.16f + 0.24f * p) * flicker),
+                        Tier0Mid.copy(alpha = (0.06f + 0.12f * p) * flicker),
                         Color.Transparent
                     ),
                     center = glowCenter,
@@ -383,20 +399,20 @@ fun SwordForgeIndicator(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Tier2Hot.copy(alpha = (0.36f + 0.20f * climax) * flicker),
-                        ForgeOrange.copy(alpha = 0.18f * flicker),
+                        Tier2Hot.copy(alpha = (0.34f + 0.18f * climax) * flicker),
+                        ForgeOrange.copy(alpha = 0.16f * flicker),
                         Color.Transparent
                     ),
                     center = front,
-                    radius = w * 0.20f
+                    radius = w * 0.18f
                 ),
-                radius = w * 0.20f,
+                radius = w * 0.18f,
                 center = front
             )
         }
 
-        // 3a. Strictly reveal Pickaxe crossed behind Sword ONLY after 100% quench trigger!
-        val showPickaxe = (hasQuenched || ready || starting)
+        // Opsi 1: Focus purely on 1 single Sword lying flat on the Anvil (no duplicate Pickaxe).
+        val showPickaxe = false
         val pickBase = Offset(
             padX + swordW * (54.0f / SVG_GRID_W),
             padY + swordH * (58.0f / SVG_GRID_H)
@@ -416,7 +432,7 @@ fun SwordForgeIndicator(
         if (showPickaxe) {
             val pickFlashAlpha = when {
                 starting -> 0.85f
-                q > 0.001f -> (0.78f * q).coerceIn(0f, 0.82f)
+                q > 0.001f -> 0f
                 else -> 0f
             }
             val sheenT = (sheenClock.value * 3.2f)
@@ -441,6 +457,7 @@ fun SwordForgeIndicator(
                             swordH.roundToInt().coerceAtLeast(1)
                         ),
                         filterQuality = FilterQuality.None,
+                        alpha = 0.40f + 0.60f * p,
                         colorFilter = if (pickFlashAlpha > 0.01f) {
                             ColorFilter.tint(ForgeCream.copy(alpha = pickFlashAlpha), BlendMode.SrcAtop)
                         } else null
@@ -464,9 +481,20 @@ fun SwordForgeIndicator(
                         swordH.roundToInt().coerceAtLeast(1)
                     ),
                     filterQuality = FilterQuality.None,
+                    alpha = 0.40f + 0.60f * p,
                     colorFilter = if (pickFlashAlpha > 0.01f) {
                         ColorFilter.tint(ForgeCream.copy(alpha = pickFlashAlpha), BlendMode.SrcAtop)
                     } else null
+                )
+            }
+            if (!ready && p > 0.002f && cooled < 0.999f) {
+                drawImage(
+                    image = pickaxeBitmap,
+                    dstOffset = IntOffset(padX.roundToInt(), padY.roundToInt()),
+                    dstSize = IntSize(swordW.roundToInt().coerceAtLeast(1), swordH.roundToInt().coerceAtLeast(1)),
+                    filterQuality = FilterQuality.None,
+                    colorFilter = ColorFilter.tint(Tier2Hot, BlendMode.SrcIn),
+                    alpha = (0.12f + 0.55f * p) * (1f - cooled)
                 )
             }
         }
@@ -479,7 +507,8 @@ fun SwordForgeIndicator(
                 swordW.roundToInt().coerceAtLeast(1),
                 swordH.roundToInt().coerceAtLeast(1)
             ),
-            filterQuality = FilterQuality.None
+            filterQuality = FilterQuality.None,
+            alpha = 0.40f + 0.60f * p
         )
 
         // 4. Molten blade overlay or Ready Glint Sheen
@@ -505,7 +534,7 @@ fun SwordForgeIndicator(
                     )
                 }
             }
-        } else if (p > 0.002f) {
+        } else if (p > 0.002f && cooled < 0.999f) {
             // In FORGING state: Molten heat front
             val halfSpan = swordW * 0.38f
             val startBackX = base.x - ux * (swordW * 0.08f)
@@ -526,6 +555,7 @@ fun SwordForgeIndicator(
             clipPath(heatClipPath) {
                 drawPath(
                     path = cachedPaths.tier0,
+                    alpha = 1f - cooled,
                     brush = Brush.linearGradient(
                         0.0f to Tier0Base,
                         0.45f to Tier0Mid,
@@ -537,6 +567,7 @@ fun SwordForgeIndicator(
                 )
                 drawPath(
                     path = cachedPaths.tier1,
+                    alpha = 1f - cooled,
                     brush = Brush.linearGradient(
                         0.0f to Tier1Base,
                         0.42f to Tier1Mid,
@@ -548,6 +579,7 @@ fun SwordForgeIndicator(
                 )
                 drawPath(
                     path = cachedPaths.tier2,
+                    alpha = 1f - cooled,
                     brush = Brush.linearGradient(
                         0.0f to Tier2Base,
                         0.38f to Tier2Mid,
@@ -559,6 +591,7 @@ fun SwordForgeIndicator(
                 )
                 drawPath(
                     path = cachedPaths.tier3,
+                    alpha = 1f - cooled,
                     brush = Brush.linearGradient(
                         0.0f to Tier3Base,
                         0.34f to Tier3Mid,
@@ -614,8 +647,8 @@ fun SwordForgeIndicator(
                 radius = w * 0.45f,
                 center = center
             )
-        } else if (!ready && climax > 0.01f) {
-            val flashAlpha = (0.28f * climax + 0.45f * q).coerceIn(0f, 0.78f)
+        } else if (!ready && q > 0.01f) {
+            val flashAlpha = (0.16f * q).coerceIn(0f, 0.16f)
             clipPath(cachedPaths.fullBlade) {
                 drawPath(
                     path = cachedPaths.fullBlade,
@@ -650,59 +683,96 @@ fun SwordForgeIndicator(
             }
         }
 
-        // 7. Blacksmith hammer impact flare at 25%, 50%, 75% milestones
+        // 7. Blacksmith hammer impact flare at random perspective strike point on the blade
         if (strike > 0.01f) {
+            val spec = strikeSpec()
+            val impactCenter = Offset(
+                base.x + dx * spec.bladeFrac + nx * (spec.normalOffset * swordW),
+                base.y + dy * spec.bladeFrac + ny * (spec.normalOffset * swordH)
+            )
+            // White-hot incandescent dent on the blade right under the hammer's moncong
+            clipPath(cachedPaths.fullBlade) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            HeatFront.copy(alpha = (0.95f * strike).coerceIn(0f, 1f)),
+                            Tier2Hot.copy(alpha = (0.65f * strike).coerceIn(0f, 1f)),
+                            Color.Transparent
+                        ),
+                        center = impactCenter,
+                        radius = swordW * 0.14f
+                    ),
+                    radius = swordW * 0.14f,
+                    center = impactCenter
+                )
+            }
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        HeatFront.copy(alpha = 0.48f * strike),
-                        ForgeOrange.copy(alpha = 0.22f * strike),
+                        HeatFront.copy(alpha = 0.52f * strike),
+                        ForgeOrange.copy(alpha = 0.25f * strike),
                         Color.Transparent
                     ),
-                    center = front,
+                    center = impactCenter,
                     radius = swordW * 0.30f
                 ),
                 radius = swordW * 0.30f,
-                center = front
-            )
-            drawCircle(
-                color = HeatFront.copy(alpha = 0.58f * strike),
-                radius = swordW * (0.06f + 0.05f * (1f - strike)),
-                center = front,
-                style = Stroke(width = 2.dp.toPx())
+                center = impactCenter
             )
 
-            val arm = swordW * 0.065f
-            drawLine(
-                color = HeatFront.copy(alpha = 0.88f * strike),
-                start = Offset(front.x - arm, front.y),
-                end = Offset(front.x + arm, front.y),
-                strokeWidth = 2.2.dp.toPx()
-            )
-            drawLine(
-                color = HeatFront.copy(alpha = 0.88f * strike),
-                start = Offset(front.x, front.y - arm),
-                end = Offset(front.x, front.y + arm),
-                strokeWidth = 2.2.dp.toPx()
-            )
+            // Perspective-foreshortened shockwave ring & cross flare aligned with the hammer blow plane
+            val localPlaneDeg = spec.effectPlaneDeg - 45.3f * (1f - forgedLift().coerceIn(0f, 1f))
+            withTransform({
+                translate(left = impactCenter.x, top = impactCenter.y)
+                rotate(degrees = localPlaneDeg, pivot = Offset.Zero)
+                scale(scaleX = 1.08f, scaleY = spec.effectSquashY, pivot = Offset.Zero)
+            }) {
+                val ringRadius = swordW * (0.06f + 0.08f * (1f - strike))
+                drawCircle(
+                    color = HeatFront.copy(alpha = 0.65f * strike),
+                    radius = ringRadius,
+                    center = Offset.Zero,
+                    style = Stroke(width = 2.2.dp.toPx())
+                )
+                val arm = swordW * 0.085f
+                drawLine(
+                    color = HeatFront.copy(alpha = 0.90f * strike),
+                    start = Offset(-arm, 0f),
+                    end = Offset(arm, 0f),
+                    strokeWidth = 2.4.dp.toPx()
+                )
+                drawLine(
+                    color = HeatFront.copy(alpha = 0.82f * strike),
+                    start = Offset(0f, -arm * 0.85f),
+                    end = Offset(0f, arm * 0.85f),
+                    strokeWidth = 2.2.dp.toPx()
+                )
+            }
 
+            // Directional molten sparks spraying away from the hammer's moncong impact vector
+            val planeRad = Math.toRadians(spec.effectPlaneDeg.toDouble()).toFloat()
+            val px = cos(planeRad)
+            val py = sin(planeRad)
             val burst = listOf(
-                Offset(-0.11f, -0.06f),
-                Offset(0.10f, -0.08f),
-                Offset(-0.07f, 0.09f),
-                Offset(0.12f, 0.06f),
-                Offset(-0.03f, -0.12f),
-                Offset(0.05f, 0.11f)
+                Offset(-0.13f, -0.04f),
+                Offset(0.13f, -0.05f),
+                Offset(-0.09f, 0.07f),
+                Offset(0.11f, 0.06f),
+                Offset(-0.04f, -0.10f),
+                Offset(0.05f, 0.10f),
+                Offset(-0.16f, 0.02f),
+                Offset(0.16f, 0.02f)
             )
             val burstSize = 3.2.dp.toPx()
-            val travel = 0.4f + 0.8f * (1f - strike)
+            val travel = 0.35f + 0.95f * (1f - strike)
             burst.forEach { offset ->
+                val localX = offset.x * swordW * travel
+                val localY = offset.y * swordH * travel * spec.effectSquashY
+                val worldX = impactCenter.x + localX * px - localY * py + spec.blowDirX * swordW * 0.04f * (1f - strike)
+                val worldY = impactCenter.y + localX * py + localY * px + spec.blowDirY * swordH * 0.04f * (1f - strike)
                 drawRect(
-                    color = HeatFront.copy(alpha = 0.90f * strike),
-                    topLeft = Offset(
-                        front.x + swordW * offset.x * travel,
-                        front.y + swordH * offset.y * travel
-                    ),
+                    color = HeatFront.copy(alpha = 0.92f * strike),
+                    topLeft = Offset(worldX, worldY),
                     size = Size(burstSize, burstSize)
                 )
             }
@@ -836,13 +906,3 @@ fun SwordForgeIndicator(
     }
 }
 
-private fun strikePulse(progress: Float): Float {
-    var result = 0f
-    for (milestone in STRIKE_MILESTONES) {
-        val distance = abs(progress - milestone)
-        if (distance < 0.032f) {
-            result = maxOf(result, 1f - distance / 0.032f)
-        }
-    }
-    return result
-}

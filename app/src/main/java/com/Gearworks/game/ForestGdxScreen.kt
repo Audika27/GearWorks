@@ -71,17 +71,17 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     private val glyphLayout = GlyphLayout()
     private val texturesToDispose = ArrayList<Texture>()
 
-    // Pre-cached Texture Regions
-    private var bgRegion: TextureRegion? = null
-    private var landRegion: TextureRegion? = null
-    private var grassTuftRegion: TextureRegion? = null
-    private var treeBallRegion: TextureRegion? = null
-    private var treeKajungRegion: TextureRegion? = null
-    private var axeRegion: TextureRegion? = null
+    // Pre-cached Texture Regions (accessible to ZoneGdxScreen to prevent duplicate VRAM and NPEs)
+    var bgRegion: TextureRegion? = null
+    var landRegion: TextureRegion? = null
+    var grassTuftRegion: TextureRegion? = null
+    var treeBallRegion: TextureRegion? = null
+    var treeKajungRegion: TextureRegion? = null
+    var axeRegion: TextureRegion? = null
 
     // Top HUD
-    private var forestLogoRegion: TextureRegion? = null
-    private var goldCoinRegion: TextureRegion? = null
+    var forestLogoRegion: TextureRegion? = null
+    var goldCoinRegion: TextureRegion? = null
 
     // Factory
     private var castleLogoRegion: TextureRegion? = null
@@ -94,16 +94,16 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     // Materials
     private var stoneRegion: TextureRegion? = null
     private var ironBarRegion: TextureRegion? = null
-    private var logRegion: TextureRegion? = null
+    var logRegion: TextureRegion? = null
     private var swordRegion: TextureRegion? = null
 
     // Bottom Navigation
-    private var homeIconRegion: TextureRegion? = null
-    private var heroIconRegion: TextureRegion? = null
-    private var zoneIconRegion: TextureRegion? = null
-    private var homeLabelRegion: TextureRegion? = null
-    private var heroLabelRegion: TextureRegion? = null
-    private var zoneLabelRegion: TextureRegion? = null
+    var homeIconRegion: TextureRegion? = null
+    var heroIconRegion: TextureRegion? = null
+    var zoneIconRegion: TextureRegion? = null
+    var homeLabelRegion: TextureRegion? = null
+    var heroLabelRegion: TextureRegion? = null
+    var zoneLabelRegion: TextureRegion? = null
 
     // Hero Animations
     private var idleFrames = Array<TextureRegion>()
@@ -663,7 +663,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         val (x, y) = gridToDesign(tree.col + 0.5f, tree.row + 0.5f)
 
         val size = 0.2f + 0.8f * tree.growth.coerceIn(0f, 1f)
-        val reg = if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion ?: return
+        val reg = (if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion)
+            ?: treeBallRegion ?: treeKajungRegion ?: return
         val treeW = if (tree.type == TreeType.ROUND) 350f * size else 220f * size
         val treeH = if (tree.type == TreeType.ROUND) 375f * size else 280f * size
 

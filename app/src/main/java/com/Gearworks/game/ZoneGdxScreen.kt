@@ -304,12 +304,28 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun loadRegion(path: String): TextureRegion? {
+        // Reuse already loaded region from forestScreen to save VRAM and prevent null textures
+        game.forestScreen?.let { f ->
+            when (path) {
+                "game/object/OTHER/LAND/POHON/POHON BOLA PELER.png" -> f.treeBallRegion?.let { return it }
+                "game/object/OTHER/LAND/POHON/POHON KAJUNG.png" -> f.treeKajungRegion?.let { return it }
+                "game/object/OTHER/BG/BG GRASS.png" -> f.bgRegion?.let { return it }
+                "game/object/OTHER/LAND/LAND GRASS.png" -> f.landRegion?.let { return it }
+                "game/object/OTHER/LAND/RUMPUT.png" -> f.grassTuftRegion?.let { return it }
+                "game/object/OTHER/LOGO/LOGO STARTING FOREST.png" -> f.forestLogoRegion?.let { return it }
+                "game/object/OTHER/MATERIAL/LOG.png" -> f.logRegion?.let { return it }
+                "game/object/OTHER/MENU/Home icon.png" -> f.homeIconRegion?.let { return it }
+                "game/object/OTHER/MENU/Hero icon.png" -> f.heroIconRegion?.let { return it }
+                "game/object/OTHER/MENU/Zone icon.png" -> f.zoneIconRegion?.let { return it }
+                "game/object/OTHER/MENU/HOME label.png" -> f.homeLabelRegion?.let { return it }
+                "game/object/OTHER/MENU/HERO label.png" -> f.heroLabelRegion?.let { return it }
+                "game/object/OTHER/MENU/ZONE label.png" -> f.zoneLabelRegion?.let { return it }
+            }
+        }
         return try {
             val file = Gdx.files.internal(path)
             if (file.exists()) {
-                val tex = Texture(file).apply {
-                    setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
-                }
+                val tex = Texture(file)
                 texturesToDispose.add(tex)
                 TextureRegion(tex)
             } else null
@@ -662,7 +678,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val (x, y) = gridToDesign(tree.col + 0.5f, tree.row + 0.5f)
 
         val size = 0.2f + 0.8f * tree.growth.coerceIn(0f, 1f)
-        val reg = if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion ?: return
+        val reg = (if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion)
+            ?: (if (tree.type == TreeType.ROUND) game.forestScreen?.treeBallRegion else game.forestScreen?.treeKajungRegion)
+            ?: treeBallRegion ?: treeKajungRegion ?: return
         val treeW = if (tree.type == TreeType.ROUND) 350f * size else 220f * size
         val treeH = if (tree.type == TreeType.ROUND) 375f * size else 280f * size
 
