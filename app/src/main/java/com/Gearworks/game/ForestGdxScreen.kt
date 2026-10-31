@@ -450,7 +450,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.setColor(1f, 1f, 1f, 1f)
         game.batch.end()
 
-        // 3. Navigation: Switch to Zone Screen on ZONE tab tap
+        // 3. Navigation: Switch to Zone Screen on ZONE tab tap, or Hero Screen on HERO tab tap
         if (Gdx.input.justTouched()) {
             touchVector.set(Gdx.input.x.toFloat(), Gdx.input.y.toFloat(), 0f)
             viewport.unproject(touchVector)
@@ -458,6 +458,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             val uiY = DESIGN_HEIGHT - touchVector.y
             if (uiX in 907f..1322f && uiY in 2870f..2978f) {
                 game.navigateToZone()
+            } else if (uiX in 476f..891f && uiY in 2870f..2978f) {
+                game.navigateToHero()
             }
         }
     }

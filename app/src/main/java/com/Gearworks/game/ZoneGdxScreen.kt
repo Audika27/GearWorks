@@ -285,6 +285,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         camera.update()
 
         Gdx.input.inputProcessor = this
+        coinCount = HeroGameState.coins
         if (isLoaded) return
         isLoaded = true
 
@@ -674,7 +675,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                             m.state = MobState.ATTACKING
                             m.attackTimer = 0f
                             m.attackVariant = (m.attackVariant + 1) % 2
-                            monsterHeroHpRatio = (monsterHeroHpRatio - 0.04f).coerceAtLeast(0.35f)
+                            val def = HeroGameState.totalDef
+                            val damageReduction = (def / 50f).coerceIn(0f, 0.70f)
+                            val hpLoss = (0.04f * (1f - damageReduction)).coerceAtLeast(0.01f)
+                            monsterHeroHpRatio = (monsterHeroHpRatio - hpLoss).coerceAtLeast(0.35f)
                         } else {
                             m.state = MobState.DYING
                         }
@@ -806,7 +810,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
             if (monsterAttackTimer >= hitThreshold && !monsterHasHitThisSwing) {
                 monsterHasHitThisSwing = true
-                val damage = if (isSpecial) 2 else 1
+                val baseAtk = HeroGameState.totalAtk
+                val damage = ((baseAtk / 5).coerceAtLeast(1)) * if (isSpecial) 2 else 1
                 activeTarget.hp -= damage
                 activeTarget.knockbackTimer = 0.35f
                 activeTarget.knockbackDir = if (activeTarget.x >= monsterHeroX) 1f else -1f
@@ -821,6 +826,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     monsterKillCount++
                     val reward = 5
                     coinCount += reward
+                    HeroGameState.coins += reward
                     monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 85f, reward))
                     pickupSound?.play(0.80f)
                 } else {
@@ -1909,9 +1915,16 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             return true
         }
 
+        // HERO Tab (X in 476f..891f, Y in 2870f..2978f)
+        if (uiX in 476f..891f && uiY in 2870f..2978f) {
+            game.navigateToHero()
+            return true
+        }
+
         // 2. Coin (+) Button (X in 1185f..1277f, Y in 75f..171f)
         if (uiX in 1180f..1285f && uiY in 70f..175f) {
             coinCount += 10
+            HeroGameState.coins += 10
             coinButtonFeedbackTimer = 0.18f
             pickupSound?.play(0.85f)
             return true

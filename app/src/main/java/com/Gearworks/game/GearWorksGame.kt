@@ -15,6 +15,10 @@ class GearWorksGame : Game() {
     var forestScreen: ForestGdxScreen? = null
     var zoneScreen: ZoneGdxScreen? = null
 
+    var onNavigateToHero: (() -> Unit)? = null
+    var onNavigateToForest: (() -> Unit)? = null
+    var onNavigateToZone: (() -> Unit)? = null
+
     override fun create() {
         try {
             batch = SpriteBatch()
@@ -28,6 +32,7 @@ class GearWorksGame : Game() {
 
     fun navigateToForest() {
         try {
+            onNavigateToForest?.invoke()
             val screen = forestScreen ?: ForestGdxScreen(this).also { forestScreen = it }
             setScreen(screen)
         } catch (e: Throwable) {
@@ -37,10 +42,19 @@ class GearWorksGame : Game() {
 
     fun navigateToZone() {
         try {
+            onNavigateToZone?.invoke()
             val screen = zoneScreen ?: ZoneGdxScreen(this).also { zoneScreen = it }
             setScreen(screen)
         } catch (e: Throwable) {
             Log.e("GearWorksGame", "CRASH in navigateToZone()", e)
+        }
+    }
+
+    fun navigateToHero() {
+        try {
+            onNavigateToHero?.invoke()
+        } catch (e: Throwable) {
+            Log.e("GearWorksGame", "CRASH in navigateToHero()", e)
         }
     }
 
