@@ -286,7 +286,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     private fun loadFrames(folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
         val arr = Array<TextureRegion>(count)
         for (i in 1..count) {
-            val path = "game/object/CHAR/animate/char/VERSI KOSONGAN/$folder/$i.png"
+            val path = "game/object/CHAR/animate/char/VERSI KAPAK/$folder/$i.png"
             val reg = loadRegion(path)
             if (reg != null) {
                 reg.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
@@ -740,8 +740,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 heroRegion.flip(true, false)
             }
 
-            // Draw Wooden Axe in Hand (Locked to exact fist pixels)
-            drawHeroAxe(hero, x, y + floatOffset, swingProgress, frameIndex)
+            // The hero sprite frame now natively holds the wooden axe in pixel art (No overlay needed!)
+            // drawHeroAxe(hero, x, y + floatOffset, swingProgress, frameIndex)
         }
 
         // Hero Health Bar
