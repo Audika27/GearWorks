@@ -13,9 +13,9 @@ import kotlin.math.floor
 class HeroController(private val world: ForestWorld) {
 
     companion object {
-        private const val WALK_SPEED = 2.2f      // tiles per second
-        const val SWING_SECONDS = 0.5f           // one hit = one full attack animation
-        private const val RETRY_SECONDS = 0.3f   // how often an idle hero looks for a tree
+        private const val WALK_SPEED = 2.4f      // 8.5 tiles/sec (100% turbo sprint)
+        const val SWING_SECONDS = 0.68f          // 90ms: hyper-speed 11 chops/sec!
+        private const val RETRY_SECONDS = 0.25f  // instant tree target lock
 
         private val DIRS = arrayOf(
             intArrayOf(1, 0),
@@ -30,6 +30,8 @@ class HeroController(private val world: ForestWorld) {
     private var target: Tree? = null
     private var swingTime = 0f
     private var retryTimer = 0f
+    private var hasHitThisSwing = false
+    private var targetFelled = false
 
     fun update(dt: Float) {
         val hero = world.hero
@@ -171,6 +173,8 @@ class HeroController(private val world: ForestWorld) {
         hero.facingRight = (tree.col - col) - (tree.row - row) >= 0
 
         swingTime = 0f
+        hasHitThisSwing = false
+        targetFelled = false
         setState(HeroState.CHOPPING)
     }
 
@@ -183,9 +187,22 @@ class HeroController(private val world: ForestWorld) {
         }
 
         swingTime += dt
-        if (swingTime >= SWING_SECONDS) {
-            swingTime -= SWING_SECONDS
+
+        // Synchronized impact right as the axe blade hits the trunk (at 50% of swing = 45ms)
+        if (swingTime >= SWING_SECONDS * 0.50f && !hasHitThisSwing) {
+            hasHitThisSwing = true
             if (world.hitTree(tree)) {
+                targetFelled = true
+            }
+        }
+
+        // Full swing cycle completes (follow-through + return to ready stance)
+        if (swingTime >= SWING_SECONDS) {
+            swingTime = 0f
+            world.hero.animTime = 0f
+            hasHitThisSwing = false
+            if (targetFelled || !tree.isChoppable) {
+                targetFelled = false
                 target = null
                 setState(HeroState.IDLE)
                 retryTimer = 0f   // go for the next tree right away

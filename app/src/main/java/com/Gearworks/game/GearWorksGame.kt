@@ -1,0 +1,55 @@
+package com.Gearworks.game
+
+import android.util.Log
+import com.badlogic.gdx.Game
+import com.badlogic.gdx.graphics.g2d.SpriteBatch
+
+class GearWorksGame : Game() {
+
+    lateinit var batch: SpriteBatch
+
+    // Single shared world and hero controller across all screens (continuous simulation)
+    val world = ForestWorld()
+    val heroController = HeroController(world)
+
+    var forestScreen: ForestGdxScreen? = null
+    var zoneScreen: ZoneGdxScreen? = null
+
+    override fun create() {
+        try {
+            batch = SpriteBatch()
+            val initialScreen = ForestGdxScreen(this)
+            forestScreen = initialScreen
+            setScreen(initialScreen)
+        } catch (e: Throwable) {
+            Log.e("GearWorksGame", "CRASH in create()", e)
+        }
+    }
+
+    fun navigateToForest() {
+        try {
+            val screen = forestScreen ?: ForestGdxScreen(this).also { forestScreen = it }
+            setScreen(screen)
+        } catch (e: Throwable) {
+            Log.e("GearWorksGame", "CRASH in navigateToForest()", e)
+        }
+    }
+
+    fun navigateToZone() {
+        try {
+            val screen = zoneScreen ?: ZoneGdxScreen(this).also { zoneScreen = it }
+            setScreen(screen)
+        } catch (e: Throwable) {
+            Log.e("GearWorksGame", "CRASH in navigateToZone()", e)
+        }
+    }
+
+    override fun dispose() {
+        super.dispose()
+        try {
+            forestScreen?.dispose()
+            zoneScreen?.dispose()
+            batch.dispose()
+        } catch (_: Throwable) {}
+    }
+}

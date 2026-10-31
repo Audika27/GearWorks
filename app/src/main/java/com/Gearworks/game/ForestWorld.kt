@@ -23,8 +23,13 @@ class Tree(val col: Int, val row: Int, val type: TreeType) {
     var regrowTimer: Float = 0f   // seconds left until a felled tree grows back
     var shake: Float = 0f         // 1..0, set when the tree is hit
 
-    val isStanding: Boolean get() = hp > 0
-    val isChoppable: Boolean get() = hp > 0 && growth >= 1f
+    // Tree toppling / falling animation
+    var isFalling: Boolean = false
+    var fallProgress: Float = 0f  // 0..1
+    var fallDirection: Float = 1f // +1 right, -1 left
+
+    val isStanding: Boolean get() = hp > 0 && !isFalling
+    val isChoppable: Boolean get() = hp > 0 && growth >= 1f && !isFalling
 }
 
 class Hero(var x: Float, var y: Float) {
@@ -42,9 +47,9 @@ class ForestWorld {
 
     companion object {
         const val GRID = 5
-        const val REGROW_SECONDS = 15f
-        const val POPUP_SECONDS = 1.2f
-        private const val GROW_SPEED = 1.5f
+        const val REGROW_SECONDS = 3.6f    // super rapid 1.4s regrowth (100% turbo action)
+        const val POPUP_SECONDS = 0.40f    // fast 0.4s floating popup
+        private const val GROW_SPEED = 4.5f // instant springy regrowth
     }
 
     val trees: List<Tree> = listOf(
@@ -59,6 +64,12 @@ class ForestWorld {
     val hero = Hero(3.5f, 3.5f)
     val popups = mutableListOf<WoodPopup>()
 
+    // Audio & Particle callbacks
+    var onChopSound: (() -> Unit)? = null
+    var onTreeFallSound: (() -> Unit)? = null
+    var onWoodPickupSound: (() -> Unit)? = null
+    var onImpactSparks: ((col: Float, row: Float) -> Unit)? = null
+
     // Starts at 12 to match the Figma wireframe.
     var wood: Int = 12
 
@@ -72,7 +83,7 @@ class ForestWorld {
     fun isWalkable(col: Int, row: Int): Boolean {
         if (!isInside(col, row)) return false
         val tree = treeAt(col, row)
-        return tree == null || !tree.isStanding
+        return tree == null || (!tree.isStanding && !tree.isFalling)
     }
 
     fun clearReservations() {
@@ -90,20 +101,35 @@ class ForestWorld {
         if (!tree.isChoppable) return false
         tree.hp -= 1
         tree.shake = 1f
+        onChopSound?.invoke()
+        onImpactSparks?.invoke(tree.col + 0.5f, tree.row + 0.5f)
+
         if (tree.hp > 0) return false
 
+        // Tree felled! Trigger toppling fall animation & sound
         tree.hp = 0
-        tree.regrowTimer = REGROW_SECONDS
-        wood += tree.woodYield
-        popups.add(WoodPopup(tree.col + 0.5f, tree.row + 0.5f, tree.woodYield))
+        tree.isFalling = true
+        tree.fallProgress = 0f
+        tree.fallDirection = if (hero.facingRight) 1f else -1f
+        onTreeFallSound?.invoke()
         return true
     }
 
     fun update(dt: Float) {
         trees.forEach { tree ->
-            if (tree.shake > 0f) tree.shake = max(0f, tree.shake - dt * 4f)
+            if (tree.shake > 0f) tree.shake = max(0f, tree.shake - dt * 18f)
 
-            if (tree.hp <= 0) {
+            if (tree.isFalling) {
+                tree.fallProgress += dt / 0.68f // Smooth, natural 0.68s timber topple
+                if (tree.fallProgress >= 1f) {
+                    tree.isFalling = false
+                    tree.fallProgress = 1f
+                    tree.regrowTimer = REGROW_SECONDS
+                    wood += tree.woodYield
+                    popups.add(WoodPopup(tree.col + 0.5f, tree.row + 0.5f, tree.woodYield))
+                    onWoodPickupSound?.invoke()
+                }
+            } else if (tree.hp <= 0) {
                 tree.regrowTimer -= dt
                 if (tree.regrowTimer <= 0f && !isReserved(tree.col, tree.row)) {
                     tree.hp = tree.maxHp

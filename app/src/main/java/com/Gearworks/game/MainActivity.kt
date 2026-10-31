@@ -1,64 +1,53 @@
 package com.Gearworks.game
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
-import android.widget.FrameLayout
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.Gearworks.game.loading.LoadingScreen
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var rootLayout: FrameLayout
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Kunci orientasi ke Portrait agar tidak berputar dan tidak mengulang loading screen
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
-        // Let the game view use the full phone screen.
-        // Do not add system-bar padding to the root, because it changes
-        // the view aspect ratio and can make the game layout look stretched.
-        enableEdgeToEdge()
-        setContentView(R.layout.activity_main)
+        // Fullscreen tanpa status bar
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
 
-        rootLayout = findViewById(R.id.main)
+        // Tampilkan Jetpack Compose LoadingScreen buatan teman
+        setContent {
+            MaterialTheme {
+                var isLoading by remember { mutableStateOf(true) }
 
-        // Show the loading screen first, then switch to the forest factory.
-        rootLayout.postDelayed({
-            showFactoryForestScreen()
-        }, 1800L)
-    }
-
-    fun showFactoryForestScreen() {
-        rootLayout.removeAllViews()
-        val factoryView = FactoryForestView(this).apply {
-            onNavigateHero = {
-                showHeroScreen()
+                if (isLoading) {
+                    LoadingScreen(
+                        onFinished = {
+                            launchLibGdxGame()
+                        }
+                    )
+                }
             }
         }
-        rootLayout.addView(
-            factoryView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
     }
 
-    fun showHeroScreen() {
-        rootLayout.removeAllViews()
-        val heroView = HeroScreenView(this).apply {
-            onNavigateHome = {
-                showFactoryForestScreen()
-            }
-        }
-        rootLayout.addView(
-            heroView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+    private fun launchLibGdxGame() {
+        val intent = Intent(this, GameActivity::class.java)
+        startActivity(intent)
+        finish()
     }
 }
