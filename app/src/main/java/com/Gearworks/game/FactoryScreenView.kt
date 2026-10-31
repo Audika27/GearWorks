@@ -627,8 +627,10 @@ class FactoryScreenView @JvmOverloads constructor(
 
         val now = System.nanoTime()
         val dt = if (lastNanos == 0L) 0f else min(0.1f, (now - lastNanos) / 1_000_000_000f)
-        lastNanos = now
-        if (visibility != View.VISIBLE) update(dt)
+        if (visibility != View.VISIBLE) {
+            lastNanos = now
+            update(dt)
+        }
         canvas.save()
         canvas.clipRect(0f, 0f, DW, 1120f)
         fillRect(canvas, frameBrown, 0f, 0f, DW, 1120f)

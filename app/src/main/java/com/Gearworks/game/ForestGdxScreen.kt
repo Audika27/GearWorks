@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.glutils.ShaderProgram
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
@@ -36,6 +37,53 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     companion object {
         const val DESIGN_WIDTH = 1354f
         const val DESIGN_HEIGHT = 3014f
+
+        private val BACKGROUND_VERTEX = """
+            attribute vec4 a_position;
+            attribute vec4 a_color;
+            attribute vec2 a_texCoord0;
+            uniform mat4 u_projTrans;
+            varying vec4 v_color;
+            varying vec2 v_uv;
+            void main() {
+                v_color = a_color;
+                v_color.a *= 255.0 / 254.0;
+                v_uv = a_texCoord0;
+                gl_Position = u_projTrans * a_position;
+            }
+        """.trimIndent()
+        private val BACKGROUND_FRAGMENT = """
+            #ifdef GL_ES
+            precision mediump float;
+            #endif
+            uniform sampler2D u_texture;
+            uniform vec2 u_texel;
+            uniform float u_blur;
+            uniform float u_time;
+            varying vec4 v_color;
+            varying vec2 v_uv;
+            void main() {
+                vec2 uv = v_uv;
+                float edge = min(uv.x, 1.0 - uv.x);
+                float leafLine = mix(0.835, 0.785, uv.x) + edge * 0.37;
+                float leaves = smoothstep(leafLine, leafLine + 0.018, uv.y);
+                // Small wind deformation restricted to the two foreground canopies.
+                uv.x += leaves * sin(u_time * 1.15 + uv.y * 18.0) * 0.0022;
+                uv.y += leaves * sin(u_time * 0.85 + uv.x * 14.0) * 0.0010;
+                uv = clamp(uv, vec2(0.001), vec2(0.999));
+                vec2 d = u_texel * u_blur * (1.0 - leaves);
+                vec4 color = texture2D(u_texture, uv) * 0.25;
+                color += texture2D(u_texture, uv + vec2(d.x, 0.0)) * 0.125;
+                color += texture2D(u_texture, uv - vec2(d.x, 0.0)) * 0.125;
+                color += texture2D(u_texture, uv + vec2(0.0, d.y)) * 0.125;
+                color += texture2D(u_texture, uv - vec2(0.0, d.y)) * 0.125;
+                color += texture2D(u_texture, uv + d) * 0.0625;
+                color += texture2D(u_texture, uv - d) * 0.0625;
+                color += texture2D(u_texture, uv + vec2(d.x, -d.y)) * 0.0625;
+                color += texture2D(u_texture, uv + vec2(-d.x, d.y)) * 0.0625;
+                gl_FragColor = v_color * color;
+            }
+        """.trimIndent()
 
         private const val HERO_DRAW = 165f
 
@@ -138,6 +186,11 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     // Cinematic Intro Timings
     private var introTime = 0f
+    @Volatile var homeReveal = 0f
+        private set
+    private var backgroundShader: ShaderProgram? = null
+    private val cloudRegions = ArrayList<TextureRegion>(4)
+
     private val INTRO_EASE_IN_END = 0.80f
     private val INTRO_ZOOM_OUT_END = 1.30f
 
@@ -215,6 +268,14 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
         // Load & Cache Environment Regions
         bgRegion = loadRegion("game/object/OTHER/BG/BG GRASS.png")
+        for (name in listOf("cloud_cumulus_1", "cloud_cumulus_2", "cloud_cumulus_3", "cloud_small_1")) {
+            loadRegion("game/object/OTHER/BG/$name.png")?.let { cloudRegions.add(it) }
+        }
+        val shader = ShaderProgram(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT)
+        if (shader.isCompiled) backgroundShader = shader else {
+            Gdx.app.error("ForestBackground", shader.log)
+            shader.dispose()
+        }
         landRegion = loadRegion("game/object/OTHER/LAND/LAND GRASS.png")
         grassTuftRegion = loadRegion("game/object/OTHER/LAND/RUMPUT.png")
         treeBallRegion = loadRegion("game/object/OTHER/LAND/POHON/POHON BOLA PELER.png")
@@ -435,6 +496,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         val dt = delta.coerceAtMost(0.04f)
         islandTime += dt
         introTime += dt
+        val revealT = ((introTime - 0.30f) / 1.35f).coerceIn(0f, 1f)
+        homeReveal = revealT * revealT * (3f - 2f * revealT)
 
         // Update hero and game world
         heroController.update(dt)
@@ -471,6 +534,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         // 1. Draw Forest Area (Island, swaying trees, hero with axe, wind particles)
         drawForest()
 
+        game.batch.setColor(1f, 1f, 1f, 1f)
+
         // 2. Draw Rapid Staggered UI Entrances
         drawAnimatedUI()
 
@@ -478,7 +543,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.end()
 
         // 3. Navigation: Switch screens on bottom nav tap
-        if (Gdx.input.justTouched()) {
+        if (homeReveal >= 0.99f && Gdx.input.justTouched()) {
             touchVector.set(Gdx.input.x.toFloat(), Gdx.input.y.toFloat(), 0f)
             viewport.unproject(touchVector)
             val uiX = touchVector.x
@@ -495,33 +560,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     }
 
     private fun updateCameraCinematic() {
-        val targetCenterX = DESIGN_WIDTH / 2f
-        val targetCenterY = DESIGN_HEIGHT / 2f
-
-        val islandCenterX = LAND_X + LAND_W / 2f
-        val islandCenterYGl = DESIGN_HEIGHT - (LAND_Y + LAND_H / 2f)
-
-        when {
-            introTime < INTRO_EASE_IN_END -> {
-                val u = (introTime / INTRO_EASE_IN_END).coerceIn(0f, 1f)
-                val ease = u * u
-                camera.zoom = 0.82f - (0.82f - 0.52f) * ease
-                camera.position.set(islandCenterX, islandCenterYGl, 0f)
-            }
-            introTime < INTRO_ZOOM_OUT_END -> {
-                val u = ((introTime - INTRO_EASE_IN_END) / (INTRO_ZOOM_OUT_END - INTRO_EASE_IN_END)).coerceIn(0f, 1f)
-                val ease = 1f - (1f - u) * (1f - u) * (1f - u)
-
-                camera.zoom = 0.52f + (1f - 0.52f) * ease
-                val curX = islandCenterX + (targetCenterX - islandCenterX) * ease
-                val curY = islandCenterYGl + (targetCenterY - islandCenterYGl) * ease
-                camera.position.set(curX, curY, 0f)
-            }
-            else -> {
-                camera.zoom = 1f
-                camera.position.set(targetCenterX, targetCenterY, 0f)
-            }
-        }
+        // Keep the camera stable: the background and panels share one reveal timeline.
+        camera.zoom = 1f
+        camera.position.set(DESIGN_WIDTH / 2f, DESIGN_HEIGHT / 2f, 0f)
     }
 
     private fun updateWindLeaf(dt: Float) {
@@ -571,13 +612,33 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     private fun drawForest() {
         game.batch.setColor(1f, 1f, 1f, 1f)
 
-        // Sky Background
-        bgRegion?.let {
-            drawReg(it, 0f, 0f, DESIGN_WIDTH, 1662f)
-        } ?: fillRect(0.255f, 0.412f, 0.239f, 1f, 0f, 0f, DESIGN_WIDTH, 1662f)
+        // Start with a full-height landscape, then lift it together with the factory.
+        val backgroundY = -1352f * homeReveal
+        bgRegion?.let { region ->
+            val shader = backgroundShader
+            if (shader != null) {
+                game.batch.shader = shader
+                shader.setUniformf("u_texel", 1f / region.texture.width, 1f / region.texture.height)
+                shader.setUniformf("u_blur", 3.2f * homeReveal)
+                shader.setUniformf("u_time", islandTime)
+            }
+            drawReg(region, 0f, backgroundY, DESIGN_WIDTH, DESIGN_HEIGHT)
+            game.batch.shader = null
+        } ?: fillRect(0.255f, 0.412f, 0.239f, 1f, 0f, 0f, DESIGN_WIDTH, DESIGN_HEIGHT)
 
-        // Gentle, slow floating island cadence
-        val floatOffset = sin(islandTime * 1.25f) * 8.5f
+        // The same cloud assets as loading, drifting at different depths.
+        for (i in cloudRegions.indices) {
+            val cloud = cloudRegions[i]
+            val w = if (i == 3) 350f else 620f + i * 65f
+            val x = ((islandTime * (14f + i * 5f) + i * 480f) % (DESIGN_WIDTH + w)) - w
+            val y = 160f + i * 145f - 260f * homeReveal + sin(islandTime * 0.25f + i) * 12f
+            game.batch.setColor(1f, 1f, 1f, 0.40f)
+            drawReg(cloud, x, y, w, w * cloud.regionHeight / cloud.regionWidth)
+        }
+        game.batch.setColor(1f, 1f, 1f, homeReveal)
+
+        // Island and foreground objects rise gently while the landscape lifts.
+        val floatOffset = sin(islandTime * 1.25f) * 8.5f + 450f * (1f - homeReveal)
 
         // Floating Island Ground
         landRegion?.let {
@@ -971,52 +1032,10 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     // RAPID ANIMATED SEQUENTIAL UI CASCADE
     // -------------------------------------------------------------------------
     private fun drawAnimatedUI() {
-        // Render solid factory section base board immediately from frame 1 (no empty blank area)
-        drawFactorySectionBackground(1f)
-
-        val uiStartTime = INTRO_ZOOM_OUT_END
-
-        // 1. Top Interface (Forest logo & Coin pill drop in: 1.30s - 1.48s)
-        val topP = ((introTime - uiStartTime) / 0.18f).coerceIn(0f, 1f)
-        if (topP > 0f) {
-            val ease = 1f - (1f - topP) * (1f - topP)
-            val topOffset = (1f - ease) * -260f
-            drawTopInterface(topOffset)
-        }
-
-        // 2. Factory Header & Tick (Slides in from left over factory background: 1.38s - 1.56s)
-        val headerP = ((introTime - (uiStartTime + 0.08f)) / 0.18f).coerceIn(0f, 1f)
-        if (headerP > 0f) {
-            val ease = 1f - (1f - headerP) * (1f - headerP)
-            val headerOffset = (1f - ease) * -380f
-            // Factory header is rendered by the shared live Canvas preview.
-
-        }
-
-        // 3. Conveyor Belt & Machine Stations (Slides up: 1.46s - 1.64s)
-        val convP = ((introTime - (uiStartTime + 0.16f)) / 0.18f).coerceIn(0f, 1f)
-        if (convP > 0f) {
-            val ease = 1f - (1f - convP) * (1f - convP)
-            val convOffset = (1f - ease) * 320f
-            // Conveyor is rendered by the shared live Canvas preview.
-        }
-
-        // 4. Material & Production Panels (Slides up: 1.54s - 1.72s)
-        val matP = ((introTime - (uiStartTime + 0.24f)) / 0.18f).coerceIn(0f, 1f)
-        if (matP > 0f) {
-            val ease = 1f - (1f - matP) * (1f - matP)
-            val matOffset = (1f - ease) * 320f
-
-
-        }
-
-        // 5. Bottom Navigation (Slides up from bottom: 1.62s - 1.80s)
-        val botP = ((introTime - (uiStartTime + 0.32f)) / 0.18f).coerceIn(0f, 1f)
-        if (botP > 0f) {
-            val ease = 1f - (1f - botP) * (1f - botP)
-            val botOffset = (1f - ease) * 220f
-            drawBottomMenu(botOffset)
-        }
+        val p = homeReveal
+        if (p <= 0f) return
+        drawTopInterface(-160f * (1f - p))
+        drawBottomMenu(184f * (1f - p))
     }
 
     // -------------------------------------------------------------------------
@@ -1346,6 +1365,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             tex.dispose()
         }
         texturesToDispose.clear()
+        backgroundShader?.dispose()
         pixelFont.dispose()
         chopSound?.dispose()
         treeFallSound?.dispose()

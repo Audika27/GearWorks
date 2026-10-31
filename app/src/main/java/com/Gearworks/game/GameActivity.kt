@@ -33,7 +33,7 @@ class GameActivity : AndroidApplication() {
             heroScreenView = HeroScreenView(this).apply {
                 visibility = View.GONE
             }
-            factoryScreenView = FactoryScreenView(this).apply { visibility = View.GONE }
+            factoryScreenView = FactoryScreenView(this).apply { visibility = View.INVISIBLE }
 
             game.onOpenFactoryScreen = {
                 runOnUiThread { openFactory() }
@@ -99,22 +99,39 @@ class GameActivity : AndroidApplication() {
         }
     }
 
+    private var factoryTransition = false
+    private var transitionId = 0
+
     private fun openFactory() {
-        if (factoryScreenView.visibility == View.VISIBLE) return
-        factoryScreenView.animate().cancel()
-        factoryScreenView.translationY = factoryScreenView.height.toFloat()
-        factoryScreenView.visibility = View.VISIBLE
-        factoryScreenView.animate().translationY(0f).setDuration(340L)
-            .setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
+        if (factoryTransition || factoryScreenView.visibility == View.VISIBLE) return
+        factoryScreenView.post {
+            if (factoryTransition || factoryScreenView.visibility == View.VISIBLE) return@post
+            val distance = factoryScreenView.height.toFloat()
+            if (distance <= 0f) return@post
+            factoryTransition = true
+            val id = ++transitionId
+            factoryScreenView.animate().withEndAction(null).cancel()
+            factoryScreenView.translationY = distance
+            factoryScreenView.visibility = View.VISIBLE
+            factoryScreenView.animate().translationY(0f).setDuration(460L)
+                .setInterpolator(DecelerateInterpolator(1.5f)).withEndAction {
+                    if (id == transitionId) factoryTransition = false
+                }.start()
+        }
     }
 
     private fun closeFactory(after: () -> Unit = {}) {
-        factoryScreenView.animate().cancel()
-        factoryScreenView.animate().translationY(factoryScreenView.height.toFloat()).setDuration(260L)
-            .setInterpolator(DecelerateInterpolator()).withEndAction {
-                factoryScreenView.visibility = View.GONE
-                factoryScreenView.translationY = 0f
-                after()
+        if (factoryTransition || factoryScreenView.visibility != View.VISIBLE) return
+        factoryTransition = true
+        val id = ++transitionId
+        factoryScreenView.animate().withEndAction(null).cancel()
+        factoryScreenView.animate().translationY(factoryScreenView.height.toFloat()).setDuration(400L)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).withEndAction {
+                if (id == transitionId) {
+                    factoryScreenView.visibility = View.INVISIBLE
+                    factoryTransition = false
+                    after()
+                }
             }.start()
     }
 
@@ -130,7 +147,10 @@ class GameActivity : AndroidApplication() {
                 val left = (width - 1354f * scale) / 2f
                 val top = (height - 3014f * scale) / 2f
                 canvas.save()
-                canvas.translate(left, top + 1662f * scale)
+                val reveal = game.forestScreen?.homeReveal ?: 0f
+                val panelY = 1662f + 1352f * (1f - reveal)
+                canvas.clipRect(left, top, left + 1354f * scale, top + (2830f + 184f * (1f - reveal)) * scale)
+                canvas.translate(left, top + panelY * scale)
                 canvas.scale(scale, scale * (1168f / 1120f))
                 factoryScreenView.drawHomePreview(canvas)
                 canvas.restore()
@@ -146,7 +166,7 @@ class GameActivity : AndroidApplication() {
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (!showingHome() || factoryScreenView.visibility == View.VISIBLE) return false
+            if (!showingHome() || factoryTransition || factoryScreenView.visibility == View.VISIBLE || (game.forestScreen?.homeReveal ?: 0f) < 0.99f) return false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     trackingExpand = onExpand(event)

@@ -503,7 +503,6 @@ fun LoadingScreen(onFinished: () -> Unit) {
                         audioManager.playGameStart(volume = 0.60f)
                         audioManager.fadeBgm(durationMs = 550L)
                         veil.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
-                        delay(550)
                         onFinished()
                     }
                 }
