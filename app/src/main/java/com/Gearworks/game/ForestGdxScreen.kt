@@ -790,31 +790,31 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 }
             }
             HeroState.CHOPPING -> {
-                // Hand that swings and strikes the tree
+                // Powerful downward timber chopping arc towards tree
                 when (frameIndex % 4) {
                     0 -> {
                         // Frame 0: Cocked back in swinging hand ready to chop
-                        handPx = 23.8f
-                        handPy = 42.0f
-                        angle = -35f
+                        handPx = 22.0f
+                        handPy = 38.0f
+                        angle = -45f
                     }
                     1 -> {
-                        // Frame 1: Swinging hand lunges forward mid-downswing
-                        handPx = 10.0f
-                        handPy = 41.0f
-                        angle = 20f
+                        // Frame 1: Swinging hand lunges forward and downward
+                        handPx = 29.0f
+                        handPy = 42.0f
+                        angle = 15f
                     }
                     2 -> {
-                        // Frame 2: Full impact strike directly into tree trunk
-                        handPx = 6.0f
-                        handPy = 33.0f
-                        angle = 65f
+                        // Frame 2: Impact strike deep into trunk
+                        handPx = 35.0f
+                        handPy = 46.0f
+                        angle = 75f
                     }
                     else -> {
                         // Frame 3: Follow-through and recovery
-                        handPx = 27.5f
-                        handPy = 38.0f
-                        angle = 40f
+                        handPx = 25.0f
+                        handPy = 41.0f
+                        angle = 20f
                     }
                 }
             }

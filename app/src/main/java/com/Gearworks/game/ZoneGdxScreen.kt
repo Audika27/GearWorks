@@ -59,7 +59,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         const val DESIGN_WIDTH = 1354f
         const val DESIGN_HEIGHT = 3014f
 
-        private const val HERO_DRAW = 200f
+        private const val HERO_DRAW = 165f
 
         // Floating island geometry (1:1 matching ForestGdxScreen)
         private const val LAND_X = 37f
@@ -774,31 +774,31 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 }
             }
             HeroState.CHOPPING -> {
-                // Hand that swings and strikes the tree
+                // Powerful downward timber chopping arc towards tree
                 when (frameIndex % 4) {
                     0 -> {
                         // Frame 0: Cocked back in swinging hand ready to chop
-                        handPx = 23.8f
-                        handPy = 42.0f
-                        angle = -35f
+                        handPx = 22.0f
+                        handPy = 38.0f
+                        angle = -45f
                     }
                     1 -> {
-                        // Frame 1: Swinging hand lunges forward mid-downswing
-                        handPx = 10.0f
-                        handPy = 41.0f
-                        angle = 20f
+                        // Frame 1: Swinging hand lunges forward and downward
+                        handPx = 29.0f
+                        handPy = 42.0f
+                        angle = 15f
                     }
                     2 -> {
-                        // Frame 2: Full impact strike directly into tree trunk
-                        handPx = 6.0f
-                        handPy = 33.0f
-                        angle = 65f
+                        // Frame 2: Impact strike deep into trunk
+                        handPx = 35.0f
+                        handPy = 46.0f
+                        angle = 75f
                     }
                     else -> {
                         // Frame 3: Follow-through and recovery
-                        handPx = 27.5f
-                        handPy = 38.0f
-                        angle = 40f
+                        handPx = 25.0f
+                        handPy = 41.0f
+                        angle = 20f
                     }
                 }
             }
@@ -1023,9 +1023,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             drawReg(it, colX + 12f, headerY + 8f, 84f, 84f)
         }
 
-        // Text: FOREST BIOME / CHOOSE YOUR DESTINATION (large, crisp, clear)
-        drawLeftText("FOREST BIOME", colX + 112f, headerY + 34f, 0.86f, 0.98f, 0.88f, 0.35f, 1f)
-        drawLeftText("CHOOSE YOUR DESTINATION", colX + 112f, headerY + 76f, 0.52f, 0.85f, 0.82f, 0.78f, 1f)
+        // Text: FOREST BIOME / CHOOSE YOUR DESTINATION (balanced & clean)
+        drawLeftText("FOREST BIOME", colX + 112f, headerY + 34f, 0.75f, 0.98f, 0.88f, 0.35f, 1f)
+        drawLeftText("CHOOSE YOUR DESTINATION", colX + 112f, headerY + 74f, 0.44f, 0.85f, 0.82f, 0.78f, 1f)
 
         // B. Destination 1 to 5
         val cardH = 142f
@@ -1155,23 +1155,23 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             drawReg(it, iconSlotX + 12f, iconSlotY + 12f, iconSlotSize - 24f, iconSlotSize - 24f)
         }
 
-        // Title & Subtitle (Middle, large and easily readable)
-        val textX = iconSlotX + iconSlotSize + 18f
+        // Title & Subtitle (Middle, balanced and clean with no clipping)
+        val textX = iconSlotX + iconSlotSize + 16f
         val titleColorR = if (isActive) 0.45f else if (isLocked) 0.65f else 1.0f
         val titleColorG = if (isActive) 0.98f else if (isLocked) 0.65f else 1.0f
         val titleColorB = if (isActive) 0.48f else if (isLocked) 0.65f else 1.0f
-        val titleScale = if (title.length > 14) 0.68f else 0.76f
+        val titleScale = if (title.length > 14) 0.58f else 0.65f
         drawLeftText(title, textX, y + 44f, titleScale, titleColorR, titleColorG, titleColorB, 1f)
 
         val subColorR = if (isActive) 0.98f else if (isLocked) 0.50f else 0.78f
         val subColorG = if (isActive) 0.85f else if (isLocked) 0.50f else 0.78f
         val subColorB = if (isActive) 0.35f else if (isLocked) 0.50f else 0.78f
-        drawLeftText(subtitle, textX, y + 94f, 0.50f, subColorR, subColorG, subColorB, 1f)
+        drawLeftText(subtitle, textX, y + 92f, 0.44f, subColorR, subColorG, subColorB, 1f)
 
-        // Action Pill Button (Right)
-        val btnW = 180f
-        val btnH = 64f
-        val btnX = x + w - btnW - 18f
+        // Action Pill Button (Right, ample internal padding)
+        val btnW = 176f
+        val btnH = 62f
+        val btnX = x + w - btnW - 20f
         val btnY = y + (h - btnH) / 2f
 
         if (isLocked) {
@@ -1184,9 +1184,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             )
             lockRegion?.let {
                 game.batch.setColor(0.70f, 0.70f, 0.70f, 0.85f)
-                drawReg(it, btnX + 16f, btnY + 16f, 28f, 32f)
+                drawReg(it, btnX + 18f, btnY + 16f, 26f, 30f)
             }
-            drawLeftText("LOCKED", btnX + 50f, btnY + btnH / 2f, 0.65f, 0.68f, 0.68f, 0.68f, 1f)
+            drawLeftText("LOCKED", btnX + 50f, btnY + btnH / 2f, 0.48f, 0.68f, 0.68f, 0.68f, 1f)
         } else if (isActive) {
             // Bright Current/Active Badge
             drawPanel(
@@ -1195,7 +1195,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 0.350f, 0.780f, 0.350f, 1f,
                 6f
             )
-            drawCenteredText("CURRENT", btnX + btnW / 2f, btnY + btnH / 2f, 0.68f, 0.55f, 1f, 0.55f, 1f)
+            drawCenteredText("CURRENT", btnX + btnW / 2f, btnY + btnH / 2f, 0.52f, 0.55f, 1f, 0.55f, 1f)
         } else {
             // Green "GO TO" Pill Button
             drawPanel(
@@ -1204,7 +1204,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 0.350f, 0.850f, 0.400f, 1f,
                 6f
             )
-            drawCenteredText("GO TO", btnX + btnW / 2f, btnY + btnH / 2f, 0.78f, 1f, 1f, 1f, 1f)
+            drawCenteredText("GO TO", btnX + btnW / 2f, btnY + btnH / 2f, 0.68f, 1f, 1f, 1f, 1f)
         }
     }
 
@@ -1227,35 +1227,35 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Header Banner: "FOCUS MODE"
         val bannerW = colW - 32f
-        val bannerH = 50f
+        val bannerH = 48f
         drawPanel(
             colX + 16f, focusCardY + 14f, bannerW, bannerH,
             0.224f, 0.161f, 0.137f, 1f,
             0.286f, 0.208f, 0.176f, 1f,
             6f
         )
-        drawCenteredText("FOCUS MODE", colX + colW / 2f, focusCardY + 14f + bannerH / 2f, 0.82f, 0.98f, 0.88f, 0.35f, 1f)
+        drawCenteredText("FOCUS MODE", colX + colW / 2f, focusCardY + 14f + bannerH / 2f, 0.72f, 0.98f, 0.88f, 0.35f, 1f)
 
         // Subtitle (Comfortable spacing & clear scale)
-        drawCenteredText("AUTO PROGRESS ACTION", colX + colW / 2f, focusCardY + 84f, 0.52f, 0.85f, 0.82f, 0.78f, 1f)
+        drawCenteredText("AUTO PROGRESS ACTION", colX + colW / 2f, focusCardY + 80f, 0.44f, 0.85f, 0.82f, 0.78f, 1f)
 
         // Button 1: "COLLECT MATERIAL" with Pine Tree Icon
-        val btnW = colW - 36f
-        val btnH = 88f
-        val btn1Y = focusCardY + 104f
+        val btnW = colW - 32f
+        val btnH = 86f
+        val btn1Y = focusCardY + 100f
         val isMaterialActive = (focusMode == FocusMode.MATERIAL)
 
         if (isMaterialActive) {
             // Active Yellow / Golden Highlight
             drawPanel(
-                colX + 18f, btn1Y, btnW, btnH,
+                colX + 16f, btn1Y, btnW, btnH,
                 0.878f, 0.650f, 0.180f, 1f,
                 0.980f, 0.880f, 0.400f, 1f,
                 8f
             )
         } else {
             drawPanel(
-                colX + 18f, btn1Y, btnW, btnH,
+                colX + 16f, btn1Y, btnW, btnH,
                 0.180f, 0.150f, 0.145f, 1f,
                 0.286f, 0.208f, 0.176f, 1f,
                 6f
@@ -1265,39 +1265,39 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Pine Tree Icon
         focusMaterialRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, colX + 28f, btn1Y + 10f, 68f, 68f)
+            drawReg(it, colX + 24f, btn1Y + 10f, 66f, 66f)
         }
 
         val text1ColorR = if (isMaterialActive) 0.10f else 0.90f
         val text1ColorG = if (isMaterialActive) 0.08f else 0.90f
         val text1ColorB = if (isMaterialActive) 0.05f else 0.90f
-        drawLeftText("COLLECT MATERIAL", colX + 104f, btn1Y + btnH / 2f, 0.60f, text1ColorR, text1ColorG, text1ColorB, 1f)
+        drawLeftText("COLLECT MATERIAL", colX + 98f, btn1Y + btnH / 2f, 0.44f, text1ColorR, text1ColorG, text1ColorB, 1f)
 
         // Pill status tag
-        val tagW = 56f
-        val tagH = 32f
-        val tagX = colX + btnW - tagW - 2f
+        val tagW = 52f
+        val tagH = 30f
+        val tagX = colX + 16f + btnW - tagW - 12f
         val tagY = btn1Y + (btnH - tagH) / 2f
         if (isMaterialActive) {
             drawPanel(tagX, tagY, tagW, tagH, 0.22f, 0.68f, 0.28f, 1f, 0.15f, 0.45f, 0.20f, 1f, 4f)
-            drawCenteredText("ON", tagX + tagW / 2f, tagY + tagH / 2f, 0.52f, 1f, 1f, 1f, 1f)
+            drawCenteredText("ON", tagX + tagW / 2f, tagY + tagH / 2f, 0.44f, 1f, 1f, 1f, 1f)
         }
 
         // Button 2: "HUNT" with Beast Skull Icon
-        val btn2Y = btn1Y + btnH + 12f
+        val btn2Y = btn1Y + btnH + 10f
         val isHuntActive = (focusMode == FocusMode.HUNT)
 
         if (isHuntActive) {
             // Active Yellow / Golden Highlight
             drawPanel(
-                colX + 18f, btn2Y, btnW, btnH,
+                colX + 16f, btn2Y, btnW, btnH,
                 0.878f, 0.650f, 0.180f, 1f,
                 0.980f, 0.880f, 0.400f, 1f,
                 8f
             )
         } else {
             drawPanel(
-                colX + 18f, btn2Y, btnW, btnH,
+                colX + 16f, btn2Y, btnW, btnH,
                 0.180f, 0.150f, 0.145f, 1f,
                 0.286f, 0.208f, 0.176f, 1f,
                 6f
@@ -1307,29 +1307,29 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Beast Skull Icon
         huntRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, colX + 28f, btn2Y + 10f, 68f, 68f)
+            drawReg(it, colX + 24f, btn2Y + 10f, 66f, 66f)
         }
 
         val text2ColorR = if (isHuntActive) 0.10f else 0.90f
         val text2ColorG = if (isHuntActive) 0.08f else 0.90f
         val text2ColorB = if (isHuntActive) 0.05f else 0.90f
-        drawLeftText("HUNT", colX + 104f, btn2Y + btnH / 2f, 0.78f, text2ColorR, text2ColorG, text2ColorB, 1f)
+        drawLeftText("HUNT", colX + 98f, btn2Y + btnH / 2f, 0.68f, text2ColorR, text2ColorG, text2ColorB, 1f)
 
         if (isHuntActive) {
             drawPanel(tagX, btn2Y + (btnH - tagH) / 2f, tagW, tagH, 0.22f, 0.68f, 0.28f, 1f, 0.15f, 0.45f, 0.20f, 1f, 4f)
-            drawCenteredText("ON", tagX + tagW / 2f, btn2Y + btnH / 2f, 0.52f, 1f, 1f, 1f, 1f)
+            drawCenteredText("ON", tagX + tagW / 2f, btn2Y + btnH / 2f, 0.44f, 1f, 1f, 1f, 1f)
         }
 
         // Progress & Percentage Display Below Buttons
-        val statY = btn2Y + btnH + 18f
+        val statY = btn2Y + btnH + 16f
         val yieldText = if (isMaterialActive) "YIELD RATE: +25% BONUS" else "HUNT RATE: +25% XP"
-        drawCenteredText(yieldText, colX + colW / 2f, statY, 0.52f, 0.35f, 0.92f, 0.40f, 1f)
+        drawCenteredText(yieldText, colX + colW / 2f, statY, 0.44f, 0.35f, 0.92f, 0.40f, 1f)
 
         // Custom Progress Bar
-        val pBarW = colW - 40f
-        val pBarH = 34f
-        val pBarX = colX + 20f
-        val pBarY = statY + 16f
+        val pBarW = colW - 36f
+        val pBarH = 30f
+        val pBarX = colX + 18f
+        val pBarY = statY + 14f
         drawPanel(
             pBarX, pBarY, pBarW, pBarH,
             0.080f, 0.080f, 0.080f, 1f,
@@ -1339,10 +1339,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Green Animated Progress Fill (cycling 0.75..0.95)
         val fillPct = 0.75f + (sin(focusProgressTime * 1.5f) + 1f) * 0.10f
         fillRect(0.278f, 0.772f, 0.290f, 1f, pBarX + 4f, pBarY + 4f, (pBarW - 8f) * fillPct, pBarH - 8f)
-        drawCenteredText("${(fillPct * 100).toInt()}%", pBarX + pBarW / 2f, pBarY + pBarH / 2f, 0.54f, 1f, 1f, 1f, 1f)
+        drawCenteredText("${(fillPct * 100).toInt()}%", pBarX + pBarW / 2f, pBarY + pBarH / 2f, 0.46f, 1f, 1f, 1f, 1f)
 
-        val detailText = if (isMaterialActive) "Wood: 3.5/s  |  Stone: 1.2/s" else "Meat: 2.0/s  |  Bones: 1.0/s"
-        drawCenteredText(detailText, colX + colW / 2f, pBarY + pBarH + 20f, 0.48f, 0.75f, 0.75f, 0.75f, 1f)
+        val detailText = if (isMaterialActive) "WOOD: +3.5/S   STONE: +1.2/S" else "MEAT: +2.0/S   BONES: +1.0/S"
+        drawCenteredText(detailText, colX + colW / 2f, pBarY + pBarH + 16f, 0.38f, 0.75f, 0.75f, 0.75f, 1f)
 
         // Card 2: "ROW 2" Card ("ZONE 2" / "COMING SOON" / Unlock Requirement)
         val row2Y = focusCardY + focusCardH + 14f
@@ -1357,32 +1357,32 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Centered Lock Icon
         lockRegion?.let {
             game.batch.setColor(0.92f, 0.75f, 0.35f, 0.90f)
-            drawReg(it, colX + colW / 2f - 32f, row2Y + 18f, 64f, 68f)
+            drawReg(it, colX + colW / 2f - 28f, row2Y + 18f, 56f, 60f)
         }
 
         // Title: ZONE 2
-        drawCenteredText("ZONE 2", colX + colW / 2f, row2Y + 115f, 1.10f, 0.95f, 0.90f, 0.85f, 1f)
+        drawCenteredText("ZONE 2", colX + colW / 2f, row2Y + 108f, 0.95f, 0.95f, 0.90f, 0.85f, 1f)
 
         // Subtitle: COMING SOON
-        drawCenteredText("COMING SOON", colX + colW / 2f, row2Y + 160f, 0.70f, 0.95f, 0.65f, 0.20f, 1f)
+        drawCenteredText("COMING SOON", colX + colW / 2f, row2Y + 150f, 0.60f, 0.95f, 0.65f, 0.20f, 1f)
 
         // Unlock Requirement text
-        drawCenteredText("UNLOCK REQUIREMENT:", colX + colW / 2f, row2Y + 206f, 0.50f, 0.70f, 0.70f, 0.70f, 1f)
-        drawCenteredText("CLEAR FOREST BIOME (3/5)", colX + colW / 2f, row2Y + 242f, 0.58f, 0.98f, 0.88f, 0.35f, 1f)
+        drawCenteredText("UNLOCK REQUIREMENT:", colX + colW / 2f, row2Y + 192f, 0.42f, 0.70f, 0.70f, 0.70f, 1f)
+        drawCenteredText("CLEAR FOREST BIOME (3/5)", colX + colW / 2f, row2Y + 224f, 0.38f, 0.98f, 0.88f, 0.35f, 1f)
 
         // Progress Bar
-        val z2PbarY = row2Y + 270f
+        val z2PbarY = row2Y + 252f
         drawPanel(
             pBarX, z2PbarY, pBarW, pBarH,
             0.080f, 0.080f, 0.080f, 1f,
-            0.220f, 0.180f, 0.220f, 1f,
+            0.220f, 0.180f, 0.160f, 1f,
             4f
         )
         // 60% Unlock Fill
         fillRect(0.850f, 0.550f, 0.200f, 1f, pBarX + 4f, z2PbarY + 4f, (pBarW - 8f) * 0.60f, pBarH - 8f)
-        drawCenteredText("60%", pBarX + pBarW / 2f, z2PbarY + pBarH / 2f, 0.54f, 1f, 1f, 1f, 1f)
+        drawCenteredText("60%", pBarX + pBarW / 2f, z2PbarY + pBarH / 2f, 0.46f, 1f, 1f, 1f, 1f)
 
-        drawCenteredText("MORE DESTINATIONS UNLOCKED SOON", colX + colW / 2f, row2Y + 346f, 0.46f, 0.55f, 0.55f, 0.55f, 1f)
+        drawCenteredText("MORE CONTENT UNLOCKED SOON", colX + colW / 2f, row2Y + 316f, 0.36f, 0.55f, 0.55f, 0.55f, 1f)
     }
 
     // -------------------------------------------------------------------------
