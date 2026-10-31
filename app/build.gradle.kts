@@ -36,6 +36,11 @@ android {
 }
 
 dependencies {
+    // LibGDX Core & Android Backend
+    implementation(libs.gdx)
+    implementation(libs.gdx.backend.android)
+
+    // Jetpack Compose (Blacksmith Forge Loading Screen)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

@@ -1,8 +1,8 @@
 package com.Gearworks.game
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.MaterialTheme
@@ -17,20 +17,11 @@ import com.Gearworks.game.loading.LoadingScreen
 
 class MainActivity : AppCompatActivity() {
 
-    private var currentScreen: Screen = Screen.LOADING
-
-    enum class Screen {
-        LOADING,
-        FOREST,
-        HERO,
-        FACTORY
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
-        // Fullscreen tanpa status bar persis seperti konfigurasi teman
+        // Fullscreen tanpa status bar
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -38,18 +29,7 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (currentScreen != Screen.FOREST && currentScreen != Screen.LOADING) {
-                    showFactoryForestScreen()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
-
-        // Tampilkan EXACT Jetpack Compose LoadingScreen buatan teman
+        // Tampilkan Jetpack Compose LoadingScreen buatan teman
         setContent {
             MaterialTheme {
                 var isLoading by remember { mutableStateOf(true) }
@@ -57,8 +37,7 @@ class MainActivity : AppCompatActivity() {
                 if (isLoading) {
                     LoadingScreen(
                         onFinished = {
-                            isLoading = false
-                            showFactoryForestScreen()
+                            launchLibGdxGame()
                         }
                     )
                 }
@@ -66,31 +45,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun showFactoryForestScreen() {
-        currentScreen = Screen.FOREST
-        val factoryView = FactoryForestView(this).apply {
-            onNavigateHero = { showHeroScreen() }
-            onNavigateZone = { showFactoryScreen() }
-            onEnlargeFactory = { showFactoryScreen() }
-        }
-        setContentView(factoryView)
-    }
-
-    fun showHeroScreen() {
-        currentScreen = Screen.HERO
-        val heroView = HeroScreenView(this).apply {
-            onNavigateHome = { showFactoryForestScreen() }
-            onNavigateZone = { showFactoryScreen() }
-        }
-        setContentView(heroView)
-    }
-
-    fun showFactoryScreen() {
-        currentScreen = Screen.FACTORY
-        val factoryView = FactoryScreenView(this).apply {
-            onClose = { showFactoryForestScreen() }
-            onNavigateHero = { showHeroScreen() }
-        }
-        setContentView(factoryView)
+    private fun launchLibGdxGame() {
+        val intent = Intent(this, GameActivity::class.java)
+        startActivity(intent)
+        finish()
     }
 }

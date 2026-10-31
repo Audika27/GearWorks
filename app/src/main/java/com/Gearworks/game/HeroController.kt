@@ -13,9 +13,9 @@ import kotlin.math.floor
 class HeroController(private val world: ForestWorld) {
 
     companion object {
-        private const val WALK_SPEED = 8.5f      // 8.5 tiles/sec (100% turbo sprint)
-        const val SWING_SECONDS = 0.09f          // 90ms: hyper-speed 11 chops/sec!
-        private const val RETRY_SECONDS = 0.01f  // instant tree target lock
+        private const val WALK_SPEED = 2.4f      // 8.5 tiles/sec (100% turbo sprint)
+        const val SWING_SECONDS = 0.68f          // 90ms: hyper-speed 11 chops/sec!
+        private const val RETRY_SECONDS = 0.25f  // instant tree target lock
 
         private val DIRS = arrayOf(
             intArrayOf(1, 0),
@@ -199,6 +199,7 @@ class HeroController(private val world: ForestWorld) {
         // Full swing cycle completes (follow-through + return to ready stance)
         if (swingTime >= SWING_SECONDS) {
             swingTime = 0f
+            world.hero.animTime = 0f
             hasHitThisSwing = false
             if (targetFelled || !tree.isChoppable) {
                 targetFelled = false

@@ -47,7 +47,7 @@ class ForestWorld {
 
     companion object {
         const val GRID = 5
-        const val REGROW_SECONDS = 1.4f    // super rapid 1.4s regrowth (100% turbo action)
+        const val REGROW_SECONDS = 3.6f    // super rapid 1.4s regrowth (100% turbo action)
         const val POPUP_SECONDS = 0.40f    // fast 0.4s floating popup
         private const val GROW_SPEED = 4.5f // instant springy regrowth
     }
@@ -120,7 +120,7 @@ class ForestWorld {
             if (tree.shake > 0f) tree.shake = max(0f, tree.shake - dt * 18f)
 
             if (tree.isFalling) {
-                tree.fallProgress += dt / 0.15f // instant 0.15s topple crash!
+                tree.fallProgress += dt / 0.68f // Smooth, natural 0.68s timber topple
                 if (tree.fallProgress >= 1f) {
                     tree.isFalling = false
                     tree.fallProgress = 1f
