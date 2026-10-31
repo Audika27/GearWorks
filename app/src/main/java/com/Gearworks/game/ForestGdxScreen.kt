@@ -107,6 +107,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     }
 
     private val camera = OrthographicCamera()
+    private val interfaceCamera = OrthographicCamera()
     private val viewport: Viewport = FitViewport(DESIGN_WIDTH, DESIGN_HEIGHT, camera)
     private val touchVector = Vector3()
 
@@ -222,11 +223,15 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     override fun show() {
         camera.setToOrtho(false, DESIGN_WIDTH, DESIGN_HEIGHT)
+        interfaceCamera.setToOrtho(false, DESIGN_WIDTH, DESIGN_HEIGHT)
         Gdx.input.inputProcessor = null
         if (hasIntroPlayed) {
             introTime = 5.0f // Skip cinematic intro when switching tabs, hero continues farming instantly!
         } else {
             introTime = 0f
+            // Begin beside a tree, so the close-up shows the real chopping simulation.
+            world.hero.x = 3.5f
+            world.hero.y = 2.5f
             hasIntroPlayed = true
         }
         if (isLoaded) return
@@ -496,7 +501,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         val dt = delta.coerceAtMost(0.04f)
         islandTime += dt
         introTime += dt
-        val revealT = ((introTime - 0.30f) / 1.35f).coerceIn(0f, 1f)
+        val revealT = ((introTime - 0.85f) / 1.50f).coerceIn(0f, 1f)
         homeReveal = revealT * revealT * (3f - 2f * revealT)
 
         // Update hero and game world
@@ -528,13 +533,16 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
         camera.update()
-        game.batch.projectionMatrix = camera.combined
+        game.batch.projectionMatrix = interfaceCamera.combined
         game.batch.begin()
+        drawLandscape()
+        game.batch.projectionMatrix = camera.combined
 
         // 1. Draw Forest Area (Island, swaying trees, hero with axe, wind particles)
         drawForest()
 
         game.batch.setColor(1f, 1f, 1f, 1f)
+        game.batch.projectionMatrix = interfaceCamera.combined
 
         // 2. Draw Rapid Staggered UI Entrances
         drawAnimatedUI()
@@ -560,9 +568,15 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     }
 
     private fun updateCameraCinematic() {
-        // Keep the camera stable: the background and panels share one reveal timeline.
-        camera.zoom = 1f
-        camera.position.set(DESIGN_WIDTH / 2f, DESIGN_HEIGHT / 2f, 0f)
+        val p = homeReveal
+        val heroPosition = gridToDesign(world.hero.x, world.hero.y)
+        val closeX = heroPosition.first
+        val closeY = DESIGN_HEIGHT - (heroPosition.second - HERO_DRAW * 0.35f)
+        camera.zoom = 0.44f + 0.56f * p
+        camera.position.set(
+            closeX + (DESIGN_WIDTH / 2f - closeX) * p,
+            closeY + (DESIGN_HEIGHT / 2f - closeY) * p, 0f
+        )
     }
 
     private fun updateWindLeaf(dt: Float) {
@@ -609,11 +623,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         }
     }
 
-    private fun drawForest() {
+    private fun drawLandscape() {
         game.batch.setColor(1f, 1f, 1f, 1f)
-
-        // Start with a full-height landscape, then lift it together with the factory.
-        val backgroundY = -1352f * homeReveal
+        val landscapeHeight = DESIGN_HEIGHT - 1352f * homeReveal
         bgRegion?.let { region ->
             val shader = backgroundShader
             if (shader != null) {
@@ -622,7 +634,12 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 shader.setUniformf("u_blur", 3.2f * homeReveal)
                 shader.setUniformf("u_time", islandTime)
             }
-            drawReg(region, 0f, backgroundY, DESIGN_WIDTH, DESIGN_HEIGHT)
+            // Aspect-fill with one uniform scale: the landscape is never stretched.
+            val fit = maxOf(DESIGN_WIDTH / region.regionWidth, landscapeHeight / region.regionHeight)
+            val imageWidth = region.regionWidth * fit
+            val imageHeight = region.regionHeight * fit
+            drawReg(region, (DESIGN_WIDTH - imageWidth) / 2f,
+                landscapeHeight - imageHeight, imageWidth, imageHeight)
             game.batch.shader = null
         } ?: fillRect(0.255f, 0.412f, 0.239f, 1f, 0f, 0f, DESIGN_WIDTH, DESIGN_HEIGHT)
 
@@ -635,10 +652,13 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             game.batch.setColor(1f, 1f, 1f, 0.40f)
             drawReg(cloud, x, y, w, w * cloud.regionHeight / cloud.regionWidth)
         }
-        game.batch.setColor(1f, 1f, 1f, homeReveal)
+        game.batch.setColor(1f, 1f, 1f, 1f)
+    }
 
-        // Island and foreground objects rise gently while the landscape lifts.
-        val floatOffset = sin(islandTime * 1.25f) * 8.5f + 450f * (1f - homeReveal)
+    private fun drawForest() {
+        // Land, hero, trees and effects are visible together from the first frame.
+        game.batch.setColor(1f, 1f, 1f, 1f)
+        val floatOffset = sin(islandTime * 1.25f) * 8.5f
 
         // Floating Island Ground
         landRegion?.let {

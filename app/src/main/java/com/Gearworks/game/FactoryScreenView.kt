@@ -41,6 +41,11 @@ class FactoryScreenView @JvmOverloads constructor(
     var onNavigateHero: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
 
+    var panelExpansion = 0f
+    var panelAnimating = false
+    var homeVisible: (() -> Boolean)? = null
+    var homeReveal: (() -> Float)? = null
+
     private companion object {
         const val DW = 1354f
         const val DH = 3014f
@@ -548,8 +553,32 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (homeVisible?.invoke() == false || (homeReveal?.invoke() ?: 1f) < 0.99f) return false
         val dx = (e.x - offX) / scaleF
         val dy = (e.y - offY) / scaleF
+        if (panelAnimating) return true
+        if (dy >= 2830f) {
+            if (panelExpansion <= 0f) return false
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                performClick()
+                when {
+                    dx < 468f -> onClose?.invoke()
+                    dx < 906f -> onNavigateHero?.invoke()
+                    else -> onNavigateZone?.invoke()
+                }
+            }
+            return true
+        }
+        if (panelExpansion < 0.999f) {
+            val top = 1662f * (1f - panelExpansion)
+            if (dy < top || dy > 2830f) return false
+            if (panelAnimating) return true
+            val localY = (dy - top) / (1168f / 1120f)
+            if (dx !in 1125f..1300f || localY !in 50f..235f) return false
+            if (e.actionMasked == MotionEvent.ACTION_UP) { performClick(); onClose?.invoke() }
+            return true
+        }
+        if (panelAnimating) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pressedKey = hitAt(dx, dy)?.key
@@ -583,36 +612,53 @@ class FactoryScreenView @JvmOverloads constructor(
         update(dt)
 
         hits.clear()
-        canvas.drawColor(frameBrown)
-
+        if (homeVisible?.invoke() == false) {
+            if (attached) postInvalidateOnAnimation()
+            return
+        }
         scaleF = min(width / DW, height / DH)
         offX = (width - DW * scaleF) / 2f
         offY = (height - DH * scaleF) / 2f
+        val reveal = homeReveal?.invoke() ?: 1f
+        val p = panelExpansion.coerceIn(0f, 1f)
+        val top = 1662f * (1f - p) + 1352f * (1f - reveal)
+        val bottom = 2830f + 184f * (1f - reveal)
+        val machineryScale = (1168f / 1120f) * (1f - p) + p
 
+        // One anchored panel grows upwards. No second window covers the Home preview.
         canvas.save()
         canvas.translate(offX, offY)
         canvas.scale(scaleF, scaleF)
         canvas.clipRect(0f, 0f, DW, DH)
-
-        // Bingkai coklat + area krem
-        fillRect(canvas, frameBrown, 0f, 0f, DW, DH)
-        fillRect(canvas, cream, 26f, 250f, DW - 52f, 2584f)
-
+        canvas.save()
+        canvas.clipRect(0f, top, DW, bottom)
+        fillRect(canvas, frameBrown, 0f, top, DW, bottom - top)
+        fillRect(canvas, cream, 26f, top + 250f * machineryScale, DW - 52f,
+            max(0f, bottom - top - 250f * machineryScale))
+        canvas.save()
+        canvas.translate(0f, top)
+        canvas.scale(1f, machineryScale)
         drawMachineArea(canvas)
-        drawHeader(canvas)
+        drawHeader(canvas, p > 0.999f)
         drawTickRow(canvas)
-        drawContentPanel(canvas)
-        drawTabs(canvas)
-        when (tab) {
-            0 -> drawMaterialScreen(canvas)
-            1 -> drawUpgradeScreen(canvas)
-            else -> drawCraftScreen(canvas)
-        }
-        drawBottomNav(canvas)
-        drawFloats(canvas)
-
         canvas.restore()
 
+        if (p > 0f) {
+            canvas.save()
+            // The lower section is revealed as the existing factory gains height.
+            canvas.translate(0f, top + 1120f * (machineryScale - 1f))
+            drawContentPanel(canvas)
+            drawTabs(canvas)
+            when (tab) {
+                0 -> drawMaterialScreen(canvas)
+                1 -> drawUpgradeScreen(canvas)
+                else -> drawCraftScreen(canvas)
+            }
+            drawFloats(canvas)
+            canvas.restore()
+        }
+        canvas.restore()
+        canvas.restore()
         if (attached) postInvalidateOnAnimation()
     }
 
@@ -621,25 +667,6 @@ class FactoryScreenView @JvmOverloads constructor(
         colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
     }
     private val expandIcon by lazy { decode(ROOT + "MENU/TOMBOL PERBESAR.png", 128) }
-
-    /** Reuse the live factory renderer for the Home panel, without the inventory tabs. */
-    fun drawHomePreview(canvas: Canvas) {
-
-        val now = System.nanoTime()
-        val dt = if (lastNanos == 0L) 0f else min(0.1f, (now - lastNanos) / 1_000_000_000f)
-        if (visibility != View.VISIBLE) {
-            lastNanos = now
-            update(dt)
-        }
-        canvas.save()
-        canvas.clipRect(0f, 0f, DW, 1120f)
-        fillRect(canvas, frameBrown, 0f, 0f, DW, 1120f)
-        fillRect(canvas, cream, 26f, 250f, DW - 52f, 870f)
-        drawMachineArea(canvas)
-        drawHeader(canvas, false)
-        drawTickRow(canvas)
-        canvas.restore()
-    }
 
     // ---- header, tick, production
 
