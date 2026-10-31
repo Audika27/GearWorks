@@ -31,6 +31,7 @@ class FactoryScreenView @JvmOverloads constructor(
     /** Dipanggil saat tombol HOME ditekan (kembali ke layar hutan). */
     var onClose: (() -> Unit)? = null
     var onNavigateHero: (() -> Unit)? = null
+    var onNavigateZone: (() -> Unit)? = null
 
     private companion object {
         const val DW = 1354f
@@ -1024,7 +1025,7 @@ class FactoryScreenView @JvmOverloads constructor(
                 when (i) {
                     0 -> onClose?.invoke()
                     1 -> onNavigateHero?.invoke() ?: addFloat(DW / 2f, 2780f, "HERO SEGERA HADIR", cream)
-                    else -> addFloat(DW / 2f, 2780f, "ZONE / FACTORY AKTIF", cream)
+                    else -> onNavigateZone?.invoke()
                 }
             })
         }

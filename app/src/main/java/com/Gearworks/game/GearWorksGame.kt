@@ -16,6 +16,7 @@ class GearWorksGame : Game() {
     var zoneScreen: ZoneGdxScreen? = null
 
     var onOpenHeroScreen: (() -> Unit)? = null
+    var onOpenFactoryScreen: (() -> Unit)? = null
 
     override fun create() {
         try {

@@ -489,6 +489,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 } else if (uiX in 907f..1322f) {
                     game.navigateToZone()
                 }
+            } else if (uiX in 1130f..1274f && uiY in 1886f..2030f) {
+                game.onOpenFactoryScreen?.invoke()
             }
         }
     }

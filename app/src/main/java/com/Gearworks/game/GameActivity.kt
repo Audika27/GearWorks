@@ -11,6 +11,7 @@ class GameActivity : AndroidApplication() {
 
     private lateinit var game: GearWorksGame
     private lateinit var heroScreenView: HeroScreenView
+    private lateinit var factoryScreenView: FactoryScreenView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,6 +28,23 @@ class GameActivity : AndroidApplication() {
 
             heroScreenView = HeroScreenView(this).apply {
                 visibility = View.GONE
+            }
+            factoryScreenView = FactoryScreenView(this).apply { visibility = View.GONE }
+
+            game.onOpenFactoryScreen = {
+                runOnUiThread { factoryScreenView.visibility = View.VISIBLE }
+            }
+            factoryScreenView.onClose = {
+                factoryScreenView.visibility = View.GONE
+                com.badlogic.gdx.Gdx.app.postRunnable { game.navigateToForest() }
+            }
+            factoryScreenView.onNavigateHero = {
+                factoryScreenView.visibility = View.GONE
+                heroScreenView.visibility = View.VISIBLE
+            }
+            factoryScreenView.onNavigateZone = {
+                factoryScreenView.visibility = View.GONE
+                com.badlogic.gdx.Gdx.app.postRunnable { game.navigateToZone() }
             }
 
             // Bottom navigation callbacks
@@ -66,6 +84,9 @@ class GameActivity : AndroidApplication() {
                         FrameLayout.LayoutParams.MATCH_PARENT
                     )
                 )
+                addView(factoryScreenView, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+                ))
             }
 
             setContentView(rootLayout)
@@ -76,7 +97,9 @@ class GameActivity : AndroidApplication() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::heroScreenView.isInitialized && heroScreenView.visibility == View.VISIBLE) {
+        if (::factoryScreenView.isInitialized && factoryScreenView.visibility == View.VISIBLE) {
+            factoryScreenView.visibility = View.GONE
+        } else if (::heroScreenView.isInitialized && heroScreenView.visibility == View.VISIBLE) {
             heroScreenView.visibility = View.GONE
             game.navigateToForest()
         } else {
