@@ -456,9 +456,10 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             viewport.unproject(touchVector)
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
-            if (uiX in 907f..1322f && uiY in 2870f..2978f) {
-                game.navigateToZone()
-            } else if (uiX in 476f..891f && uiY in 2870f..2978f) {
+            // Seamless bottom navigation (No dead zones)
+            if (uiX in 896f..1354f && uiY in 2840f..3014f) {
+                game.navigateToZone(2) // Ke Zona Monster langsung
+            } else if (uiX in 466f..895f && uiY in 2840f..3014f) {
                 game.navigateToHero()
             }
         }

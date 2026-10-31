@@ -19,8 +19,10 @@ data class EquipmentItem(
 )
 
 object HeroGameState {
+    // =========================================================================
+    // LEVELING & EXP SYSTEM (LOGIKA NAIK LEVEL)
+    // =========================================================================
     var level: Int = 1
-    // XP starts at 0 for grinding experience
     var currentExp: Int = 0
     var maxExp: Int = 100
     var hp: Int = 100
@@ -28,8 +30,68 @@ object HeroGameState {
     var baseAtk: Int = 5
     var baseDef: Int = 2
     var coins: Int = 50
-    // Default auto-sell: OFF
     var autoSellWeakGear: Boolean = false
+
+    // Callback listeners untuk integrasi UI (toast, animasi naik level, efek partikel)
+    var onLevelUp: ((newLevel: Int, hpGain: Int, atkGain: Int, defGain: Int) -> Unit)? = null
+    var onExpGained: ((expAmount: Int, currentExp: Int, maxExp: Int) -> Unit)? = null
+
+    /**
+     * Hitung EXP yang dibutuhkan untuk naik ke level berikutnya.
+     * Silakan modifikasi formula ini untuk mengatur tingkat kesulitan grinding!
+     * Contoh: Level 1 -> 100 EXP, Level 2 -> 160 EXP (+60), Level 3 -> 240 EXP (+80)
+     */
+    fun calculateExpRequirement(lvl: Int): Int {
+        return 100 + (lvl - 1) * 60
+    }
+
+    /**
+     * Menambahkan EXP (dipanggil saat mengalahkan monster di Zona Monster).
+     * Jika currentExp mencapai atau melewati maxExp, otomatis naik level!
+     * @return true jika terjadi level up
+     */
+    fun addExp(amount: Int): Boolean {
+        if (amount <= 0) return false
+        currentExp += amount
+        onExpGained?.invoke(amount, currentExp, maxExp)
+
+        var didLevelUp = false
+        while (currentExp >= maxExp) {
+            currentExp -= maxExp
+            levelUp()
+            didLevelUp = true
+        }
+        return didLevelUp
+    }
+
+    /**
+     * Eksekusi naik 1 level dan upgrade stat Hero:
+     * - Level bertambah 1
+     * - Max HP bertambah (+20) dan HP dipulihkan penuh (Full Heal)
+     * - Base ATK bertambah (+2)
+     * - Base DEF bertambah (+1)
+     * - Max EXP diperbarui untuk level selanjutnya
+     */
+    fun levelUp() {
+        level++
+        val hpGain = 20
+        val atkGain = 2
+        val defGain = 1
+
+        maxHp += hpGain
+        hp = maxHp // Full heal saat naik level!
+        baseAtk += atkGain
+        baseDef += defGain
+        maxExp = calculateExpRequirement(level)
+
+        onLevelUp?.invoke(level, hpGain, atkGain, defGain)
+    }
+
+    /**
+     * Cek apakah EXP Hero sudah memenuhi syarat untuk naik level
+     */
+    val canLevelUp: Boolean
+        get() = currentExp >= maxExp
 
     var selectedTab: HeroTab = HeroTab.WEAPON
 
@@ -52,7 +114,7 @@ object HeroGameState {
     fun resetToDefault() {
         level = 1
         currentExp = 0
-        maxExp = 100
+        maxExp = calculateExpRequirement(1)
         hp = 100
         maxHp = 100
         baseAtk = 5

@@ -40,10 +40,11 @@ class GearWorksGame : Game() {
         }
     }
 
-    fun navigateToZone() {
+    fun navigateToZone(destinationIndex: Int = 2) {
         try {
             onNavigateToZone?.invoke()
             val screen = zoneScreen ?: ZoneGdxScreen(this).also { zoneScreen = it }
+            screen.setDestination(destinationIndex)
             setScreen(screen)
         } catch (e: Throwable) {
             Log.e("GearWorksGame", "CRASH in navigateToZone()", e)

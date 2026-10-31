@@ -680,11 +680,23 @@ class HeroScreenView @JvmOverloads constructor(
         val expBarY = hpBarY + barH + 30f
         fillRoundRect(canvas, deepBoxColor, levelX, expBarY, barW, barH, barRadius)
         fillRoundRect(canvas, Color.rgb(35, 30, 28), levelX + 3f, expBarY + 3f, barW - 6f, barH - 6f, barRadius - 2f)
-        val expRatio = HeroGameState.currentExp.toFloat() / HeroGameState.maxExp.toFloat()
+        val expRatio = (HeroGameState.currentExp.toFloat() / HeroGameState.maxExp.toFloat()).coerceIn(0f, 1f)
         if (expRatio > 0f) {
-            fillRoundRect(canvas, Color.rgb(95, 105, 110), levelX + 5f, expBarY + 5f, (barW - 10f) * expRatio, barH - 10f, barRadius - 4f)
+            // Vibrant Cyan/Blue EXP bar
+            fillRoundRect(canvas, Color.rgb(52, 152, 219), levelX + 5f, expBarY + 5f, (barW - 10f) * expRatio, barH - 10f, barRadius - 4f)
         }
         drawCenteredText(canvas, "${HeroGameState.currentExp}/${HeroGameState.maxExp} EXP", levelX + barW / 2f, expBarY + barH * 0.66f, 32f, Color.WHITE)
+
+        // Debug/Interactive EXP Touch target: Tap EXP bar to test leveling up!
+        touchRegions.add(TouchTarget(RectF(levelX, expBarY - 10f, levelX + barW, expBarY + barH + 10f)) {
+            val didLevelUp = HeroGameState.addExp(35)
+            if (didLevelUp) {
+                Toast.makeText(context, "★ LEVEL UP! Sekarang Level ${HeroGameState.level}! ★", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "+35 EXP! (${HeroGameState.currentExp}/${HeroGameState.maxExp})", Toast.LENGTH_SHORT).show()
+            }
+            invalidate()
+        })
 
         // Divider under Row 1
         val div1Y = avatarY + avatarH + 20f
@@ -1478,27 +1490,36 @@ class HeroScreenView @JvmOverloads constructor(
     }
 
     private fun drawBottomMenu(canvas: Canvas) {
-        fillRect(canvas, brownBorder, 0f, 2837f, DESIGN_WIDTH, 177f)
-        fillRect(canvas, parchmentBg, 0f, 2870f, DESIGN_WIDTH, 144f)
+        fillRect(canvas, Color.rgb(73, 53, 45), 0f, 2830f, DESIGN_WIDTH, 184f)
+        fillRect(canvas, Color.rgb(57, 41, 35), 0f, 2830f, DESIGN_WIDTH, 10f)
+        drawPanel(
+            canvas,
+            29f, 2859f, 1303f, 132f,
+            Color.rgb(44, 38, 36),
+            Color.rgb(57, 41, 35),
+            12f
+        )
 
-        // Equalized 340f navigation boards for HOME, HERO, ZONE (Symmetrical layout)
-        val homeX = 84f
-        val heroX = 507f
-        val zoneX = 930f
-        val navW = 340f
+        val btnW = 415f
+        val btnH = 108f
+        val y = 2870f
 
-        // HOME item
-        drawNavigationItem(canvas, homeIconBitmap, homeLabelBitmap, homeX, 2878f, navW, "HOME", isActive = false)
-        touchRegions.add(TouchTarget(RectF(homeX, 2850f, homeX + navW, 3014f)) {
+        // Dividers matching LibGDX screens
+        fillRect(canvas, Color.rgb(73, 53, 45), 468f, 2885f, 6f, 76f)
+        fillRect(canvas, Color.rgb(73, 53, 45), 899f, 2885f, 6f, 76f)
+
+        // HOME (Inactive)
+        drawNavigationItem(canvas, homeIconBitmap, homeLabelBitmap, 45f, y, btnW, "HOME", isActive = false)
+        touchRegions.add(TouchTarget(RectF(0f, 2840f, 465f, 3014f)) {
             onNavigateHome?.invoke()
         })
 
-        // HERO item (ACTIVE - highlighted with golden pill)
-        drawNavigationItem(canvas, heroIconBitmap, heroLabelBitmap, heroX, 2878f, navW, "HERO", isActive = true)
+        // HERO (ACTIVE - Orange Pill)
+        drawNavigationItem(canvas, heroIconBitmap, heroLabelBitmap, 476f, y, btnW, "HERO", isActive = true)
 
-        // ZONE item
-        drawNavigationItem(canvas, zoneIconBitmap, zoneLabelBitmap, zoneX, 2878f, navW, "ZONE", isActive = false)
-        touchRegions.add(TouchTarget(RectF(zoneX, 2850f, zoneX + navW, 3014f)) {
+        // ZONE (Inactive)
+        drawNavigationItem(canvas, zoneIconBitmap, zoneLabelBitmap, 907f, y, btnW, "ZONE", isActive = false)
+        touchRegions.add(TouchTarget(RectF(896f, 2840f, 1354f, 3014f)) {
             onNavigateZone?.invoke()
         })
     }
@@ -1513,20 +1534,17 @@ class HeroScreenView @JvmOverloads constructor(
         fallback: String,
         isActive: Boolean = false
     ) {
+        val itemHeight = 108f
         if (isActive) {
-            fillRoundRect(canvas, Color.rgb(213, 160, 86), x, y, itemWidth, 93f, 16f)
-            fillRoundRect(canvas, darkPanel, x + 4f, y + 4f, itemWidth - 8f, 85f, 12f)
-        } else {
-            drawPanel(canvas, x, y, itemWidth, 93f, darkPanel, brownBorder, 12f)
+            fillRoundRect(canvas, Color.rgb(224, 157, 57), x, y, itemWidth, itemHeight, 10f)
         }
-
         if (icon != null) {
-            drawBitmapFit(canvas, icon, x + 12f, y + 8f, 75f, 75f)
+            drawBitmapFit(canvas, icon, x + 45f, y + 20f, 70f, 68f)
         }
         if (label != null) {
-            drawBitmapFit(canvas, label, x + 92f, y + 10f, itemWidth - 105f, 73f)
+            drawBitmapFit(canvas, label, x + 130f, y + 25f, 210f, 58f)
         } else {
-            drawCenteredText(canvas, fallback, x + itemWidth * 0.62f, y + 58f, 30f, Color.WHITE)
+            drawCenteredText(canvas, fallback, x + itemWidth * 0.62f, y + 68f, 30f, Color.WHITE)
         }
     }
 
@@ -1630,7 +1648,7 @@ class HeroScreenView @JvmOverloads constructor(
                 }
             }
         }
-        return super.onTouchEvent(event)
+        return true
     }
 
     // ---------- Gold Coin SVG Native Renderer ----------

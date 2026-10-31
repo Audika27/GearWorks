@@ -11,6 +11,7 @@ class GameActivity : AndroidApplication() {
 
     private lateinit var rootContainer: FrameLayout
     private lateinit var heroScreenView: HeroScreenView
+    private lateinit var game: GearWorksGame
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,7 +22,7 @@ class GameActivity : AndroidApplication() {
                 useAccelerometer = false
                 useCompass = false
             }
-            val game = GearWorksGame()
+            game = GearWorksGame()
             val gdxView = initializeForView(game, config)
 
             rootContainer = FrameLayout(this).apply {
@@ -43,7 +44,7 @@ class GameActivity : AndroidApplication() {
                 onNavigateZone = {
                     runOnUiThread {
                         visibility = View.GONE
-                        game.navigateToZone()
+                        game.navigateToZone(2)
                     }
                 }
             }
@@ -81,6 +82,8 @@ class GameActivity : AndroidApplication() {
     override fun onBackPressed() {
         if (::heroScreenView.isInitialized && heroScreenView.visibility == View.VISIBLE) {
             heroScreenView.visibility = View.GONE
+        } else if (::game.isInitialized && game.screen is ZoneGdxScreen) {
+            game.navigateToForest()
         } else {
             super.onBackPressed()
         }

@@ -119,6 +119,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         var x: Float,
         var y: Float,
         var amount: Int,
+        var exp: Int = 0,
+        var isLevelUp: Boolean = false,
         var age: Float = 0f
     )
 
@@ -209,7 +211,23 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     // Interactive State
     private var focusMode: FocusMode = FocusMode.MATERIAL
-    private var currentDestinationIndex: Int = 1 // 0: Mining, 1: Forest (Active), 2: Monster, 3: Crystal, 4: Golem
+    private var currentDestinationIndex: Int = 2 // 0: Mining, 1: Forest (Active), 2: Monster, 3: Crystal, 4: Golem
+        fun setDestination(destIndex: Int) {
+        if (currentDestinationIndex != destIndex) {
+            currentDestinationIndex = destIndex
+            zoneTransitionFlash = 1f
+            if (destIndex == 2) {
+                for (m in monsters) {
+                    m.knockbackTimer = 0f
+                    m.hurtTimer = 0f
+                    if (m.state == MobState.HURT) {
+                        m.state = MobState.IDLE
+                    }
+                }
+            }
+        }
+    }
+
     private var zoneTransitionFlash: Float = 0f
     private var coinCount: Int = 50
     private var coinButtonFeedbackTimer: Float = 0f
@@ -825,9 +843,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     activeTarget.hurtTimer = 0f
                     monsterKillCount++
                     val reward = 5
+                    val expReward = 25
                     coinCount += reward
                     HeroGameState.coins += reward
-                    monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 85f, reward))
+                    val didLevelUp = HeroGameState.addExp(expReward)
+                    monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 85f, reward, expReward, didLevelUp))
                     pickupSound?.play(0.80f)
                 } else {
                     activeTarget.hurtTimer = 0.35f
@@ -1122,9 +1142,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private fun drawMonsterLootPopups(floatOffset: Float) {
         for (i in 0 until monsterPopups.size) {
             val popup = monsterPopups[i]
-            val progress = (popup.age / 0.75f).coerceIn(0f, 1f)
+            val progress = (popup.age / 0.85f).coerceIn(0f, 1f)
             val easeOut = 1f - (1f - progress) * (1f - progress)
-            val curY = popup.y - 95f * easeOut + floatOffset
+            val curY = popup.y - 110f * easeOut + floatOffset
 
             val alphaNorm = when {
                 progress < 0.12f -> progress / 0.12f
@@ -1134,20 +1154,34 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
             if (alphaNorm <= 0f) continue
 
-            val pillW = 155f
-            val pillH = 66f
-            val pillX = popup.x - pillW / 2f
-
-            drawPanel(
-                pillX, curY - pillH / 2f, pillW, pillH,
-                0.063f, 0.078f, 0.102f, alphaNorm * 0.88f,
-                0.95f, 0.76f, 0.25f, alphaNorm,
-                6f
-            )
-            drawCenteredText("+${popup.amount}", pillX + 46f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
-            goldCoinRegion?.let {
-                game.batch.setColor(1f, 1f, 1f, alphaNorm)
-                drawReg(it, pillX + 88f, curY - 24f, 48f, 48f)
+            if (popup.isLevelUp) {
+                // Golden LEVEL UP banner popup
+                val pillW = 260f
+                val pillH = 68f
+                val pillX = popup.x - pillW / 2f
+                drawPanel(
+                    pillX, curY - pillH / 2f, pillW, pillH,
+                    0.88f, 0.62f, 0.22f, alphaNorm * 0.95f,
+                    1f, 0.90f, 0.45f, alphaNorm,
+                    8f
+                )
+                drawCenteredText("LV. UP! (Lv.${HeroGameState.level})", pillX + pillW / 2f, curY, 0.82f, 0.15f, 0.1f, 0.05f, alphaNorm)
+            } else {
+                val pillW = 240f
+                val pillH = 66f
+                val pillX = popup.x - pillW / 2f
+                drawPanel(
+                    pillX, curY - pillH / 2f, pillW, pillH,
+                    0.063f, 0.078f, 0.102f, alphaNorm * 0.88f,
+                    0.95f, 0.76f, 0.25f, alphaNorm,
+                    6f
+                )
+                drawCenteredText("+${popup.amount}", pillX + 42f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
+                goldCoinRegion?.let {
+                    game.batch.setColor(1f, 1f, 1f, alphaNorm)
+                    drawReg(it, pillX + 68f, curY - 24f, 44f, 44f)
+                }
+                drawCenteredText("+${popup.exp}XP", pillX + 170f, curY, 0.85f, 0.35f, 0.85f, 1f, alphaNorm)
             }
         }
         game.batch.setColor(1f, 1f, 1f, 1f)
@@ -1909,14 +1943,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val uiX = touchVector.x
         val uiY = DESIGN_HEIGHT - touchVector.y
 
-        // 1. Navigation: HOME Tab (X in 45f..460f, Y in 2870f..2978f)
-        if (uiX in 45f..460f && uiY in 2870f..2978f) {
+        // 1. Navigation: HOME Tab (X in 0f..465f, Y in 2840f..3014f)
+        if (uiX in 0f..465f && uiY in 2840f..3014f) {
             game.navigateToForest()
             return true
         }
 
-        // HERO Tab (X in 476f..891f, Y in 2870f..2978f)
-        if (uiX in 476f..891f && uiY in 2870f..2978f) {
+        // HERO Tab (X in 466f..895f, Y in 2840f..3014f)
+        if (uiX in 466f..895f && uiY in 2840f..3014f) {
             game.navigateToHero()
             return true
         }
