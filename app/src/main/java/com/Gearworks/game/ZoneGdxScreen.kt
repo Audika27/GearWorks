@@ -305,7 +305,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         Gdx.input.inputProcessor = this
         coinCount = HeroGameState.coins
         if (isLoaded) return
-        isLoaded = true
 
         // 1x1 white pixel for batch rect rendering
         val pixelPixmap = Pixmap(1, 1, Pixmap.Format.RGBA8888).apply {
@@ -428,6 +427,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Ambient elements
         resetWindLeaf()
         initWindWisps()
+        isLoaded = true
     }
 
     private fun loadRegion(path: String): TextureRegion? {
@@ -534,12 +534,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun fillRect(r: Float, g: Float, b: Float, a: Float, x: Float, y: Float, w: Float, h: Float) {
+        if (!::whiteRegion.isInitialized) return
         val glY = DESIGN_HEIGHT - y - h
         game.batch.setColor(r, g, b, a)
         game.batch.draw(whiteRegion, x, glY, w, h)
     }
 
     private fun fillCircle(r: Float, g: Float, b: Float, a: Float, cx: Float, cy: Float, radius: Float) {
+        if (!::circleRegion.isInitialized) return
         val glY = DESIGN_HEIGHT - cy - radius
         game.batch.setColor(r, g, b, a)
         game.batch.draw(circleRegion, cx - radius, glY, radius * 2f, radius * 2f)
@@ -571,6 +573,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun drawCenteredText(text: String, cx: Float, cy: Float, scale: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
+        if (!::pixelFont.isInitialized) return
         pixelFont.data.setScale(scale)
         pixelFont.setColor(r, g, b, a)
         glyphLayout.setText(pixelFont, text)
@@ -580,6 +583,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun drawLeftText(text: String, x: Float, cy: Float, scale: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
+        if (!::pixelFont.isInitialized) return
         pixelFont.data.setScale(scale)
         pixelFont.setColor(r, g, b, a)
         glyphLayout.setText(pixelFont, text)
@@ -1334,7 +1338,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val (x, y) = gridToDesign(tree.col + 0.5f, tree.row + 0.5f)
 
         val size = 0.2f + 0.8f * tree.growth.coerceIn(0f, 1f)
-        val reg = if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion ?: return
+        val reg = (if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion) ?: treeBallRegion ?: treeKajungRegion ?: return
         val treeW = if (tree.type == TreeType.ROUND) 350f * size else 220f * size
         val treeH = if (tree.type == TreeType.ROUND) 375f * size else 280f * size
 

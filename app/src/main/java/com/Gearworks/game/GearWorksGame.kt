@@ -31,23 +31,39 @@ class GearWorksGame : Game() {
     }
 
     fun navigateToForest() {
-        try {
-            onNavigateToForest?.invoke()
-            val screen = forestScreen ?: ForestGdxScreen(this).also { forestScreen = it }
-            setScreen(screen)
-        } catch (e: Throwable) {
-            Log.e("GearWorksGame", "CRASH in navigateToForest()", e)
+        val task = Runnable {
+            try {
+                onNavigateToForest?.invoke()
+                val screen = forestScreen ?: ForestGdxScreen(this).also { forestScreen = it }
+                setScreen(screen)
+            } catch (e: Throwable) {
+                Log.e("GearWorksGame", "CRASH in navigateToForest()", e)
+            }
         }
+        val app = com.badlogic.gdx.Gdx.app
+        if (app != null) app.postRunnable(task) else task.run()
     }
 
     fun navigateToZone(destinationIndex: Int = 2) {
+        val task = Runnable {
+            try {
+                onNavigateToZone?.invoke()
+                val screen = zoneScreen ?: ZoneGdxScreen(this).also { zoneScreen = it }
+                screen.setDestination(destinationIndex)
+                setScreen(screen)
+            } catch (e: Throwable) {
+                Log.e("GearWorksGame", "CRASH in navigateToZone()", e)
+            }
+        }
+        val app = com.badlogic.gdx.Gdx.app
+        if (app != null) app.postRunnable(task) else task.run()
+    }
+
+    override fun render() {
         try {
-            onNavigateToZone?.invoke()
-            val screen = zoneScreen ?: ZoneGdxScreen(this).also { zoneScreen = it }
-            screen.setDestination(destinationIndex)
-            setScreen(screen)
+            super.render()
         } catch (e: Throwable) {
-            Log.e("GearWorksGame", "CRASH in navigateToZone()", e)
+            Log.e("GearWorksGame", "CRASH in render()", e)
         }
     }
 

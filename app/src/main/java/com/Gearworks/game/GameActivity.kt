@@ -38,14 +38,14 @@ class GameActivity : AndroidApplication() {
                 onNavigateHome = {
                     runOnUiThread {
                         visibility = View.GONE
-                        game.navigateToForest()
                     }
+                    game.navigateToForest()
                 }
                 onNavigateZone = {
                     runOnUiThread {
                         visibility = View.GONE
-                        game.navigateToZone(2)
                     }
+                    game.navigateToZone(2)
                 }
             }
             rootContainer.addView(

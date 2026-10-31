@@ -635,7 +635,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         val (x, y) = gridToDesign(tree.col + 0.5f, tree.row + 0.5f)
 
         val size = 0.2f + 0.8f * tree.growth.coerceIn(0f, 1f)
-        val reg = if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion ?: return
+        val reg = (if (tree.type == TreeType.ROUND) treeBallRegion else treeKajungRegion) ?: treeBallRegion ?: treeKajungRegion ?: return
         val treeW = if (tree.type == TreeType.ROUND) 350f * size else 220f * size
         val treeH = if (tree.type == TreeType.ROUND) 375f * size else 280f * size
 
