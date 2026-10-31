@@ -12,7 +12,6 @@ import kotlin.math.abs
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.view.MotionEvent
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
