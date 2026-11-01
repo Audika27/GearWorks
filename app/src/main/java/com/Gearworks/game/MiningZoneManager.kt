@@ -263,12 +263,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
             }
         }
 
-        if (game.heroOverlayVisible || game.teleportRunning) {
-            heroState = HeroMiningState.IDLE
-            miningSwingTime = 0f
-            hasDealtDamageThisSwing = false
-            return
-        }
+        if (game.teleportRunning) return
         // 2. Hero Target Selection & Movement
         if (currentTargetNode == null || currentTargetNode!!.isDepleted) {
             // Find nearest available ore node

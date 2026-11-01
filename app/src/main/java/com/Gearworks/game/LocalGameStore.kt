@@ -5,18 +5,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local save only. Online/database ownership can replace this boundary later. */
-class LocalGameStore(context: Context) {
+class LocalGameStore(context: Context, preferencesName: String = "gearworks_local_progress") {
     val factoryProgress = FactoryProgress()
+    var forestProgress: ForestProgress? = null
     var visibleZone: ActiveZone = ActiveZone.FOREST
-    private val preferences = context.getSharedPreferences("gearworks_local_progress", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     fun restore(now: Long): AfkLedger {
+        runCatching {
+            preferences.getString("factory_progress", null)?.let { raw ->
+                val saved = JSONObject(raw)
+                factoryProgress.restore(FactoryProgress.MACHINE_KEYS.associateWith { saved.optInt(it, 0) })
+            }
+        }
         val raw = preferences.getString("snapshot", null) ?: return AfkLedger(settledAt = now).also { HeroGameState.afkFocus = it.mode }
         return try {
             val data = JSONObject(raw)
             visibleZone = runCatching { ActiveZone.valueOf(data.optString("zone", "FOREST")) }.getOrDefault(ActiveZone.FOREST)
             val factory = data.optJSONObject("factory")
-            factoryProgress.restore(FactoryProgress.MACHINE_KEYS.associateWith { factory?.optInt(it, 0) ?: 0 })
+            if (factory != null) factoryProgress.restore(FactoryProgress.MACHINE_KEYS.associateWith { key ->
+                factory.optInt(key, factoryProgress.snapshot().getValue(key))
+            })
+            forestProgress = data.optJSONObject("forest")?.let { runCatching { decodeForest(it) }.getOrNull() }
             val stats = data.getJSONObject("stats")
             HeroGameState.level = stats.getInt("level")
             HeroGameState.currentExp = stats.getInt("exp")
@@ -86,10 +96,97 @@ class LocalGameStore(context: Context) {
             .put("carry", ledger.carryMillis).put("interval", ledger.intervalMillis)
         val factory = JSONObject()
         factoryProgress.snapshot().forEach { (key, level) -> factory.put(key, level) }
-        val data = JSONObject().put("version", 2).put("stats", stats).put("equipment", equipment).put("afk", job)
+        val data = JSONObject().put("version", 3).put("stats", stats).put("equipment", equipment).put("afk", job)
             .put("autoSell", HeroGameState.autoSellWeakGear).put("zone", visibleZone.name).put("factory", factory)
+        forestProgress?.let { data.put("forest", encodeForest(it)) }
         val editor = preferences.edit().putString("snapshot", data.toString())
+            .putString("factory_progress", factory.toString())
         if (durable) editor.commit() else editor.apply()
         Unit
     }
+    /** Validate a cloud backup fully before changing any local state. */
+    fun validateCloudSnapshot(raw: String) {
+        require(raw.toByteArray(Charsets.UTF_8).size <= 262144) { "Save terlalu besar" }
+        val data = JSONObject(raw)
+        require(data.getInt("version") in 1..3) { "Versi save belum didukung" }
+        ActiveZone.valueOf(data.optString("zone", "FOREST"))
+        val stats = data.getJSONObject("stats")
+        listOf("level", "exp", "maxExp", "hp", "maxHp", "atk", "def", "coins", "wood", "ore", "stone", "bar", "gold")
+            .forEach { require(stats.getInt(it) >= 0) { "Data $it tidak valid" } }
+        require(stats.getInt("level") >= 1 && stats.getInt("maxExp") > 0 && stats.getInt("maxHp") > 0)
+        require(stats.getInt("hp") <= stats.getInt("maxHp"))
+        val equipment = data.getJSONObject("equipment")
+        HeroTab.values().forEach { tab ->
+            val items = equipment.getJSONArray(tab.name)
+            require(items.length() <= 1000)
+            var equipped = 0
+            for (i in 0 until items.length()) {
+                val item = items.getJSONObject(i)
+                listOf("id", "name", "description", "asset").forEach { require(item.getString(it).length <= 2048) }
+                item.getInt("bonus"); item.getInt("price")
+                if (item.optBoolean("equipped")) equipped++
+            }
+            require(equipped <= 1)
+        }
+        data.optJSONObject("factory")?.let { factory ->
+            FactoryProgress.MACHINE_KEYS.forEach { require(factory.optInt(it, 0) in 0..FactoryProgress.MAX_LEVEL) }
+        }
+        val job = data.getJSONObject("afk")
+        AfkFocus.valueOf(job.getString("mode")); AfkSite.valueOf(job.getString("site"))
+        require(job.getLong("settledAt") >= 0 && job.optLong("carry", 0) >= 0 && job.optLong("interval", 15000) >= 1000)
+        data.optJSONObject("forest")?.let { forest ->
+            val snapshot = decodeForest(forest)
+            val tempWorld = ForestWorld()
+            snapshot.restore(tempWorld, HeroController(tempWorld))
+        }
+    }
+
+    fun exportCloudSnapshot(): String = preferences.getString("snapshot", null) ?: error("Belum ada save lokal")
+
+    fun hasRestoreBackup(): Boolean = preferences.contains("before_cloud_restore")
+
+    fun restorePreviousLocalBackup() {
+        val previous = preferences.getString("before_cloud_restore", null) ?: error("Tidak ada cadangan perangkat")
+        // Swap current and previous so recovery itself can also be undone.
+        importCloudSnapshot(previous)
+    }
+
+    /** Caller stops normal checkpointing and restarts the game immediately after success. */
+    fun importCloudSnapshot(raw: String) {
+        validateCloudSnapshot(raw)
+        val old = preferences.getString("snapshot", null)
+        val data = JSONObject(raw)
+        val edit = preferences.edit().putString("snapshot", raw)
+        if (old != null) edit.putString("before_cloud_restore", old)
+        val factory = data.optJSONObject("factory")
+        if (factory == null) edit.remove("factory_progress") else edit.putString("factory_progress", factory.toString())
+        check(edit.commit()) { "Tidak bisa menyimpan data ke perangkat" }
+    }
+
+    private fun encodeForest(saved: ForestProgress): JSONObject {
+        val trees = JSONArray()
+        saved.trees.forEach { tree -> trees.put(JSONObject().put("col", tree.col).put("row", tree.row)
+            .put("type", tree.type.name).put("hp", tree.hp).put("growth", tree.growth)
+            .put("speed", tree.growthSpeed).put("regrow", tree.regrow).put("falling", tree.falling)
+            .put("fall", tree.fallProgress).put("direction", tree.fallDirection)) }
+        val brain = JSONObject().put("target", saved.brain.target).put("path", JSONArray(saved.brain.path))
+            .put("swing", saved.brain.swing).put("retry", saved.brain.retry).put("hit", saved.brain.hit).put("felled", saved.brain.felled)
+        return JSONObject().put("x", saved.x).put("y", saved.y).put("state", saved.state.name)
+            .put("facing", saved.facing).put("time", saved.animTime).put("trees", trees).put("brain", brain)
+    }
+
+    private fun decodeForest(data: JSONObject): ForestProgress {
+        val trees = data.getJSONArray("trees")
+        val brain = data.getJSONObject("brain")
+        val path = brain.getJSONArray("path")
+        return ForestProgress(data.getDouble("x").toFloat(), data.getDouble("y").toFloat(), HeroState.valueOf(data.getString("state")),
+            data.getBoolean("facing"), data.getDouble("time").toFloat(), (0 until trees.length()).map { index ->
+                val tree = trees.getJSONObject(index)
+                TreeProgress(tree.getInt("col"), tree.getInt("row"), TreeType.valueOf(tree.getString("type")), tree.getInt("hp"),
+                    tree.getDouble("growth").toFloat(), tree.getDouble("speed").toFloat(), tree.getDouble("regrow").toFloat(),
+                    tree.getBoolean("falling"), tree.getDouble("fall").toFloat(), tree.getDouble("direction").toFloat())
+            }, LumberjackProgress(brain.getInt("target"), (0 until path.length()).map { path.getInt(it) },
+                brain.getDouble("swing").toFloat(), brain.getDouble("retry").toFloat(), brain.getBoolean("hit"), brain.getBoolean("felled")))
+    }
+
 }

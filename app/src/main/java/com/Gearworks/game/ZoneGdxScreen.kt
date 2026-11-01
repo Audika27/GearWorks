@@ -96,7 +96,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val type: MobType = MobType.ORC,
         val homeX: Float,
         val homeY: Float,
-        val maxHp: Int = 4
+        val maxHp: Int = 4,
+        val level: Int = 1
     ) {
         var x: Float = homeX
         var y: Float = homeY
@@ -265,8 +266,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     private val monsters = arrayOf(
         MonsterEntity(MobType.ORC, homeX = 760f, homeY = 1140f, maxHp = 4),
-        MonsterEntity(MobType.ORC, homeX = 640f, homeY = 1220f, maxHp = 3),
-        MonsterEntity(MobType.ORC, homeX = 820f, homeY = 1260f, maxHp = 4)
+        MonsterEntity(MobType.ORC, homeX = 640f, homeY = 1220f, maxHp = 3, level = 2),
+        MonsterEntity(MobType.ORC, homeX = 820f, homeY = 1260f, maxHp = 4, level = 3)
     )
     private val monsterPopups = ArrayList<LootPopup>(16)
 
@@ -741,7 +742,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             heroDamage[i].age += dt
             if (heroDamage[i].age > 0.85f) heroDamage.removeAt(i)
         }
-        if (isMonsterActive && (!game.heroOverlayVisible || HeroGameState.hp <= 0 || monsterHeroCombatState == HeroCombatState.DYING) && !game.teleportRunning) {
+        if (isMonsterActive && !game.teleportRunning) {
             updateMonsterZoneSimulation(dt)
         } else if (isMonsterActive) monsterHeroAnimTime += dt
     }
@@ -1033,10 +1034,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     activeTarget.hurtTimer = 0f
                     monsterKillCount++
                     val reward = 5
-                    val expReward = 25
+                    val expReward = CombatRewards.experience(25, HeroGameState.level, activeTarget.level)
                     coinCount += reward
                     val didLevelUp = HeroGameState.addExp(expReward)
-                    monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 85f, reward, expReward, didLevelUp))
+                    monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 230f - (monsterPopups.size % 3) * 85f, reward, expReward, didLevelUp))
                     pickupSound?.play(0.80f)
                 } else {
                     activeTarget.hurtTimer = 0.35f
@@ -1260,6 +1261,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Monster Health Bar above head (Figma #239:29-#239:31: Red + Green split bar)
         if (m.state != MobState.DYING && m.hp > 0) {
+            drawCenteredText("LV.${m.level}", x, y - 200f, 0.65f, 1f, 0.90f, 0.65f, 1f)
             val barW = 125f
             val barH = 20f
             val barX = x - barW / 2f
@@ -1281,7 +1283,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val x = monsterHeroX - game.travelShiftX
         val y = monsterHeroY + floatOffset - game.travelLift
 
-        val displayState = if (monsterHeroCombatState == HeroCombatState.DYING) HeroCombatState.DYING else if (!game.heroOverlayVisible && !game.teleportRunning) monsterHeroCombatState else HeroCombatState.IDLE
+        val displayState = if (monsterHeroCombatState == HeroCombatState.DYING) HeroCombatState.DYING else if (!game.teleportRunning) monsterHeroCombatState else HeroCombatState.IDLE
         val frames = when (displayState) {
             HeroCombatState.IDLE -> heroIdleFrames
             HeroCombatState.WALKING -> heroWalkFrames
@@ -1359,7 +1361,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
             if (popup.isLevelUp) {
                 // Golden LEVEL UP banner popup
-                val pillW = 260f
+                val pillW = 400f
                 val pillH = 68f
                 val pillX = popup.x - pillW / 2f
                 drawPanel(
@@ -1370,7 +1372,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 )
                 drawCenteredText("LV. UP! (Lv.${HeroGameState.level})", pillX + pillW / 2f, curY, 0.82f, 0.15f, 0.1f, 0.05f, alphaNorm)
             } else {
-                val pillW = 240f
+                val pillW = 400f
                 val pillH = 66f
                 val pillX = popup.x - pillW / 2f
                 drawPanel(
@@ -1379,19 +1381,19 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     0.95f, 0.76f, 0.25f, alphaNorm,
                     6f
                 )
-                drawCenteredText("+${popup.amount}", pillX + 42f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
+                drawCenteredText("+${popup.amount}", pillX + 55f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
                 goldCoinRegion?.let {
                     game.batch.setColor(1f, 1f, 1f, alphaNorm)
-                    drawReg(it, pillX + 68f, curY - 24f, 44f, 44f)
+                    drawReg(it, pillX + 96f, curY - 24f, 44f, 44f)
                 }
-                drawCenteredText("+${popup.exp}XP", pillX + 170f, curY, 0.85f, 0.35f, 0.85f, 1f, alphaNorm)
+                drawCenteredText("+${popup.exp}XP", pillX + 285f, curY, 0.85f, 0.35f, 0.85f, 1f, alphaNorm)
             }
         }
         game.batch.setColor(1f, 1f, 1f, 1f)
     }
 
     private fun drawMonsterZoneTopHud() {
-        drawTopInterface()
+        drawTopInterface(showForestBanner = false)
         drawPanel(64f, 100f, 490f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
         monsterNestLogoRegion?.let {
@@ -1785,11 +1787,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // -------------------------------------------------------------------------
     // TOP HUD: STARTING FOREST BANNER & COIN BADGE
     // -------------------------------------------------------------------------
-    private fun drawTopInterface() {
+    private fun drawTopInterface(showForestBanner: Boolean = true) {
         val y = 100f
+        if (showForestBanner) {
         drawPanel(64f, y, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
         forestLogoRegion?.let { drawReg(it, 72f, y + 9f, 544f, 115f) }
+        }
         drawPanel(730f, y, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
         goldCoinRegion?.let { drawReg(it, 752f, y + 20f, 92f, 92f) }

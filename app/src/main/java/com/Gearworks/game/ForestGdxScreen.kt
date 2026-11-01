@@ -237,8 +237,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         } else {
             introTime = 0f
             // Begin beside a tree, so the close-up shows the real chopping simulation.
-            world.hero.x = 3.5f
-            world.hero.y = 2.5f
+            if (!game.forestRestored) { world.hero.x = 3.5f; world.hero.y = 2.5f }
             hasIntroPlayed = true
         }
         if (isLoaded) return
@@ -496,6 +495,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         )
     }
 
+    private var checkpointSeconds = 0f
+
     fun advanceSharedForest(dt: Float) {
         checkAndUpdateEquippedAxe()
         islandTime += dt
@@ -521,13 +522,15 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         }
 
         // Update hero and game world
-        if (!game.heroOverlayVisible && !game.teleportRunning && game.activeZone == ActiveZone.FOREST) {
+        if (!game.teleportRunning && game.activeZone == ActiveZone.FOREST) {
             heroController.update(dt)
-        } else {
-            world.hero.state = HeroState.IDLE
-            world.hero.animTime += dt
         }
         world.update(dt)
+        checkpointSeconds += dt
+        if (checkpointSeconds >= 1f) {
+            game.forestProgress = ForestProgress.capture(world, heroController)
+            checkpointSeconds = 0f
+        }
 
 
     }

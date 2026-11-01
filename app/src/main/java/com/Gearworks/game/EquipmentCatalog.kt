@@ -52,6 +52,17 @@ object EquipmentCatalog {
         }
     }
 
+    fun statDescription(item: EquipmentItem): String {
+        val bonus = if (item.statBonus > 0 || item.tab in listOf(HeroTab.WEAPON, HeroTab.ARMOR)) item.statBonus
+            else craftedBonus(item.iconAssetPath, 1)
+        return when (item.tab) {
+            HeroTab.WEAPON -> "ATK +$bonus"
+            HeroTab.ARMOR -> "DEF +$bonus"
+            HeroTab.AXE -> "CHOP POWER +$bonus"
+            HeroTab.PICKAXE -> "MINING POWER +$bonus"
+        }
+    }
+
     fun grantCrafted(assetPath: String, upgradeLevel: Int): EquipmentItem? {
         val path = assetPath.lowercase()
         val tab = when {

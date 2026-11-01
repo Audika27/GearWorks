@@ -550,19 +550,17 @@ class FactoryScreenView @JvmOverloads constructor(
         addFloat(x, y, "MULAI: ${r.name}", Color.rgb(120, 235, 100))
     }
 
-    private fun upCost(i: Int): Int = 3 * (lv[i] + 1)
+    private fun upCost(i: Int): Int = factoryProgress.barCost(i)
 
     private fun upgrade(i: Int, x: Float, y: Float) = synchronized(HeroGameState) {
         if (lv[i] >= MAX_LEVEL) {
             addFloat(x, y, "LEVEL MAX", Color.rgb(255, 210, 90))
             return
         }
-        if (have(Res.BAR) < upCost(i)) {
-            addFloat(x, y, "NOT ENOUGH MATERIALS", red)
+        if (!factoryProgress.purchase(i)) {
+            addFloat(x, y, if (HeroGameState.coins < factoryProgress.coinCost(i)) "NOT ENOUGH COINS" else "NOT ENOUGH MATERIALS", red)
             return
         }
-        add(Res.BAR, -upCost(i))
-        lv[i]++
         onUpgradeCompleted?.invoke()
         addFloat(x, y, "${upNames[i]} LV.${lv[i]}!", Color.rgb(120, 235, 100))
     }
@@ -1265,7 +1263,7 @@ class FactoryScreenView @JvmOverloads constructor(
 
             val maxed = lv[i] >= MAX_LEVEL
             val cost = upCost(i)
-            val ok = !maxed && have(Res.BAR) >= cost
+            val ok = factoryProgress.canUpgrade(i, have(Res.BAR), HeroGameState.coins)
 
             text(c, "LV.${lv[i]}", 317f, y + lvOff[row], ds, textLight)
             val by = y + btnOff[row]
@@ -1273,12 +1271,17 @@ class FactoryScreenView @JvmOverloads constructor(
                 upgrade(i, 514f, by)
             }
             icon(Res.BAR.path)?.let { drawFit(c, it, 760f, by + 6f, 58f, 58f) }
-            text(c, "${have(Res.BAR)}/$cost", 842f, by + 36f + ds * 0.3f, ds, textLight)
+            text(c, "${have(Res.BAR)}/$cost", 825f, by + 36f + ds * 0.3f, ds * 0.85f, textLight, Paint.Align.LEFT, 145f)
+            if (!maxed) {
+                icon("LOGO/gold_coin.png")?.let { drawFit(c, it, 984f, by + 10f, 48f, 48f) }
+                text(c, "${HeroGameState.coins}/${factoryProgress.coinCost(i)}", 1043f, by + 36f + ds * 0.3f,
+                    ds * 0.85f, if (HeroGameState.coins >= factoryProgress.coinCost(i)) textLight else red, Paint.Align.LEFT, 180f)
+            }
             val machineRequirement = when (i) {
-                0 -> "SMELTER: IRON BAR MATERIAL"
-                1 -> "FORGE: IRON BAR MATERIAL"
-                2 -> "SAW: IRON BAR MATERIAL"
-                else -> "CONVEYOR: IRON BAR MATERIAL"
+                0 -> "SMELTER: IRON BAR + COINS"
+                1 -> "FORGE: IRON BAR + COINS"
+                2 -> "SAW: IRON BAR + COINS"
+                else -> "CONVEYOR: IRON BAR + COINS"
             }
             text(c, machineRequirement, 842f, y + h - 18f, ds * 0.62f, cream)
         }

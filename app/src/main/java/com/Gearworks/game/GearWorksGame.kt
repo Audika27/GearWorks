@@ -10,7 +10,7 @@ enum class ActiveZone {
     MONSTER
 }
 
-class GearWorksGame : Game() {
+class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
 
     lateinit var batch: SpriteBatch
 
@@ -28,6 +28,8 @@ class GearWorksGame : Game() {
     val characterAnimations = CharacterAnimations()
     val world = ForestWorld()
     val heroController = HeroController(world)
+    val forestRestored = initialForest != null && runCatching { initialForest.restore(world, heroController) }.isSuccess
+    @Volatile var forestProgress = ForestProgress.capture(world, heroController)
     val miningManager = MiningZoneManager(this)
 
     @Volatile var presentedScreen: com.badlogic.gdx.Screen? = null

@@ -46,6 +46,7 @@ class HeroScreenView @JvmOverloads constructor(
 
     var onNavigateHome: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
+    var onCloudAccount: (() -> Unit)? = null
 
     // Palette
     private val darkHeader = Color.rgb(39, 33, 32)
@@ -561,6 +562,11 @@ class HeroScreenView @JvmOverloads constructor(
 
         // Title "HERO"
         drawText(canvas, "HERO", 220f, 275f, 96f, Color.WHITE)
+
+        // Cloud access is explicit so local progress is never silently overwritten.
+        drawPanel(canvas, 455f, 350f, 360f, 92f, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
+        drawCenteredText(canvas, "CLOUD SAVE", 635f, 412f, 38f, Color.WHITE)
+        touchRegions.add(TouchTarget(RectF(455f, 350f, 815f, 442f)) { onCloudAccount?.invoke() })
 
         // Coin container (Matching Forest and Zone screen layout & style)
         val coinPillX = 740f
@@ -1168,10 +1174,10 @@ class HeroScreenView @JvmOverloads constructor(
                     drawText(canvas, "DEF +${item.statBonus}", infoX, cardY + 104f, 28f, Color.rgb(52, 152, 219))
                 }
                 HeroTab.AXE -> {
-                    drawText(canvas, "Woodcutting Tool", infoX, cardY + 104f, 28f, Color.rgb(46, 204, 113))
+                    drawText(canvas, EquipmentCatalog.statDescription(item), infoX, cardY + 104f, 28f, Color.rgb(46, 204, 113))
                 }
                 HeroTab.PICKAXE -> {
-                    drawText(canvas, "Mining Tool", infoX, cardY + 104f, 28f, Color.rgb(243, 156, 18))
+                    drawText(canvas, EquipmentCatalog.statDescription(item), infoX, cardY + 104f, 28f, Color.rgb(243, 156, 18))
                 }
             }
 

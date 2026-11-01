@@ -1,6 +1,14 @@
 package com.Gearworks.game
 
 import android.animation.Animator
+import android.app.AlertDialog
+import android.content.Intent
+import android.text.InputType
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
+import org.json.JSONObject
+import java.util.concurrent.Executors
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.os.Bundle
@@ -19,6 +27,10 @@ class GameActivity : AndroidApplication() {
     private lateinit var afkLedger: AfkLedger
     private val afkHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var checkpointTicks = 0
+    private val cloudApi = SupabaseCloud()
+    private val cloudExecutor = Executors.newSingleThreadExecutor()
+    private var cloudSession: SupabaseCloud.Session? = null
+    private var cloudRestorePending = false
     private val afkTick = object : Runnable {
         override fun run() {
             afkLedger.settle(System.currentTimeMillis()).apply()
@@ -29,7 +41,7 @@ class GameActivity : AndroidApplication() {
             }
             localStore.visibleZone = game.activeZone
             checkpointTicks++
-            if (checkpointTicks % 5 == 0) localStore.save(afkLedger)
+            if (checkpointTicks % 5 == 0) saveProgress()
             factoryScreenView.invalidate()
             afkHandler.postDelayed(this, 1000L)
         }
@@ -49,8 +61,8 @@ class GameActivity : AndroidApplication() {
         }
         localStore = LocalGameStore(this)
         afkLedger = localStore.restore(System.currentTimeMillis())
-        localStore.save(afkLedger)
-        game = GearWorksGame().apply { activeZone = localStore.visibleZone }
+        saveProgress()
+        game = GearWorksGame(localStore.forestProgress).apply { activeZone = localStore.visibleZone }
         val startupVeil = HeroRevealView(this)
         game.onFirstFrame = {
             runOnUiThread { startupVeil.reveal(game.heroRevealX, game.heroRevealY) }
@@ -61,7 +73,7 @@ class GameActivity : AndroidApplication() {
             factoryProgress = localStore.factoryProgress
             onUpgradeCompleted = {
                 localStore.visibleZone = game.activeZone
-                localStore.save(afkLedger, durable = true)
+                saveProgress(durable = true)
             }
             homeVisible = { !game.heroOverlayVisible || heroTransitionRunning }
             homeReveal = { game.forestScreen?.homeReveal ?: 0f }
@@ -97,6 +109,7 @@ class GameActivity : AndroidApplication() {
         }
         factoryScreenView.onNavigateHero = { showHero() }
         factoryScreenView.onNavigateZone = { goPage(true) }
+        heroScreenView.onCloudAccount = { openCloudAccount() }
         heroScreenView.onNavigateHome = { goPage(false) }
         heroScreenView.onNavigateZone = { goPage(true) }
 
@@ -266,8 +279,145 @@ class GameActivity : AndroidApplication() {
         val selectedSite = if (game.activeZone == ActiveZone.FOREST) AfkSite.FOREST else site
         afkLedger.change(focus, selectedSite, System.currentTimeMillis(), intervalForAfk(focus, selectedSite)).apply()
         HeroGameState.afkFocus = focus
-        localStore.save(afkLedger, durable = true)
+        saveProgress(durable = true)
         factoryScreenView.invalidate()
+    }
+
+    private fun saveProgress(durable: Boolean = false) {
+        if (cloudRestorePending) return
+        if (::game.isInitialized) {
+            localStore.visibleZone = game.activeZone
+            localStore.forestProgress = game.forestProgress
+        }
+        localStore.save(afkLedger, durable)
+    }
+
+    private fun cloudError(error: Throwable): String = when {
+        error is SupabaseCloud.CloudException && error.status == 401 -> "Sesi habis atau email/password salah. Silakan masuk lagi."
+        error is SupabaseCloud.CloudException && (error.status == 409 || error.message?.contains("Save conflict") == true) ->
+            "Save berubah di perangkat lain. Buka Cloud Save lagi untuk memilih versi terbaru."
+        error is java.io.IOException -> "Tidak bisa terhubung. Periksa internet dan coba lagi."
+        else -> error.message?.take(180) ?: "Terjadi kesalahan. Coba lagi."
+    }
+
+    private fun <T> cloudTask(work: () -> T, done: (T) -> Unit) {
+        val loading = AlertDialog.Builder(this).setMessage("Menghubungkan ke Cloud Save...").setCancelable(false).create()
+        loading.show()
+        cloudExecutor.execute {
+            val result = runCatching(work)
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    loading.dismiss()
+                    result.onSuccess(done).onFailure { error ->
+                        if (error is SupabaseCloud.CloudException && error.status == 401) cloudSession = null
+                        AlertDialog.Builder(this).setTitle("Cloud Save").setMessage(cloudError(error)).setPositiveButton("OK", null).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openCloudAccount() {
+        val session = cloudSession
+        if (session != null) { showCloudOptions(session); return }
+        if (localStore.hasRestoreBackup()) {
+            AlertDialog.Builder(this).setTitle("Cloud Save")
+                .setItems(arrayOf("Masuk atau daftar", "Pulihkan cadangan perangkat")) { _, which ->
+                    if (which == 0) showCloudLogin() else confirmLocalRecovery()
+                }.setNegativeButton("Tutup", null).show()
+        } else showCloudLogin()
+    }
+
+    private fun showCloudLogin() {
+        val padding = (20 * resources.displayMetrics.density).toInt()
+        val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(padding, padding, padding, 0) }
+        val email = EditText(this).apply { hint = "Email"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
+        val password = EditText(this).apply { hint = "Password"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        fields.addView(email); fields.addView(password)
+        val dialog = AlertDialog.Builder(this).setTitle("Akun GearWorks").setMessage("Masuk atau daftar untuk menyimpan progres ke cloud.")
+            .setView(fields).setNegativeButton("Batal", null).setPositiveButton("Masuk", null).setNeutralButton("Daftar", null).create()
+        dialog.setOnShowListener {
+            fun authenticate(register: Boolean) {
+                val address = email.text.toString().trim(); val pass = password.text.toString()
+                if (address.isBlank() || pass.isBlank()) { Toast.makeText(this, "Isi email dan password dulu", Toast.LENGTH_SHORT).show(); return }
+                dialog.dismiss()
+                if (register) cloudTask({ cloudApi.signUp(address, pass) }) { verification ->
+                    val message = if (verification) "Periksa email untuk verifikasi, lalu masuk." else "Akun berhasil dibuat. Silakan masuk."
+                    AlertDialog.Builder(this).setTitle("Akun GearWorks").setMessage(message).setPositiveButton("OK", null).show()
+                } else cloudTask({ cloudApi.signIn(address, pass) }) { signedIn ->
+                    cloudSession = signedIn
+                    showCloudOptions(signedIn)
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { authenticate(false) }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { authenticate(true) }
+        }
+        dialog.show()
+    }
+
+    private fun showCloudOptions(session: SupabaseCloud.Session) {
+        cloudTask({ cloudApi.read(session) }) { backup ->
+            val actions = buildList {
+                add("Simpan progres ke cloud")
+                if (backup != null) add("Ambil progres dari cloud")
+                if (localStore.hasRestoreBackup()) add("Pulihkan cadangan perangkat")
+                add("Keluar akun")
+            }.toTypedArray()
+            val status = if (backup == null) "Belum ada save di cloud." else "Ada save di cloud (versi ${backup.revision})."
+            AlertDialog.Builder(this).setTitle("Cloud Save — $status").setItems(actions) { _, which ->
+                when (actions[which]) {
+                    "Simpan progres ke cloud" -> {
+                        val note = if (backup == null) "Simpan progres perangkat ini ke akun?" else "Save cloud versi ${backup.revision} akan diganti dengan progres perangkat ini. Lanjut?"
+                        AlertDialog.Builder(this).setTitle("Simpan ke cloud").setMessage(note).setNegativeButton("Batal", null)
+                            .setPositiveButton("Simpan") { _, _ ->
+                                saveProgress(durable = true)
+                                val snapshot = JSONObject(localStore.exportCloudSnapshot())
+                                cloudTask({ cloudApi.write(session, snapshot, backup?.revision ?: 0L) }) {
+                                    Toast.makeText(this, "Progres tersimpan di cloud", Toast.LENGTH_LONG).show()
+                                }
+                            }.show()
+                    }
+                    "Ambil progres dari cloud" -> if (backup != null) {
+                        AlertDialog.Builder(this).setTitle("Ambil dari cloud")
+                            .setMessage("Progres perangkat ini akan diganti dengan save cloud versi ${backup.revision}. Salinan lokal sebelumnya disimpan. Lanjut?")
+                            .setNegativeButton("Batal", null).setPositiveButton("Ambil") { _, _ ->
+                                cloudTask({
+                                    val latest = cloudApi.read(session) ?: error("Save cloud sudah tidak ada")
+                                    check(latest.revision == backup.revision) { "Save berubah di perangkat lain. Buka Cloud Save lagi." }
+                                    val raw = latest.snapshot.toString(); localStore.validateCloudSnapshot(raw); raw
+                                }) { raw ->
+                                    restartWithRestoredSave { localStore.importCloudSnapshot(raw) }
+                                }
+                            }.show()
+                    }
+                    "Pulihkan cadangan perangkat" -> confirmLocalRecovery()
+                    else -> { cloudSession = null; Toast.makeText(this, "Keluar dari akun", Toast.LENGTH_SHORT).show() }
+                }
+            }.setNegativeButton("Tutup", null).show()
+        }
+    }
+
+    private fun confirmLocalRecovery() {
+        AlertDialog.Builder(this).setTitle("Pulihkan cadangan perangkat")
+            .setMessage("Gunakan progres perangkat sebelum pemulihan terakhir? Progres saat ini akan disimpan sebagai cadangan.")
+            .setNegativeButton("Batal", null).setPositiveButton("Pulihkan") { _, _ ->
+                restartWithRestoredSave { localStore.restorePreviousLocalBackup() }
+            }.show()
+    }
+
+    private fun restartWithRestoredSave(restore: () -> Unit) {
+        try {
+            cloudRestorePending = true
+            afkHandler.removeCallbacks(afkTick)
+            restore()
+            Toast.makeText(this, "Save dimuat. Game dibuka ulang.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+        } catch (error: Exception) {
+            cloudRestorePending = false
+            afkHandler.postDelayed(afkTick, 1000L)
+            AlertDialog.Builder(this).setTitle("Cloud Save").setMessage(cloudError(error)).setPositiveButton("OK", null).show()
+        }
     }
 
     override fun onResume() {
@@ -275,7 +425,7 @@ class GameActivity : AndroidApplication() {
         if (::afkLedger.isInitialized) {
             afkHandler.removeCallbacks(afkTick)
             afkLedger.settle(System.currentTimeMillis()).apply()
-            localStore.save(afkLedger)
+            saveProgress()
             afkHandler.postDelayed(afkTick, 1000L)
         }
     }
@@ -285,13 +435,14 @@ class GameActivity : AndroidApplication() {
         if (::afkLedger.isInitialized) {
             afkLedger.settle(System.currentTimeMillis()).apply()
             localStore.visibleZone = game.activeZone
-            localStore.save(afkLedger, durable = true)
+            saveProgress(durable = true)
         }
         super.onPause()
     }
 
     override fun onDestroy() {
         afkHandler.removeCallbacks(afkTick)
+        cloudExecutor.shutdownNow()
         panelAnimator?.removeAllListeners()
         panelAnimator?.cancel()
         super.onDestroy()

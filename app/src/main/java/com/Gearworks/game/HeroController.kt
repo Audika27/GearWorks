@@ -43,6 +43,21 @@ class HeroController(private val world: ForestWorld) {
     private var hasHitThisSwing = false
     private var targetFelled = false
 
+    fun checkpoint() = LumberjackProgress(world.trees.indexOf(target), path.toList(), swingTime,
+        retryTimer, hasHitThisSwing, targetFelled)
+
+    fun restoreCheckpoint(saved: LumberjackProgress) {
+        target = world.trees.getOrNull(saved.target)
+        path.clear()
+        saved.path.filter { it in 0 until size * size }.forEach { path.addLast(it) }
+        swingTime = saved.swing.coerceIn(0f, SWING_SECONDS)
+        retryTimer = saved.retry.coerceAtLeast(0f)
+        hasHitThisSwing = saved.hit
+        targetFelled = saved.felled
+        if (target == null) world.hero.state = HeroState.IDLE
+        reserveTiles()
+    }
+
     fun update(dt: Float) {
         val hero = world.hero
         hero.animTime += dt
