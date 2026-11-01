@@ -543,11 +543,11 @@ class HeroScreenView @JvmOverloads constructor(
         // Title "HERO"
         drawText(canvas, "HERO", 220f, 275f, 96f, Color.WHITE)
 
-        // Coin container (High contrast solid dark fill + clear wooden border)
-        val coinPillX = 770f
-        val coinPillY = 160f
-        val coinPillW = 530f
-        val coinPillH = 155f
+        // Coin container (Matching Forest and Zone screen layout & style)
+        val coinPillX = 740f
+        val coinPillY = 165f
+        val coinPillW = 550f
+        val coinPillH = 145f
 
         val now = System.currentTimeMillis()
         var coinPulse = 1.0f
@@ -564,37 +564,68 @@ class HeroScreenView @JvmOverloads constructor(
             canvas.scale(coinPulse, coinPulse, coinPillX + coinPillW / 2f, coinPillY + coinPillH / 2f)
         }
 
-        fillRoundRect(canvas, brownBorder, coinPillX, coinPillY, coinPillW, coinPillH, 36f)
-        fillRoundRect(canvas, brownBorderLight, coinPillX + 4f, coinPillY + 4f, coinPillW - 8f, coinPillH - 8f, 32f)
-        fillRoundRect(canvas, deepBoxColor, coinPillX + 10f, coinPillY + 10f, coinPillW - 20f, coinPillH - 20f, 26f)
+        // Outer wooden frame (identical to LibGDX drawPanel)
+        drawPanel(
+            canvas,
+            coinPillX, coinPillY, coinPillW, coinPillH,
+            Color.rgb(39, 33, 32),
+            Color.rgb(73, 53, 45),
+            8f
+        )
 
-        // Gold coin icon (Rendered from Gold coin.svg)
+        // Gold coin icon (Identical pixel art gold_coin.png)
         goldCoinBitmap?.let {
-            drawBitmapFit(canvas, it, coinPillX + 35f, coinPillY + 25f, 105f, 105f)
-        } ?: fillCircle(canvas, Color.rgb(241, 193, 55), coinPillX + 85f, coinPillY + 77f, 34f)
+            drawBitmapFit(canvas, it, coinPillX + 22f, coinPillY + (coinPillH - 102f) / 2f, 102f, 102f)
+        } ?: fillCircle(canvas, Color.rgb(241, 193, 55), coinPillX + 73f, coinPillY + coinPillH / 2f, 34f)
 
-        // Coin text
+        // Inner recessed number panel (identical to Forest/Zone)
+        val innerBoxX = coinPillX + 138f
+        val innerBoxY = coinPillY + 18f
+        val innerBoxW = 275f
+        val innerBoxH = coinPillH - 36f
+        drawPanel(
+            canvas,
+            innerBoxX, innerBoxY, innerBoxW, innerBoxH,
+            Color.rgb(28, 24, 22),
+            Color.rgb(39, 33, 32),
+            6f
+        )
+
+        // Coin number text
         drawCenteredText(
             canvas,
             HeroGameState.coins.toString(),
-            coinPillX + 275f,
-            coinPillY + 105f,
-            72f,
+            innerBoxX + innerBoxW / 2f,
+            innerBoxY + innerBoxH * 0.68f,
+            60f,
             Color.WHITE
         )
 
-        // Plus "+" button
-        val plusBtnSize = 95f
-        val plusBtnX = coinPillX + coinPillW - plusBtnSize - 20f
-        val plusBtnY = coinPillY + (coinPillH - plusBtnSize) / 2f
+        // Plus button
+        val plusBtnW = 95f
+        val plusBtnH = coinPillH - 36f
+        val plusBtnX = coinPillX + coinPillW - plusBtnW - 18f
+        val plusBtnY = coinPillY + 18f
 
-        fillRoundRect(canvas, brownBorderLight, plusBtnX, plusBtnY, plusBtnSize, plusBtnSize, 18f)
-        fillRoundRect(canvas, Color.rgb(65, 45, 36), plusBtnX + 5f, plusBtnY + 5f, plusBtnSize - 10f, plusBtnSize - 10f, 14f)
-        drawCenteredText(canvas, "+", plusBtnX + plusBtnSize / 2f, plusBtnY + plusBtnSize * 0.72f, 62f, Color.WHITE)
+        drawPanel(
+            canvas,
+            plusBtnX, plusBtnY, plusBtnW, plusBtnH,
+            Color.rgb(78, 60, 46),
+            Color.rgb(73, 53, 45),
+            8f
+        )
+        drawCenteredText(
+            canvas,
+            "+",
+            plusBtnX + plusBtnW / 2f,
+            plusBtnY + plusBtnH * 0.70f,
+            64f,
+            Color.rgb(255, 245, 214)
+        )
 
         canvas.restore()
 
-        touchRegions.add(TouchTarget(RectF(plusBtnX, plusBtnY, plusBtnX + plusBtnSize, plusBtnY + plusBtnSize)) {
+        touchRegions.add(TouchTarget(RectF(plusBtnX - 10f, plusBtnY - 10f, plusBtnX + plusBtnW + 10f, plusBtnY + plusBtnH + 10f)) {
             HeroGameState.coins += 50
             Toast.makeText(context, "+50 Coins!", Toast.LENGTH_SHORT).show()
             invalidate()
@@ -1696,7 +1727,9 @@ class HeroScreenView @JvmOverloads constructor(
     // ---------- Gold Coin SVG Native Renderer ----------
 
     private fun loadGoldCoinBitmap(): Bitmap? {
-        val directPng = getOrLoadBitmap("game/object/OTHER/LOGO/Gold coin.png")
+        val directPng = getOrLoadBitmap("game/object/OTHER/LOGO/gold_coin.png")
+            ?: getOrLoadBitmap("game/object/OTHER/LOGO/Gold coin.png")
+            ?: getOrLoadBitmap("game/object/OTHER/LOGO/koin.png")
         if (directPng != null) return directPng
 
         return try {
