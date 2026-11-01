@@ -40,6 +40,8 @@ class FactoryScreenView @JvmOverloads constructor(
     var onClose: (() -> Unit)? = null
     var onNavigateHero: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
+    var factoryProgress = FactoryProgress()
+    var onUpgradeCompleted: (() -> Unit)? = null
 
     @Volatile var panelOffsetY = 0f
     @Volatile var panelExpansion = 0f
@@ -61,7 +63,7 @@ class FactoryScreenView @JvmOverloads constructor(
         const val DW = 1354f
         const val DH = 3014f
         const val ROOT = "game/object/OTHER/"
-        const val MAX_LEVEL = 10
+        const val MAX_LEVEL = FactoryProgress.MAX_LEVEL
     }
 
     // ------------------------------------------------------------------ data
@@ -106,7 +108,7 @@ class FactoryScreenView @JvmOverloads constructor(
     private val owned = HashMap<String, Int>()
 
     // 0 furnace, 1 forge, 2 saw, 3 conveyor (level awal sama dengan desain UPGRADE)
-    private val lv = intArrayOf(0, 0, 0, 0)
+    private val lv get() = factoryProgress.levels
 
     private val machineNames = listOf("SMELTER", "FORGE", "SAW")
     private val machinePaths = listOf(
@@ -550,7 +552,7 @@ class FactoryScreenView @JvmOverloads constructor(
 
     private fun upCost(i: Int): Int = 3 * (lv[i] + 1)
 
-    private fun upgrade(i: Int, x: Float, y: Float) {
+    private fun upgrade(i: Int, x: Float, y: Float) = synchronized(HeroGameState) {
         if (lv[i] >= MAX_LEVEL) {
             addFloat(x, y, "LEVEL MAX", Color.rgb(255, 210, 90))
             return
@@ -561,6 +563,7 @@ class FactoryScreenView @JvmOverloads constructor(
         }
         add(Res.BAR, -upCost(i))
         lv[i]++
+        onUpgradeCompleted?.invoke()
         addFloat(x, y, "${upNames[i]} LV.${lv[i]}!", Color.rgb(120, 235, 100))
     }
 

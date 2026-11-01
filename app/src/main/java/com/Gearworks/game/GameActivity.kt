@@ -58,6 +58,11 @@ class GameActivity : AndroidApplication() {
         val gameView = initializeForView(game, config)
         heroScreenView = HeroScreenView(this).apply { visibility = View.GONE }
         factoryScreenView = FactoryScreenView(this).apply {
+            factoryProgress = localStore.factoryProgress
+            onUpgradeCompleted = {
+                localStore.visibleZone = game.activeZone
+                localStore.save(afkLedger, durable = true)
+            }
             homeVisible = { !game.heroOverlayVisible || heroTransitionRunning }
             homeReveal = { game.forestScreen?.homeReveal ?: 0f }
             menuTitleMotion = { game.compactTitleMotion }

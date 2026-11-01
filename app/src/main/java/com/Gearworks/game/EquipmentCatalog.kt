@@ -19,6 +19,11 @@ object EquipmentCatalog {
     fun animationDirectories(role: String, tier: EquipmentTier, armored: Boolean = false, preferred: String? = null): List<String> {
         val prefix = if (armored && role == "PEDANG") "ARMOR KAYU + PEDANG" else role
         val suffixes = if (tier == EquipmentTier.IRON) (if (preferred == "BESI") listOf("BESI", "IRON") else listOf("IRON", "BESI")) else listOf(tier.suffix)
+        if (armored && role in listOf("KAPAK", "PICKAXE")) {
+            val armoredRole = if (role == "KAPAK") "AXE" else "PICKAXE"
+            return suffixes.map { "VERSI ANIMASI $armoredRole $it + ARMOR KAYU" } +
+                "VERSI ANIMASI $armoredRole KAYU + ARMOR KAYU"
+        }
         return suffixes.map { "VERSI ANIMASI $prefix $it" } + "VERSI ANIMASI $prefix KAYU"
     }
 

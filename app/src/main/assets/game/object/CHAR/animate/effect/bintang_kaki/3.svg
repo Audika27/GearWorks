@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <ellipse cx="128" cy="175" rx="86.5" ry="27.7" fill="none" stroke="#FFAA00" stroke-width="4.0" opacity="0.25"/>
+  <ellipse cx="128" cy="175" rx="86.5" ry="27.7" fill="none" stroke="#FFE040" stroke-width="1.8" opacity="0.90"/>
+  <ellipse cx="128" cy="175" rx="70.9" ry="22.7" fill="none" stroke="#FFC020" stroke-width="1.0" opacity="0.60" stroke-dasharray="4,3"/>
+  <polygon points="202.5,175.0 162.4,179.6 180.7,191.9 142.3,186.0 128.0,198.8 113.7,186.0 75.3,191.9 93.6,179.6 53.5,175.0 93.6,170.4 75.3,158.1 113.7,164.0 128.0,151.2 142.3,164.0 180.7,158.1 162.4,170.4" fill="#FFE640" fill-opacity="0.08" stroke="#FFA000" stroke-width="3.5" opacity="0.30"/>
+  <polygon points="202.5,175.0 162.4,179.6 180.7,191.9 142.3,186.0 128.0,198.8 113.7,186.0 75.3,191.9 93.6,179.6 53.5,175.0 93.6,170.4 75.3,158.1 113.7,164.0 128.0,151.2 142.3,164.0 180.7,158.1 162.4,170.4" fill="none" stroke="#FFF275" stroke-width="1.8" opacity="1.00"/>
+  <polygon points="192.5,175.0 128.0,195.6 63.5,175.0 128.0,154.4" fill="none" stroke="#FFD830" stroke-width="1.2" opacity="0.70"/>
+  <polygon points="173.6,189.6 82.4,189.6 82.4,160.4 173.6,160.4" fill="none" stroke="#FFD830" stroke-width="1.2" opacity="0.70"/>
+  <ellipse cx="128" cy="175" rx="43.2" ry="13.8" fill="#FFF890" fill-opacity="0.12" stroke="#FFE850" stroke-width="1.4" opacity="1.00"/>
+  <circle cx="202.5" cy="175.0" r="4.0" fill="#FFB010" opacity="0.40"/>
+  <circle cx="202.5" cy="175.0" r="2.2" fill="#FFFFB0" opacity="0.95"/>
+  <circle cx="202.5" cy="175.0" r="1.0" fill="#FFFFFF" opacity="1.00"/>
+  <circle cx="180.7" cy="191.9" r="4.0" fill="#FFB010" opacity="0.34"/>
+  <circle cx="180.7" cy="191.9" r="2.2" fill="#FFFFB0" opacity="0.81"/>
+  <circle cx="180.7" cy="191.9" r="1.0" fill="#FFFFFF" opacity="0.85"/>
+  <circle cx="128.0" cy="198.8" r="4.0" fill="#FFB010" opacity="0.20"/>
+  <circle cx="128.0" cy="198.8" r="2.2" fill="#FFFFB0" opacity="0.48"/>
+  <circle cx="128.0" cy="198.8" r="1.0" fill="#FFFFFF" opacity="0.50"/>
+  <circle cx="75.3" cy="191.9" r="4.0" fill="#FFB010" opacity="0.06"/>
+  <circle cx="75.3" cy="191.9" r="2.2" fill="#FFFFB0" opacity="0.14"/>
+  <circle cx="75.3" cy="191.9" r="1.0" fill="#FFFFFF" opacity="0.15"/>
+  <circle cx="53.5" cy="175.0" r="4.0" fill="#FFB010" opacity="0.00"/>
+  <circle cx="53.5" cy="175.0" r="2.2" fill="#FFFFB0" opacity="0.00"/>
+  <circle cx="53.5" cy="175.0" r="1.0" fill="#FFFFFF" opacity="0.00"/>
+  <circle cx="75.3" cy="158.1" r="4.0" fill="#FFB010" opacity="0.06"/>
+  <circle cx="75.3" cy="158.1" r="2.2" fill="#FFFFB0" opacity="0.14"/>
+  <circle cx="75.3" cy="158.1" r="1.0" fill="#FFFFFF" opacity="0.15"/>
+  <circle cx="128.0" cy="151.2" r="4.0" fill="#FFB010" opacity="0.20"/>
+  <circle cx="128.0" cy="151.2" r="2.2" fill="#FFFFB0" opacity="0.47"/>
+  <circle cx="128.0" cy="151.2" r="1.0" fill="#FFFFFF" opacity="0.50"/>
+  <circle cx="180.7" cy="158.1" r="4.0" fill="#FFB010" opacity="0.34"/>
+  <circle cx="180.7" cy="158.1" r="2.2" fill="#FFFFB0" opacity="0.81"/>
+  <circle cx="180.7" cy="158.1" r="1.0" fill="#FFFFFF" opacity="0.85"/>
+</svg>

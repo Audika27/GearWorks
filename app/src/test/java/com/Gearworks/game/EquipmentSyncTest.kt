@@ -40,7 +40,7 @@ class EquipmentSyncTest {
         val armor = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN BATU.png", 1)!!
         for ((asset, role, suffix) in listOf(Triple("kapak besi", "KAPAK", "BESI"), Triple("pickaxe gold", "PICKAXE", "GOLD"))) {
             val tool = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/TOOLS/$asset.png", 1)!!
-            assertEquals("EQUIPPED/ARMOR_STONE/VERSI ANIMASI $role $suffix", EquipmentCatalog.characterDirectories(role, tool, armor).first())
+            assertEquals("EQUIPPED/ARMOR_STONE/VERSI ANIMASI ${if (role == "KAPAK") "AXE" else role} $suffix + ARMOR KAYU", EquipmentCatalog.characterDirectories(role, tool, armor).first())
             assertNotEquals(EquipmentCatalog.appearanceKey(tool, null), EquipmentCatalog.appearanceKey(tool, armor))
         }
     }

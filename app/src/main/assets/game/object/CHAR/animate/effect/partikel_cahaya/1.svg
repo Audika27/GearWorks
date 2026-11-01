@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <g transform="translate(80.0,150.0)">
+    <circle cx="0" cy="0" r="5.9" fill="#FFD030" opacity="0.09"/>
+    <polygon points="0,-5.0 1.7,0 0,5.0 -1.7,0" fill="#FFF280" opacity="0.25"/>
+    <polygon points="-5.0,0 0,1.7 5.0,0 0,-1.7" fill="#FFF280" opacity="0.25"/>
+    <circle cx="0" cy="0" r="1.7" fill="#FFFFFF" opacity="0.25"/>
+  </g>
+  <g transform="translate(96.9,120.0)">
+    <circle cx="0" cy="0" r="6.7" fill="#FFA800" opacity="0.32"/>
+    <circle cx="0" cy="0" r="3.3" fill="#FFE640" opacity="0.90"/>
+    <circle cx="0" cy="0" r="1.7" fill="#FFFFFF" opacity="0.90"/>
+  </g>
+  <circle cx="70.9" cy="95.0" r="2.0" fill="#FFB010" opacity="0.18"/>
+  <circle cx="70.9" cy="95.0" r="1.3" fill="#FFF890" opacity="0.52"/>
+  <g transform="translate(112.2,80.0)">
+    <circle cx="0" cy="0" r="4.9" fill="#FFCA20" opacity="0.19"/>
+    <polygon points="0,-4.4 1.3,0 0,4.4 -1.3,0" fill="#FFF6A0" opacity="0.64"/>
+    <polygon points="-4.4,0 0,1.3 4.4,0 0,-1.3" fill="#FFF6A0" opacity="0.64"/>
+    <circle cx="0" cy="0" r="1.3" fill="#FFFFFF" opacity="0.64"/>
+  </g>
+  <g transform="translate(128.1,65.0)">
+    <circle cx="0" cy="0" r="5.2" fill="#FFA800" opacity="0.09"/>
+    <circle cx="0" cy="0" r="2.6" fill="#FFE640" opacity="0.25"/>
+    <circle cx="0" cy="0" r="1.3" fill="#FFFFFF" opacity="0.25"/>
+  </g>
+  <circle cx="143.5" cy="75.0" r="2.2" fill="#FFB010" opacity="0.24"/>
+  <circle cx="143.5" cy="75.0" r="1.4" fill="#FFF890" opacity="0.68"/>
+  <g transform="translate(168.0,90.0)">
+    <circle cx="0" cy="0" r="5.5" fill="#FFCA20" opacity="0.30"/>
+    <polygon points="0,-5.0 1.5,0 0,5.0 -1.5,0" fill="#FFF6A0" opacity="0.99"/>
+    <polygon points="-5.0,0 0,1.5 5.0,0 0,-1.5" fill="#FFF6A0" opacity="0.99"/>
+    <circle cx="0" cy="0" r="1.5" fill="#FFFFFF" opacity="0.99"/>
+  </g>
+  <g transform="translate(182.8,115.0)">
+    <circle cx="0" cy="0" r="6.5" fill="#FFA800" opacity="0.29"/>
+    <circle cx="0" cy="0" r="3.3" fill="#FFE640" opacity="0.84"/>
+    <circle cx="0" cy="0" r="1.6" fill="#FFFFFF" opacity="0.84"/>
+  </g>
+  <g transform="translate(203.5,140.0)">
+    <circle cx="0" cy="0" r="7.4" fill="#FFD030" opacity="0.28"/>
+    <polygon points="0,-6.2 2.2,0 0,6.2 -2.2,0" fill="#FFF280" opacity="0.81"/>
+    <polygon points="-6.2,0 0,2.2 6.2,0 0,-2.2" fill="#FFF280" opacity="0.81"/>
+    <circle cx="0" cy="0" r="2.2" fill="#FFFFFF" opacity="0.81"/>
+  </g>
+  <circle cx="189.2" cy="165.0" r="2.0" fill="#FFB010" opacity="0.16"/>
+  <circle cx="189.2" cy="165.0" r="1.2" fill="#FFF890" opacity="0.46"/>
+  <g transform="translate(176.0,185.0)">
+    <circle cx="0" cy="0" r="2.8" fill="#FFC010" opacity="0.17"/>
+    <circle cx="0" cy="0" r="1.9" fill="#FFFA80" opacity="0.42"/>
+    <circle cx="0" cy="0" r="0.9" fill="#FFFFFF" opacity="0.42"/>
+  </g>
+  <g transform="translate(152.6,195.0)">
+    <circle cx="0" cy="0" r="5.5" fill="#FFCA20" opacity="0.29"/>
+    <polygon points="0,-5.0 1.5,0 0,5.0 -1.5,0" fill="#FFF6A0" opacity="0.97"/>
+    <polygon points="-5.0,0 0,1.5 5.0,0 0,-1.5" fill="#FFF6A0" opacity="0.97"/>
+    <circle cx="0" cy="0" r="1.5" fill="#FFFFFF" opacity="0.97"/>
+  </g>
+  <circle cx="106.4" cy="190.0" r="2.4" fill="#FFB010" opacity="0.32"/>
+  <circle cx="106.4" cy="190.0" r="1.5" fill="#FFF890" opacity="0.92"/>
+  <g transform="translate(84.1,175.0)">
+    <circle cx="0" cy="0" r="5.6" fill="#FFA800" opacity="0.14"/>
+    <circle cx="0" cy="0" r="2.8" fill="#FFE640" opacity="0.41"/>
+    <circle cx="0" cy="0" r="1.4" fill="#FFFFFF" opacity="0.41"/>
+  </g>
+  <circle cx="65.8" cy="135.0" r="2.2" fill="#FFB010" opacity="0.26"/>
+  <circle cx="65.8" cy="135.0" r="1.4" fill="#FFF890" opacity="0.74"/>
+  <g transform="translate(127.5,95.0)">
+    <circle cx="0" cy="0" r="2.7" fill="#FFC010" opacity="0.12"/>
+    <circle cx="0" cy="0" r="1.8" fill="#FFFA80" opacity="0.30"/>
+    <circle cx="0" cy="0" r="0.9" fill="#FFFFFF" opacity="0.30"/>
+  </g>
+  <circle cx="98.5" cy="140.0" r="2.5" fill="#FFB010" opacity="0.35"/>
+  <circle cx="98.5" cy="140.0" r="1.5" fill="#FFF890" opacity="0.99"/>
+  <circle cx="160.4" cy="145.0" r="1.9" fill="#FFB010" opacity="0.11"/>
+  <circle cx="160.4" cy="145.0" r="1.2" fill="#FFF890" opacity="0.32"/>
+  <g transform="translate(170.6,70.0)">
+    <circle cx="0" cy="0" r="2.7" fill="#FFC010" opacity="0.12"/>
+    <circle cx="0" cy="0" r="1.8" fill="#FFFA80" opacity="0.29"/>
+    <circle cx="0" cy="0" r="0.9" fill="#FFFFFF" opacity="0.29"/>
+  </g>
+  <g transform="translate(83.1,85.0)">
+    <circle cx="0" cy="0" r="3.2" fill="#FFC010" opacity="0.36"/>
+    <circle cx="0" cy="0" r="2.1" fill="#FFFA80" opacity="0.89"/>
+    <circle cx="0" cy="0" r="1.1" fill="#FFFFFF" opacity="0.89"/>
+  </g>
+  <g transform="translate(213.0,110.0)">
+    <circle cx="0" cy="0" r="3.3" fill="#FFC010" opacity="0.39"/>
+    <circle cx="0" cy="0" r="2.2" fill="#FFFA80" opacity="0.98"/>
+    <circle cx="0" cy="0" r="1.1" fill="#FFFFFF" opacity="0.98"/>
+  </g>
+  <circle cx="54.1" cy="155.0" r="2.0" fill="#FFB010" opacity="0.19"/>
+  <circle cx="54.1" cy="155.0" r="1.3" fill="#FFF890" opacity="0.53"/>
+  <g transform="translate(136.6,170.0)">
+    <circle cx="0" cy="0" r="3.0" fill="#FFC010" opacity="0.28"/>
+    <circle cx="0" cy="0" r="2.0" fill="#FFFA80" opacity="0.71"/>
+    <circle cx="0" cy="0" r="1.0" fill="#FFFFFF" opacity="0.71"/>
+  </g>
+  <g transform="translate(118.3,180.0)">
+    <circle cx="0" cy="0" r="3.1" fill="#FFC010" opacity="0.33"/>
+    <circle cx="0" cy="0" r="2.1" fill="#FFFA80" opacity="0.82"/>
+    <circle cx="0" cy="0" r="1.0" fill="#FFFFFF" opacity="0.82"/>
+  </g>
+  <circle cx="140.6" cy="110.0" r="1.9" fill="#FFB010" opacity="0.14"/>
+  <circle cx="140.6" cy="110.0" r="1.2" fill="#FFF890" opacity="0.39"/>
+  <g transform="translate(113.6,115.0)">
+    <circle cx="0" cy="0" r="3.0" fill="#FFC010" opacity="0.25"/>
+    <circle cx="0" cy="0" r="2.0" fill="#FFFA80" opacity="0.62"/>
+    <circle cx="0" cy="0" r="1.0" fill="#FFFFFF" opacity="0.62"/>
+  </g>
+  <circle cx="181.3" cy="135.0" r="2.3" fill="#FFB010" opacity="0.30"/>
+  <circle cx="181.3" cy="135.0" r="1.5" fill="#FFF890" opacity="0.85"/>
+  <g transform="translate(74.7,165.0)">
+    <circle cx="0" cy="0" r="2.6" fill="#FFC010" opacity="0.11"/>
+    <circle cx="0" cy="0" r="1.8" fill="#FFFA80" opacity="0.27"/>
+    <circle cx="0" cy="0" r="0.9" fill="#FFFFFF" opacity="0.27"/>
+  </g>
+  <circle cx="88.5" cy="105.0" r="2.5" fill="#FFB010" opacity="0.35"/>
+  <circle cx="88.5" cy="105.0" r="1.5" fill="#FFF890" opacity="0.99"/>
+  <g transform="translate(166.3,175.0)">
+    <circle cx="0" cy="0" r="2.9" fill="#FFC010" opacity="0.22"/>
+    <circle cx="0" cy="0" r="1.9" fill="#FFFA80" opacity="0.56"/>
+    <circle cx="0" cy="0" r="1.0" fill="#FFFFFF" opacity="0.56"/>
+  </g>
+  <circle cx="196.4" cy="95.0" r="2.3" fill="#FFB010" opacity="0.30"/>
+  <circle cx="196.4" cy="95.0" r="1.5" fill="#FFF890" opacity="0.87"/>
+  <g transform="translate(58.3,115.0)">
+    <circle cx="0" cy="0" r="2.9" fill="#FFC010" opacity="0.24"/>
+    <circle cx="0" cy="0" r="2.0" fill="#FFFA80" opacity="0.60"/>
+    <circle cx="0" cy="0" r="1.0" fill="#FFFFFF" opacity="0.60"/>
+  </g>
+</svg>

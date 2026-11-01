@@ -3,7 +3,6 @@ package com.Gearworks.game
 import android.content.Context
 import android.graphics.*
 import android.view.View
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -21,6 +20,25 @@ class ZoneTravelOverlay(context: Context) : View(context) {
     private val spritePaint = Paint().apply { isFilterBitmap = false }
     private val frames = mutableMapOf<String, List<Bitmap>>()
     private val destination = RectF()
+
+    // Decode once while creating the screen, never during a teleport draw.
+    private val effectPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val effectBounds = RectF()
+    private val effects = listOf("bintang_kaki", "cahaya_kuning_aura", "partikel_cahaya").associateWith { effect ->
+        (1..8).map { number ->
+            context.assets.open("game/object/CHAR/animate/effect/$effect/$number.png").use {
+                requireNotNull(BitmapFactory.decodeStream(it)) { "Invalid teleport frame: $effect/$number" }
+            }
+        }
+    }
+
+    private fun drawEffect(canvas: Canvas, name: String, x: Float, y: Float, size: Float,
+                           anchorY: Float, alpha: Float) {
+        val frame = (phase * 8f).toInt().coerceIn(0, 7)
+        effectBounds.set(x - size / 2f, y - size * anchorY, x + size / 2f, y + size * (1f - anchorY))
+        effectPaint.alpha = (255f * alpha.coerceIn(0f, 1f)).toInt()
+        canvas.drawBitmap(effects.getValue(name)[frame], null, effectBounds, effectPaint)
+    }
 
     private fun heroFrames(scene: GearWorksGame): List<Bitmap> {
         val role = when (scene.activeZone) { ActiveZone.FOREST -> "KAPAK"; ActiveZone.MINING -> "PICKAXE"; ActiveZone.MONSTER -> "PEDANG" }
@@ -51,35 +69,19 @@ class ZoneTravelOverlay(context: Context) : View(context) {
 
         val glow = sin(Math.PI.toFloat() * phase).coerceAtLeast(0f)
         val zoom = ZoneTravelMotion.zoom(phase)
-        val glowRadius = width * 0.18f * zoom
-        paint.shader = RadialGradient(x, y, glowRadius,
-            intArrayOf(Color.argb((240 * glow).toInt(), 255, 244, 157), Color.argb((170 * glow).toInt(), 255, 190, 30), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP)
-        paint.alpha = 255
-        canvas.drawCircle(x, y, glowRadius, paint)
-        paint.shader = null
-        paint.strokeWidth = 2f * resources.displayMetrics.density
-        paint.color = Color.argb((110 * glow).toInt(), 255, 216, 100)
-        paint.style = Paint.Style.STROKE
-        canvas.drawOval(x - glowRadius * 0.65f, y + glowRadius * 0.22f, x + glowRadius * 0.65f, y + glowRadius * 0.42f, paint)
-        paint.style = Paint.Style.FILL
+        val size = (if (scene.activeZone == ActiveZone.MONSTER) 185f else if (scene.activeZone == ActiveZone.MINING) 175f else 165f) * scale * zoom
+        drawEffect(canvas, "cahaya_kuning_aura", x, y, size * 1.9f, 120f / 256f, glow * 0.45f)
+        drawEffect(canvas, "bintang_kaki", x, y + size * 0.42f, size * 1.45f, 175f / 256f, glow * 0.55f)
 
         // A crisp sprite sits above the cover and light; the blurred world stays behind it.
         val idle = heroFrames(scene)
         if (idle.isNotEmpty()) {
             val index = if (HeroGameState.hp <= 0) idle.lastIndex else ((System.currentTimeMillis() / 125L) % idle.size).toInt()
-            val size = (if (scene.activeZone == ActiveZone.MONSTER) 185f else if (scene.activeZone == ActiveZone.MINING) 175f else 165f) * scale * zoom
             destination.set(x - size / 2f, y - size * 0.58f, x + size / 2f, y + size * 0.42f)
             spritePaint.alpha = (255 * presence).toInt()
             canvas.drawBitmap(idle[index], null, destination, spritePaint)
         }
-        for (i in 0 until 24) {
-            val angle = phase * 12f + i * 2.39996f
-            val distance = glowRadius * (0.2f + (i % 7) * 0.08f)
-            val px = x + cos(angle) * distance
-            val py = y + sin(angle) * distance * 0.65f - glowRadius * phase * 0.35f
-            paint.color = Color.argb((210f * glow).toInt(), 255, 220 + i % 3 * 10, 100)
-            canvas.drawCircle(px, py, (0.75f + i % 3 * 0.35f) * resources.displayMetrics.density, paint)
-        }
+        drawEffect(canvas, "partikel_cahaya", x, y, size * 1.9f, 0.5f, glow * 0.28f)
+
     }
 }

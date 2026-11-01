@@ -6,6 +6,7 @@ import org.json.JSONObject
 
 /** Local save only. Online/database ownership can replace this boundary later. */
 class LocalGameStore(context: Context) {
+    val factoryProgress = FactoryProgress()
     var visibleZone: ActiveZone = ActiveZone.FOREST
     private val preferences = context.getSharedPreferences("gearworks_local_progress", Context.MODE_PRIVATE)
 
@@ -14,6 +15,8 @@ class LocalGameStore(context: Context) {
         return try {
             val data = JSONObject(raw)
             visibleZone = runCatching { ActiveZone.valueOf(data.optString("zone", "FOREST")) }.getOrDefault(ActiveZone.FOREST)
+            val factory = data.optJSONObject("factory")
+            factoryProgress.restore(FactoryProgress.MACHINE_KEYS.associateWith { factory?.optInt(it, 0) ?: 0 })
             val stats = data.getJSONObject("stats")
             HeroGameState.level = stats.getInt("level")
             HeroGameState.currentExp = stats.getInt("exp")
@@ -81,8 +84,10 @@ class LocalGameStore(context: Context) {
         }
         val job = JSONObject().put("mode", ledger.mode.name).put("site", ledger.site.name).put("settledAt", ledger.settledAt)
             .put("carry", ledger.carryMillis).put("interval", ledger.intervalMillis)
-        val data = JSONObject().put("version", 1).put("stats", stats).put("equipment", equipment).put("afk", job)
-            .put("autoSell", HeroGameState.autoSellWeakGear).put("zone", visibleZone.name)
+        val factory = JSONObject()
+        factoryProgress.snapshot().forEach { (key, level) -> factory.put(key, level) }
+        val data = JSONObject().put("version", 2).put("stats", stats).put("equipment", equipment).put("afk", job)
+            .put("autoSell", HeroGameState.autoSellWeakGear).put("zone", visibleZone.name).put("factory", factory)
         val editor = preferences.edit().putString("snapshot", data.toString())
         if (durable) editor.commit() else editor.apply()
         Unit

@@ -11,8 +11,8 @@ object ZoneTravelMotion {
     fun zoom(progress: Float): Float = 1f + sin(PI.toFloat() * progress.coerceIn(0f, 1f)) * 1.15f
     fun cover(progress: Float): Float = minOf(ease(progress / 0.34f), ease((1f - progress) / 0.34f))
     private fun shakeEnvelope(progress: Float): Float = ease((progress - 0.24f) / 0.12f) * (1f - ease((progress - 0.58f) / 0.18f))
-    fun shakeX(progress: Float): Float = sin(progress * 145f) * 12f * shakeEnvelope(progress)
-    fun shakeY(progress: Float): Float = sin(progress * 187f + 0.8f) * 7f * shakeEnvelope(progress)
+    fun shakeX(progress: Float): Float = sin(progress * 95f) * 4f * shakeEnvelope(progress)
+    fun shakeY(progress: Float): Float = sin(progress * 121f + 0.8f) * 2.5f * shakeEnvelope(progress)
     fun opening(progress: Float): Float = when {
         progress < 0.28f -> 1f - ease(progress / 0.28f)
         progress < 0.72f -> 0f
