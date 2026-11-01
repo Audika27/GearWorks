@@ -46,6 +46,19 @@ class FactoryScreenView @JvmOverloads constructor(
     var panelAnimating = false
     var homeVisible: (() -> Boolean)? = null
     var homeReveal: (() -> Float)? = null
+    var zoneVisible: (() -> Boolean)? = null
+    var activeDestination: (() -> Int)? = null
+    var onSelectDestination: ((Int) -> Unit)? = null
+    var onSelectFocus: ((AfkFocus) -> Unit)? = null
+    var onNavigateHome: (() -> Unit)? = null
+    private val showingZone get() = zoneVisible?.invoke() == true
+    private val huntSelected get() = HeroGameState.afkFocus == AfkFocus.HUNT
+    private val materialSelected get() = HeroGameState.afkFocus == AfkFocus.MATERIAL
+    private var lastCollectedWood = 0
+    private var lastCollectedOre = 0
+    private var lastCollectedStone = 0
+    var menuTitleMotion: (() -> Float)? = null
+    var menuBodyMotion: (() -> Float)? = null
 
     private companion object {
         const val DW = 1354f
@@ -200,14 +213,14 @@ class FactoryScreenView @JvmOverloads constructor(
 
     // ---------------------------------------------------------------- paints
 
-    private val frameBrown = Color.rgb(84, 60, 50)
+    private val frameBrown = Color.rgb(73, 53, 45)
     private val frameEdge = Color.rgb(58, 40, 33)
     private val headerBorder = Color.rgb(96, 70, 58)
-    private val darkIn = Color.rgb(38, 30, 28)
+    private val darkIn = Color.rgb(39, 33, 32)
     private val panelIn = Color.rgb(32, 31, 36)
     private val rowIn = Color.rgb(35, 34, 40)
     private val rowEdge = Color.rgb(74, 46, 36)
-    private val cream = Color.rgb(234, 220, 182)
+    private val cream = Color.rgb(233, 217, 180)
     private val textLight = Color.rgb(238, 230, 212)
     private val orange = Color.rgb(222, 150, 60)
     private val orangeEdge = Color.rgb(176, 108, 36)
@@ -355,6 +368,15 @@ class FactoryScreenView @JvmOverloads constructor(
     private fun cycleSeconds() = max(2f, 8f - lv[3] * 0.5f)
 
     private fun update(dt: Float) {
+        val wood = HeroGameState.collectedWood
+        val ore = HeroGameState.collectedOre
+        val stone = HeroGameState.collectedStone
+        add(Res.WOOD, (wood - lastCollectedWood).coerceAtLeast(0))
+        add(Res.ORE, (ore - lastCollectedOre).coerceAtLeast(0))
+        add(Res.STONE, (stone - lastCollectedStone).coerceAtLeast(0))
+        lastCollectedWood = wood
+        lastCollectedOre = ore
+        lastCollectedStone = stone
         stubPulse = max(0f, stubPulse - dt * 2.5f)
         inputPulse = max(0f, inputPulse - dt * 1.8f)
 
@@ -414,9 +436,6 @@ class FactoryScreenView @JvmOverloads constructor(
 
     private fun completeCycle() {
         // FORGE: batu + bijih (+ emas mulai LV 6)
-        add(Res.STONE, forgeStone())
-        add(Res.ORE, forgeOre())
-        if (lv[1] >= 6) add(Res.GOLD, 1)
 
         // SMELTER: 2 bijih -> 1 batang
         val bars = min(furnaceMax(), have(Res.ORE) / 2)
@@ -426,7 +445,6 @@ class FactoryScreenView @JvmOverloads constructor(
         }
 
         // SAW: kayu
-        add(Res.WOOD, sawOut())
 
         stubPulse = 1f
     }
@@ -559,22 +577,45 @@ class FactoryScreenView @JvmOverloads constructor(
         val dy = (e.y - offY) / scaleF
         if (panelAnimating) return true
         if (dy >= 2830f) {
-            if (panelExpansion <= 0f) return false
             if (e.actionMasked == MotionEvent.ACTION_UP) {
                 performClick()
                 when {
-                    dx < 468f -> onClose?.invoke()
+                    dx < 468f -> onNavigateHome?.invoke()
                     dx < 906f -> onNavigateHero?.invoke()
                     else -> onNavigateZone?.invoke()
                 }
             }
             return true
         }
+        val top = 1640f * (1f - panelExpansion)
+        if (dy < top) return false
+        if (dx in 1125f..1300f && dy - top in 24f..200f) {
+            if (e.actionMasked == MotionEvent.ACTION_UP) { performClick(); onClose?.invoke() }
+            return true
+        }
+        if (showingZone) {
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                val localY = (dy - top - 229f) * 925f / minOf(2830f - top - 229f, 961f)
+                if (dx in 55f..790f) {
+                    val row = ((localY - 205f) / 128f).toInt()
+                    if (localY >= 205f && row in 0..2) onSelectDestination?.invoke(row)
+                } else if (dx in 825f..1305f && localY in 145f..622f) {
+                    val focus = when (localY) {
+                        in 145f..309f -> AfkFocus.MATERIAL
+                        in 323f..487f -> AfkFocus.HUNT
+                        in 500f..622f -> AfkFocus.OFF
+                        else -> return true
+                    }
+                    onSelectFocus?.invoke(focus)
+                }
+            }
+            return true
+        }
         if (panelExpansion < 0.999f) {
-            val top = 1662f * (1f - panelExpansion)
+            val top = 1640f * (1f - panelExpansion)
             if (dy < top || dy > 2830f) return false
             if (panelAnimating) return true
-            val localY = (dy - top) / (1168f / 1120f)
+            val localY = (dy - top) / (1190f / 1120f)
             if (dx !in 1125f..1300f || localY !in 50f..235f) return false
             if (e.actionMasked == MotionEvent.ACTION_UP) { performClick(); onClose?.invoke() }
             return true
@@ -622,9 +663,9 @@ class FactoryScreenView @JvmOverloads constructor(
         offY = (height - DH * scaleF) / 2f
         val reveal = homeReveal?.invoke() ?: 1f
         val p = panelExpansion.coerceIn(0f, 1f)
-        val top = 1662f * (1f - p) + 1352f * (1f - reveal) + panelOffsetY
+        val top = 1640f * (1f - p) + 1374f * (1f - reveal) + panelOffsetY
         val bottom = 2830f + 184f * (1f - reveal) + panelOffsetY
-        val machineryScale = (1168f / 1120f) * (1f - p) + p
+        val machineryScale = (1190f / 1120f) * (1f - p) + p
 
         // One anchored panel grows upwards. No second window covers the Home preview.
         canvas.save()
@@ -634,30 +675,47 @@ class FactoryScreenView @JvmOverloads constructor(
         canvas.save()
         canvas.clipRect(0f, top, DW, bottom)
         fillRect(canvas, frameBrown, 0f, top, DW, bottom - top)
-        fillRect(canvas, cream, 26f, top + 250f * machineryScale, DW - 52f,
-            max(0f, bottom - top - 250f * machineryScale))
+        fillRect(canvas, cream, 26f, top + 229f, DW - 52f,
+            max(0f, bottom - top - 229f))
+        canvas.save()
+        canvas.translate(0f, (bottom - top + 64f) * (menuBodyMotion?.invoke() ?: 0f))
+        if (showingZone) {
+            canvas.save()
+            canvas.translate(0f, top + 229f)
+            drawSharedZoneContent(canvas, bottom - top - 229f)
+            canvas.restore()
+        } else {
+            canvas.save()
+            canvas.translate(0f, top)
+            canvas.scale(1f, machineryScale)
+            drawMachineArea(canvas)
+            drawTickRow(canvas)
+            canvas.restore()
+            if (p > 0f) {
+                canvas.save()
+                canvas.translate(0f, top + 1120f * (machineryScale - 1f))
+                drawContentPanel(canvas)
+                drawTabs(canvas)
+                when (tab) {
+                    0 -> drawMaterialScreen(canvas)
+                    1 -> drawUpgradeScreen(canvas)
+                    else -> drawCraftScreen(canvas)
+                }
+                drawFloats(canvas)
+                canvas.restore()
+            }
+        }
+        canvas.restore()
         canvas.save()
         canvas.translate(0f, top)
-        canvas.scale(1f, machineryScale)
-        drawMachineArea(canvas)
-        drawHeader(canvas, p > 0.999f)
-        drawTickRow(canvas)
+        drawHeader(canvas, true)
         canvas.restore()
-
-        if (p > 0f) {
-            canvas.save()
-            // The lower section is revealed as the existing factory gains height.
-            canvas.translate(0f, top + 1120f * (machineryScale - 1f))
-            drawContentPanel(canvas)
-            drawTabs(canvas)
-            when (tab) {
-                0 -> drawMaterialScreen(canvas)
-                1 -> drawUpgradeScreen(canvas)
-                else -> drawCraftScreen(canvas)
-            }
-            drawFloats(canvas)
-            canvas.restore()
-        }
+        canvas.restore()
+        // The same navigation and frame stay on screen throughout every menu transition.
+        fillRect(canvas, frameBrown, 0f, bottom, DW, DH - bottom)
+        canvas.save()
+        canvas.translate(0f, 184f * (1f - reveal))
+        drawBottomNav(canvas)
         canvas.restore()
         canvas.restore()
         if (attached) postInvalidateOnAnimation()
@@ -672,14 +730,17 @@ class FactoryScreenView @JvmOverloads constructor(
     // ---- header, tick, production
 
     private fun drawHeader(c: Canvas, interactive: Boolean = true) {
-        // bayangan di bawah header
-        fillRoundRect(c, Color.argb(70, 0, 0, 0), 30f, 268f, 1296f, 22f, 10f)
-        fillRoundRect(c, headerBorder, 22f, 22f, 1310f, 246f, 26f)
-        fillRoundRect(c, darkIn, 44f, 42f, 1266f, 206f, 14f)
-        icon("LOGO/LOGO KASTIL.png")?.let { drawFit(c, it, 58f, 68f, 142f, 150f) }
-        textW(c, "FACTORY", 207f, 170f, 505f, Color.WHITE)
-        expandIcon?.let { c.drawBitmap(it, null, RectF(1165f, 94f, 1257f, 186f), expandPaint) }
-        if (interactive) hits.add(Hit("menu", RectF(1125f, 50f, 1300f, 235f)) { onClose?.invoke() })
+        fillRoundRect(c, frameBrown, 0f, 0f, DW, 224f, 38f)
+        fillRoundRect(c, darkIn, 24f, 24f, DW - 48f, 176f, 28f)
+        c.save()
+        c.clipRect(24f, 24f, 1135f, 200f)
+        c.translate(-DW * (menuTitleMotion?.invoke() ?: 0f), 0f)
+        icon("LOGO/LOGO KASTIL.png")?.let { drawFit(c, it, 38f, 35f, 160f, 153f) }
+        textW(c, if (showingZone) "ZONE MAP" else "FACTORY", 221f, 147f,
+            if (showingZone) 580f else 505f, Color.WHITE)
+        c.restore()
+        expandIcon?.let { c.drawBitmap(it, null, RectF(1190f, 60f, 1282f, 152f), expandPaint) }
+        if (interactive) hits.add(Hit("menu", RectF(1125f, 24f, 1300f, 200f)) { onClose?.invoke() })
     }
 
     private fun drawTickRow(c: Canvas) {
@@ -1301,31 +1362,86 @@ class FactoryScreenView @JvmOverloads constructor(
             675f, 2800f, 24f, cream, Paint.Align.CENTER)
     }
 
-    private fun drawBottomNav(c: Canvas) {
-        fillRoundRect(c, Color.argb(60, 0, 0, 0), 30f, 2874f, 1296f, 115f, 10f)
-        fillRoundRect(c, headerBorder, 26f, 2862f, 1300f, 124f, 10f)
-        fillRoundRect(c, Color.rgb(34, 30, 30), 32f, 2868f, 1288f, 112f, 8f)
-
-        val xs = floatArrayOf(48f, 470f, 910f)
-        val ws = floatArrayOf(404f, 420f, 410f)
-        val icons = listOf("MENU/Home icon.png", "MENU/Hero icon.png", "MENU/Zone icon.png")
-        val labels = listOf("MENU/HOME label.png", "MENU/HERO label.png", "MENU/ZONE label.png")
-        // garis pemisah
-        fillRect(c, Color.rgb(54, 48, 46), 468f, 2878f, 3f, 92f)
-        fillRect(c, Color.rgb(54, 48, 46), 906f, 2878f, 3f, 92f)
-        for (i in 0..2) {
-            val selected = i == 0
-            val y = 2871f + if (pressedKey == "nav$i") 4f else 0f
-            if (selected) {
-                fillRoundRect(c, orangeEdge, xs[i], y, ws[i], 105f, 12f)
-                fillRoundRect(c, orange, xs[i] + 4f, y + 4f, ws[i] - 8f, 97f, 9f)
+    private fun drawSharedZoneContent(c: Canvas, availableHeight: Float) {
+        // Resize card space and positions, never scale text or sprites independently by axis.
+        val spacing = minOf(availableHeight, 961f) / 925f
+        val card = Color.rgb(38, 17, 9)
+        val edge = Color.rgb(73, 53, 45)
+        fun box(color: Int, x: Float, y: Float, w: Float, h: Float, radius: Float) {
+            fillRoundRect(c, color, x, y * spacing, w, h * spacing, radius)
+        }
+        fun picture(path: String, x: Float, centerY: Float, w: Float, h: Float) {
+            icon(path)?.let { drawFit(c, it, x, centerY * spacing - h / 2f, w, h) }
+        }
+        box(edge, 44f, 25f, 757f, 847f, 40f)
+        box(card, 55f, 42f, 735f, 166f, 24f)
+        picture("LOGO/pohon forest biome logo.png", 75f, 125f, 135f, 140f)
+        textW(c, "FOREST BIOME", 229f, 125f * spacing - 5f, 520f, Color.WHITE)
+        textW(c, "CHOOSE YOUR DESTINATION", 229f, 125f * spacing + 37f, 520f, Color.LTGRAY)
+        val names = arrayOf("MINING ZONE", "FOREST ZONE", "MONSTER ZONE", "CRYSTAL CLIFF", "STONE GOLEM BOSS")
+        val assets = arrayOf("LAND/ORE/BATU IRON.png", "LAND/POHON/POHON BOLA PELER.png",
+            "MOBS/SERIGALA.png", "LAND/ORE/BATU GOLD.png", "LOGO/LOGO TENGKORAK GOLD.png")
+        val current = activeDestination?.invoke() ?: 1
+        for (i in names.indices) {
+            val y = 205f + 128f * i
+            val center = (y + 54.5f) * spacing
+            box(card, 55f, y, 735f, 109f, 22f)
+            picture(assets[i], 76f, y + 54.5f, 100f, 95f)
+            textW(c, names[i], 202f, center + 13f, if (i == 4) 375f else 330f, Color.WHITE)
+            if (i != current) {
+                val locked = i >= 3
+                // Buttons keep their original proportions inside the taller rows too.
+                fillRoundRect(c, if (locked) Color.GRAY else Color.rgb(45, 158, 76),
+                    590f, center - 25f, 177f, 50f, 24f)
+                textW(c, if (locked) "LOCKED" else "GO TO", 610f, center + 10f, 137f,
+                    if (locked) Color.BLACK else Color.WHITE)
             }
-            val cx = xs[i] + ws[i] / 2f
-            navBmp(icons[i])?.let { drawFit(c, it, cx - 36f, y + 6f, 72f, 62f, pixelPaint) }
-            navBmp(labels[i])?.let { drawFit(c, it, cx - 34f, y + 72f, 68f, 24f, pixelPaint) }
-            hits.add(Hit("nav$i", RectF(xs[i], 2871f, xs[i] + ws[i], 2976f)) {
-                when (i) {
-                    0 -> onClose?.invoke()
+        }
+        box(edge, 825f, 25f, 480f, 610f, 38f)
+        box(card, 838f, 40f, 454f, 92f, 26f)
+        textW(c, "FOCUS MODE", 866f, 86f * spacing + 16f, 396f, Color.rgb(222, 183, 40))
+        box(if (materialSelected) orange else card, 838f, 145f, 454f, 164f, 24f)
+        picture("LOGO/pohon fokus material.png", 850f, 227f, 130f, 144f)
+        textW(c, "COLLECT", 1000f, 227f * spacing - 5f, 250f, if (materialSelected) Color.BLACK else Color.WHITE)
+        textW(c, "MATERIAL", 1000f, 227f * spacing + 42f, 250f, if (materialSelected) Color.BLACK else Color.WHITE)
+        box(if (huntSelected) orange else card, 838f, 323f, 454f, 164f, 24f)
+        picture("LOGO/berburu.png", 850f, 405f, 130f, 144f)
+        textW(c, "HUNT", 1000f, 405f * spacing + 15f, 200f, if (huntSelected) Color.BLACK else Color.WHITE)
+        val offSelected = HeroGameState.afkFocus == AfkFocus.OFF
+        box(if (offSelected) orange else card, 838f, 500f, 454f, 122f, 22f)
+        textW(c, "OFF", 990f, 561f * spacing + 16f, 160f, if (offSelected) Color.BLACK else Color.WHITE)
+        box(edge, 825f, 661f, 480f, 211f, 38f)
+        textW(c, "AFK FARM", 845f, 695f * spacing + 12f, 300f, Color.WHITE)
+        box(card, 838f, 730f, 454f, 126f, 26f)
+        val status = when (HeroGameState.afkFocus) {
+            AfkFocus.OFF -> "PAUSED"
+            AfkFocus.HUNT -> "EXP ${HeroGameState.currentExp * 100 / HeroGameState.maxExp.coerceAtLeast(1)}%"
+            AfkFocus.MATERIAL -> "COLLECTING"
+        }
+        textW(c, status, 865f, 793f * spacing + 14f, 400f, Color.WHITE)
+        // Expanded mode reveals additional zones below the unchanged first biome.
+        val lockedTop = 925f * spacing + 48f
+        if (availableHeight > lockedTop) {
+            for (zone in 2..4) {
+                val y = lockedTop + (zone - 2) * 480f
+                fillRoundRect(c, edge, 44f, y, 1261f, 420f, 38f)
+                fillRoundRect(c, Color.rgb(53, 47, 44), 62f, y + 18f, 1225f, 384f, 30f)
+                picture("LOGO/gembok.png", 98f, (y + 210f) / spacing, 120f, 140f)
+                textW(c, "ZONA $zone", 270f, y + 184f, 350f, Color.LTGRAY)
+                textW(c, "COMING SOON", 270f, y + 244f, 390f, Color.LTGRAY)
+                fillRoundRect(c, Color.GRAY, 980f, y + 170f, 250f, 78f, 28f)
+                textW(c, "LOCKED", 1010f, y + 221f, 190f, Color.BLACK)
+            }
+        }
+    }
+
+    private val navigationRenderer by lazy { GameNavigationRenderer(context) }
+
+    private fun drawBottomNav(c: Canvas) {
+        navigationRenderer.draw(c, if (showingZone) 2 else 0) { index, rect ->
+            hits.add(Hit("nav$index", rect) {
+                when (index) {
+                    0 -> onNavigateHome?.invoke()
                     1 -> onNavigateHero?.invoke()
                     else -> onNavigateZone?.invoke()
                 }

@@ -16,8 +16,14 @@ enum class HeroState { IDLE, WALKING, CHOPPING }
 
 class Tree(var col: Int, var row: Int, var type: TreeType) {
     // Tweak these to balance the game.
-    val maxHp: Int get() = if (type == TreeType.ROUND) 4 else 3
-    val woodYield: Int get() = if (type == TreeType.ROUND) 3 else 2
+    val maxHp: Int get() = when (type) {
+        TreeType.ROUND -> 16
+        TreeType.PINE -> 14
+    }
+    val woodYield: Int get() = when (type) {
+        TreeType.ROUND -> 3
+        TreeType.PINE -> 2
+    }
 
     var hp: Int = maxHp
     var growthSpeed: Float = 0.25f
@@ -59,7 +65,9 @@ class ForestWorld(private val random: Random = Random.Default) {
         Tree(3, 0, TreeType.ROUND),  // big round tree, right
         Tree(0, 4, TreeType.PINE),   // left corner
         Tree(4, 2, TreeType.PINE),
-        Tree(2, 4, TreeType.ROUND)   // front-left
+        Tree(2, 4, TreeType.ROUND),  // front-left
+        Tree(2, 2, TreeType.PINE),   // interior, with walking space on both sides
+        Tree(1, 3, TreeType.ROUND)
     )
 
     val hero = Hero(3.5f, 3.5f)
@@ -98,9 +106,9 @@ class ForestWorld(private val random: Random = Random.Default) {
     private fun isReserved(col: Int, row: Int): Boolean = reserved[row * GRID + col]
 
     /** One hit with the axe. Returns true when the tree has just been felled. */
-    fun hitTree(tree: Tree): Boolean {
+    fun hitTree(tree: Tree, damage: Int = 1): Boolean {
         if (!tree.isChoppable) return false
-        tree.hp -= 1
+        tree.hp -= damage.coerceAtLeast(1)
         tree.shake = 1f
         onChopSound?.invoke()
         onImpactSparks?.invoke(tree.col + 0.5f, tree.row + 0.5f)
@@ -127,6 +135,7 @@ class ForestWorld(private val random: Random = Random.Default) {
                     tree.fallProgress = 1f
                     tree.regrowTimer = REGROW_SECONDS + random.nextFloat() * 14f
                     wood += tree.woodYield
+                    HeroGameState.collectedWood += tree.woodYield
                     popups.add(WoodPopup(tree.col + 0.5f, tree.row + 0.5f, tree.woodYield))
                     onWoodPickupSound?.invoke()
                 }
@@ -142,7 +151,7 @@ class ForestWorld(private val random: Random = Random.Default) {
                         val tile = candidates.random(random)
                         tree.col = tile % GRID
                         tree.row = tile / GRID
-                        tree.type = if (random.nextBoolean()) TreeType.ROUND else TreeType.PINE
+                        tree.type = TreeType.values().random(random)
                         tree.growthSpeed = 1f / (3f + random.nextFloat() * 2f)
                         tree.hp = tree.maxHp
                         tree.growth = 0f

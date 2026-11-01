@@ -16,6 +16,8 @@ class GameActivity : AndroidApplication() {
     private lateinit var heroScreenView: HeroScreenView
     private lateinit var factoryScreenView: FactoryScreenView
     private var panelAnimator: ValueAnimator? = null
+    private var heroTransitionRunning = false
+    private lateinit var transitionShield: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,24 +28,38 @@ class GameActivity : AndroidApplication() {
             useCompass = false
         }
         game = GearWorksGame()
+        val startupVeil = HeroRevealView(this)
+        game.onFirstFrame = {
+            runOnUiThread { startupVeil.reveal(game.heroRevealX, game.heroRevealY) }
+        }
         val gameView = initializeForView(game, config)
         heroScreenView = HeroScreenView(this).apply { visibility = View.GONE }
         factoryScreenView = FactoryScreenView(this).apply {
-            homeVisible = { game.presentedScreen is ForestGdxScreen && !game.heroOverlayVisible }
+            homeVisible = { !game.heroOverlayVisible || heroTransitionRunning }
             homeReveal = { game.forestScreen?.homeReveal ?: 0f }
+            menuTitleMotion = { game.compactTitleMotion }
+            menuBodyMotion = { game.compactBodyMotion }
+            zoneVisible = { game.menuZone }
+            activeDestination = { when (game.activeZone) {
+                ActiveZone.MINING -> 0
+                ActiveZone.MONSTER -> 2
+                else -> 1
+            } }
+            onSelectDestination = { index -> Gdx.app.postRunnable { game.zoneScreen?.selectSharedDestination(index) } }
+            onSelectFocus = { focus -> Gdx.app.postRunnable { game.zoneScreen?.selectSharedFocus(focus) } }
+            onNavigateHome = { goPage(false) }
         }
 
         game.scenePanelTop = {
-            if (game.screen is ZoneGdxScreen) game.zoneScreen?.panelTop ?: 1640f
-            else 1662f * (1f - factoryScreenView.panelExpansion) + factoryScreenView.panelOffsetY +
-                1352f * (1f - (game.forestScreen?.homeReveal ?: 0f))
+            1640f * (1f - factoryScreenView.panelExpansion) + factoryScreenView.panelOffsetY +
+                1374f * (1f - (game.forestScreen?.homeReveal ?: 0f))
         }
 
         game.onOpenHeroScreen = { runOnUiThread { showHero() } }
         game.onNavigateHome = { runOnUiThread { goPage(false) } }
         game.onNavigateZone = { runOnUiThread { goPage(true) } }
         game.onOpenFactoryScreen = { runOnUiThread { expandFactory(1f) } }
-        game.onToggleZonePanel = { runOnUiThread { toggleZone() } }
+        game.onToggleZonePanel = { runOnUiThread { expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f) } }
         factoryScreenView.onClose = {
             expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f)
         }
@@ -52,11 +68,17 @@ class GameActivity : AndroidApplication() {
         heroScreenView.onNavigateHome = { goPage(false) }
         heroScreenView.onNavigateZone = { goPage(true) }
 
+        transitionShield = View(this).apply {
+            visibility = View.GONE
+            isClickable = true
+        }
         setContentView(FrameLayout(this).apply {
             val full = FrameLayout.LayoutParams(-1, -1)
             addView(gameView, full)
             addView(factoryScreenView, FrameLayout.LayoutParams(-1, -1))
             addView(heroScreenView, FrameLayout.LayoutParams(-1, -1))
+            addView(transitionShield, FrameLayout.LayoutParams(-1, -1))
+            addView(startupVeil, FrameLayout.LayoutParams(-1, -1))
         })
     }
 
@@ -91,70 +113,57 @@ class GameActivity : AndroidApplication() {
             update = { factoryScreenView.panelExpansion = it }, after = { finishNavigation() })
     }
 
-    private fun toggleZone() {
-        if (game.navigationLocked) return
-        val zone = game.zoneScreen ?: return
+    private fun fadeHero(entering: Boolean, after: () -> Unit) {
         lockNavigation()
-        animateValue(zone.panelExpansion, if (zone.panelExpansion < 0.5f) 1f else 0f,
-            update = { zone.panelExpansion = it }, after = { finishNavigation() })
+        heroTransitionRunning = true
+        transitionShield.visibility = View.VISIBLE
+        heroScreenView.alpha = if (entering) 0f else 1f
+        heroScreenView.visibility = View.VISIBLE
+        heroScreenView.invalidate()
+        // Keep the destination world and its panel painted underneath the full-screen Hero.
+        factoryScreenView.invalidate()
+        animateValue(if (entering) 0f else 1f, if (entering) 1f else 0f, 450L,
+            update = { heroScreenView.alpha = it }, after = {
+                after()
+                heroTransitionRunning = false
+                transitionShield.visibility = View.GONE
+                factoryScreenView.invalidate()
+                finishNavigation()
+            })
     }
 
     private fun showHero() {
-        if (game.navigationLocked) return
+        if (game.navigationLocked || game.heroOverlayVisible) return
         game.heroOverlayVisible = true
-        factoryScreenView.panelExpansion = 0f
-        factoryScreenView.panelOffsetY = 0f
-        game.zoneScreen?.let { it.panelExpansion = 0f; it.panelOffsetY = 0f }
-        heroScreenView.visibility = View.VISIBLE
-        heroScreenView.invalidate()
         Gdx.app.postRunnable { Gdx.input.inputProcessor = null }
-    }
-
-    private fun switchScene(toZone: Boolean, expanded: Boolean, hidden: Boolean, ready: () -> Unit) {
-        heroScreenView.visibility = View.GONE
-        game.heroOverlayVisible = false
-        if (!toZone) {
-            factoryScreenView.panelExpansion = if (expanded) 1f else 0f
-            factoryScreenView.panelOffsetY = if (hidden) 3014f else 0f
-        }
-        Gdx.app.postRunnable {
-            if (toZone) {
-                game.navigateToZone()
-                game.zoneScreen?.let {
-                    it.panelExpansion = if (expanded) 1f else 0f
-                    it.panelOffsetY = if (hidden) 3014f else 0f
-                }
-            } else game.navigateToForest()
-            // Commit Android overlays only once the destination has actually drawn.
-            game.afterSceneFrame = { runOnUiThread {
-                factoryScreenView.invalidate()
-                if (toZone) {
-                    factoryScreenView.panelExpansion = 0f
-                    factoryScreenView.panelOffsetY = 0f
-                } else game.zoneScreen?.let { it.panelExpansion = 0f; it.panelOffsetY = 0f }
-                ready()
-            } }
+        fadeHero(entering = true) {
+            // Reset the underlying panel only after Hero has become fully opaque.
+            factoryScreenView.panelExpansion = 0f
+            factoryScreenView.panelOffsetY = 0f
+            game.zoneScreen?.let { it.panelExpansion = 0f; it.panelOffsetY = 0f }
         }
     }
 
     private fun goPage(toZone: Boolean) {
         if (game.navigationLocked) return
-        val fromZone = game.screen is ZoneGdxScreen
-        val expanded = !game.heroOverlayVisible && if (fromZone)
-            (game.zoneScreen?.panelExpansion ?: 0f) > 0.99f else factoryScreenView.panelExpansion > 0.99f
+        if (game.heroOverlayVisible) {
+            game.menuZone = toZone
+            fadeHero(entering = false) {
+                game.heroOverlayVisible = false
+                heroScreenView.visibility = View.GONE
+                heroScreenView.alpha = 1f
+            }
+            return
+        }
+        if (game.menuZone == toZone) return
         lockNavigation()
-        if (fromZone != toZone && expanded) {
-            // The old panel leaves completely before the destination panel enters.
-            animateValue(0f, 3014f, 450L, update = {
-                if (fromZone) game.zoneScreen?.panelOffsetY = it else factoryScreenView.panelOffsetY = it
-            }, after = {
-                switchScene(toZone, expanded = true, hidden = true) {
-                    animateValue(3014f, 0f, 520L, update = {
-                        if (toZone) game.zoneScreen?.panelOffsetY = it else factoryScreenView.panelOffsetY = it
-                    }, after = { finishNavigation() })
-                }
-            })
-        } else switchScene(toZone, expanded = false, hidden = false) { finishNavigation() }
+        // The world, native panel, header background and navigation never switch surfaces.
+        // Only the content and heading leave and enter inside their existing clips.
+        animateValue(0f, 1f, 420L, update = { game.compactMenuMotion = it }, after = {
+            game.menuZone = toZone
+            animateValue(1f, 0f, 460L, update = { game.compactMenuMotion = it },
+                after = { finishNavigation() })
+        })
     }
 
     override fun onDestroy() {
@@ -168,9 +177,8 @@ class GameActivity : AndroidApplication() {
         if (game.navigationLocked) return
         when {
             game.heroOverlayVisible -> goPage(false)
-            game.screen is ZoneGdxScreen && (game.zoneScreen?.panelExpansion ?: 0f) > 0f -> toggleZone()
             factoryScreenView.panelExpansion > 0f -> expandFactory(0f)
-            game.screen is ZoneGdxScreen -> goPage(false)
+            game.menuZone -> goPage(false)
             else -> super.onBackPressed()
         }
     }

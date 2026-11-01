@@ -14,7 +14,10 @@ class GearWorksGame : Game() {
 
     lateinit var batch: SpriteBatch
 
-    var activeZone: ActiveZone = ActiveZone.FOREST
+    @Volatile var menuZone = false
+    @Volatile var heroRevealX = 0.5f
+    @Volatile var heroRevealY = 0.5f
+    @Volatile var activeZone: ActiveZone = ActiveZone.FOREST
 
     // Single shared world and hero controller across all screens (continuous simulation)
     val world = ForestWorld()
@@ -23,6 +26,7 @@ class GearWorksGame : Game() {
 
     @Volatile var presentedScreen: com.badlogic.gdx.Screen? = null
         private set
+    var onFirstFrame: (() -> Unit)? = null
     var afterSceneFrame: (() -> Unit)? = null
 
     var forestScreen: ForestGdxScreen? = null
@@ -30,9 +34,12 @@ class GearWorksGame : Game() {
 
     var onOpenHeroScreen: (() -> Unit)? = null
     var scenePanelTop: (() -> Float)? = null
-    val visibleSceneHeight: Float get() = (scenePanelTop?.invoke() ?: 1662f).coerceIn(1662f, 3014f)
+    val visibleSceneHeight: Float get() = (scenePanelTop?.invoke() ?: 1640f).coerceIn(1640f, 3014f)
     @Volatile var heroOverlayVisible = false
     @Volatile var navigationLocked = false
+    @Volatile var compactMenuMotion = 0f
+    val compactTitleMotion: Float get() = (compactMenuMotion / 0.45f).coerceIn(0f, 1f)
+    val compactBodyMotion: Float get() = ((compactMenuMotion - 0.20f) / 0.80f).coerceIn(0f, 1f)
     var onNavigateHome: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
     var onToggleZonePanel: (() -> Unit)? = null
@@ -67,7 +74,12 @@ class GearWorksGame : Game() {
 
     override fun render() {
         super.render()
+        val firstFrame = presentedScreen == null
         presentedScreen = screen
+        if (firstFrame) {
+            onFirstFrame?.invoke()
+            onFirstFrame = null
+        }
         afterSceneFrame?.let { callback ->
             afterSceneFrame = null
             callback()

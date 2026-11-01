@@ -61,7 +61,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         private const val DUNGEON_LAND_W = 1220f
         private const val DUNGEON_LAND_H = 1002f
         private const val TINY_RPG_SIZE = 1050f
-        private const val HERO_DRAW_SIZE = 380f
+        private const val HERO_DRAW_SIZE = 185f
     }
 
     enum class FocusMode {
@@ -190,6 +190,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private val axeAnimationMap = mutableMapOf<String, Triple<Array<TextureRegion>, Array<TextureRegion>, Array<TextureRegion>>>()
 
     // Custom Red-Scarf Hero Animations (Monster Zone)
+    private val combatFrameSets = mutableMapOf<Boolean, List<Array<TextureRegion>>>()
+    private var combatArmorEquipped: Boolean? = null
     private var heroIdleFrames = Array<TextureRegion>()
     private var heroWalkFrames = Array<TextureRegion>()
     private var heroAttackFrames = Array<TextureRegion>()
@@ -382,13 +384,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Hero Animations (Woodcutter - Forest Biome)
         checkAndUpdateEquippedAxe()
 
-        // Custom Red-Scarf Hero Animations (Monster Zone)
-        heroIdleFrames = loadStripFrames("game/object/CHAR/hero/Hero_Idle.png", 4, 160, 160)
-        heroWalkFrames = loadStripFrames("game/object/CHAR/hero/Hero_Walk.png", 7, 160, 160)
-        heroAttackFrames = loadStripFrames("game/object/CHAR/hero/Hero_Attack.png", 8, 160, 160)
-        heroHurtFrames = loadStripFrames("game/object/CHAR/hero/Hero_Hurt.png", 3, 160, 160)
-        heroDeathFrames = loadStripFrames("game/object/CHAR/hero/Hero_Death.png", 4, 160, 160)
-        heroSpecialFrames = loadStripFrames("game/object/CHAR/hero/Hero_Special.png", 6, 160, 160)
+        // Prepare both supplied combat appearances before navigating to Monster.
+        for (armored in listOf(false, true)) {
+            val directory = if (armored) "VERSI ANIMASI ARMOR KAYU + PEDANG KAYU" else "VERSI ANIMASI PEDANG KAYU"
+            combatFrameSets[armored] = listOf(
+                loadCombatFrames(directory, "idle", 8), loadCombatFrames(directory, "walk", 8),
+                loadCombatFrames(directory, "attack", 4), loadCombatFrames(directory, "hurt", 4),
+                loadCombatFrames(directory, "death", 8))
+        }
+        updateCombatAppearance()
 
         // Tiny RPG Orc Animations (Mobs - Monster Zone)
         orcIdleFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Idle.png", 6, 100, 100)
@@ -485,7 +489,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private fun loadFrames(subDir: String, folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
         val arr = Array<TextureRegion>(count)
         for (i in 1..count) {
-            val path = "game/object/CHAR/animate/char/VERSI KAPAK/$subDir/$folder/$i.png"
+            val action = if (folder == "attack") "chop" else folder
+            val path = "game/object/CHAR/animate/char/VERSI ANIMASI KAPAK KAYU/$action/$i.png"
             val reg = loadRegion(path)
             if (reg != null) {
                 reg.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
@@ -494,6 +499,30 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
         }
         return arr
+    }
+
+    private fun loadCombatFrames(directory: String, action: String, count: Int): Array<TextureRegion> {
+        val frames = Array<TextureRegion>(count)
+        for (i in 1..count) {
+            val region = loadRegion("game/object/CHAR/animate/char/$directory/$action/$i.png")
+                ?: error("Missing character frame: $directory/$action/$i.png")
+            region.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
+            frames.add(region)
+        }
+        return frames
+    }
+
+    private fun updateCombatAppearance() {
+        val armored = HeroGameState.equippedArmor?.id == "armor_kayu"
+        if (combatArmorEquipped == armored) return
+        val frames = combatFrameSets[armored] ?: return
+        heroIdleFrames = frames[0]
+        heroWalkFrames = frames[1]
+        heroAttackFrames = frames[2]
+        heroHurtFrames = frames[3]
+        heroDeathFrames = frames[4]
+        heroSpecialFrames = heroAttackFrames
+        combatArmorEquipped = armored
     }
 
     private fun loadStripFrames(path: String, frameCount: Int, tileWidth: Int = 100, tileHeight: Int = 100): Array<TextureRegion> {
@@ -570,6 +599,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     @Volatile var panelOffsetY = 0f
     val panelTop: Float get() = 1640f * (1f - panelExpansion) + panelOffsetY
     private var panelDrawing = false
+    private val menuBodyTransform = com.badlogic.gdx.math.Matrix4()
+    private val savedMenuTransform = com.badlogic.gdx.math.Matrix4()
     private var expandRegion: TextureRegion? = null
 
     private fun mappedY(y: Float): Float {
@@ -710,7 +741,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun advanceMonsterScene(dt: Float, fromHome: Boolean = false) {
         if (fromHome) islandTime += dt
-        if (isMonsterActive) updateMonsterZoneSimulation(dt)
+        if (isMonsterActive && HeroGameState.afkFocus == AfkFocus.HUNT) {
+            updateMonsterZoneSimulation(dt)
+        } else if (isMonsterActive) monsterHeroAnimTime += dt
     }
 
     fun drawSharedMonsterScene() { drawMonsterZoneScene() }
@@ -966,7 +999,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     activeTarget.hurtTimer = 0f
                     monsterKillCount++
                     val reward = 5
-                    coinCount += reward
+                    HeroGameState.gainExperience(reward)
                     monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 85f, reward))
                     pickupSound?.play(0.80f)
                 } else {
@@ -1067,7 +1100,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     ) {
         val size = HERO_DRAW_SIZE
         val originX = size * 0.50f
-        val originY = size * 0.25f
+        val originY = 0f
         val glX = x - originX
         val glY = DESIGN_HEIGHT - y - originY
         val scaleX = if (facingRight) 1f else -1f
@@ -1208,10 +1241,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun drawMonsterZoneHero(floatOffset: Float) {
+        updateCombatAppearance()
         val x = monsterHeroX
         val y = monsterHeroY + floatOffset
 
-        val frames = when (monsterHeroCombatState) {
+        val displayState = if (HeroGameState.afkFocus == AfkFocus.HUNT) monsterHeroCombatState else HeroCombatState.IDLE
+        val frames = when (displayState) {
             HeroCombatState.IDLE -> heroIdleFrames
             HeroCombatState.WALKING -> heroWalkFrames
             HeroCombatState.ATTACKING -> heroAttackFrames
@@ -1224,8 +1259,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             val frameDuration = when (monsterHeroCombatState) {
                 HeroCombatState.IDLE -> 0.16f
                 HeroCombatState.WALKING -> 0.085f
-                HeroCombatState.ATTACKING -> 0.075f
-                HeroCombatState.SPECIAL -> 0.14f
+                HeroCombatState.ATTACKING -> 0.60f / heroAttackFrames.size.coerceAtLeast(1)
+                HeroCombatState.SPECIAL -> 0.85f / heroSpecialFrames.size.coerceAtLeast(1)
                 HeroCombatState.HURT -> 0.10f
                 HeroCombatState.DYING -> 0.15f
             }
@@ -1256,7 +1291,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val barH = 18f
         val barBorder = 4f
         val barX = x - barW / 2f
-        val barY = y - 145f
+        val barY = y - HERO_DRAW_SIZE - 20f
 
         // Black outer frame
         fillRect(0.08f, 0.06f, 0.06f, 1f, barX - barBorder, barY - barBorder, barW + barBorder * 2f, barH + barBorder * 2f)
@@ -1291,7 +1326,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 0.95f, 0.76f, 0.25f, alphaNorm,
                 6f
             )
-            drawCenteredText("+${popup.amount}", pillX + 46f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
+            drawCenteredText("+${popup.amount} EXP", pillX + 46f, curY, 0.88f, 1f, 0.95f, 0.4f, alphaNorm)
             goldCoinRegion?.let {
                 game.batch.setColor(1f, 1f, 1f, alphaNorm)
                 drawReg(it, pillX + 88f, curY - 24f, 48f, 48f)
@@ -1506,25 +1541,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             val frameIndex = when (hero.state) {
                 HeroState.IDLE -> (hero.animTime * 6f).toInt() % frames.size
                 HeroState.WALKING -> (hero.animTime * 12f).toInt() % frames.size
-                HeroState.CHOPPING -> {
-                    when {
-                        swingProgress < 0.26f -> 0
-                        swingProgress < 0.50f -> 1
-                        swingProgress < 0.74f -> 2
-                        swingProgress < 0.90f -> 3
-                        else -> 0
-                    }.coerceIn(0, frames.size - 1)
-                }
+                HeroState.CHOPPING -> HeroController.chopFrameIndex(swingProgress).coerceIn(0, frames.size - 1)
             }
 
             var scaleX = 1f
             var scaleY = 1f
-            if (hero.state == HeroState.CHOPPING) {
-                if (swingProgress in 0.40f..0.65f) {
-                    scaleY = 1.05f
-                    scaleX = 0.96f
-                }
-            } else if (hero.state == HeroState.WALKING) {
+            if (hero.state == HeroState.WALKING) {
                 val step = sin(hero.animTime * 12f)
                 scaleY = 1f + abs(step) * 0.03f
                 scaleX = 1f - abs(step) * 0.02f
@@ -1691,7 +1713,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 6f
             )
 
-            drawCenteredText("+${popup.amount}", pillX + 45f, curY, 0.90f, 1f, 1f, 1f, alphaNorm)
+            drawCenteredText("+${popup.amount} EXP", pillX + 45f, curY, 0.90f, 1f, 1f, 1f, alphaNorm)
 
             logRegion?.let {
                 game.batch.setColor(1f, 1f, 1f, alphaNorm)
@@ -1783,13 +1805,16 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         castleLogoRegion?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
-            drawReg(it, 38f, 1723f, 160f, 153f)
+            drawReg(it, 38f - DESIGN_WIDTH * game.compactTitleMotion, 1723f, 160f, 153f)
         }
-        drawLeftText("ZONE MAP", 221f, 1800f, 2.05f, 1f, 1f, 1f, 1f)
+        drawLeftText("ZONE MAP", 221f - DESIGN_WIDTH * game.compactTitleMotion, 1800f, 2.05f, 1f, 1f, 1f, 1f)
 
         game.batch.setColor(1f, 1f, 1f, 1f)
         expandRegion?.let { drawReg(it, 1190f, 1748f, 92f, 92f) }
 
+        savedMenuTransform.set(game.batch.transformMatrix)
+        menuBodyTransform.set(savedMenuTransform).translate(0f, -1200f * game.compactBodyMotion, 0f)
+        game.batch.transformMatrix = menuBodyTransform
         // Parchment Board Background (#E9D9B4)
         drawPanel(
             24f, 1912f, 1306f, 925f,
@@ -1801,6 +1826,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Left Column ("FOREST BIOME" container #101:471) & Right Column ("FOCUS MODE" #101:462 + "ROH 2" #101:472)
         drawLeftColumnFigma()
         drawRightColumnFigma()
+        game.batch.transformMatrix = savedMenuTransform
     }
 
     // -------------------------------------------------------------------------
@@ -2141,6 +2167,34 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
 
         return false
+    }
+
+    // Native shared panel forwards selections on the GL thread.
+    fun selectSharedDestination(index: Int) {
+        if (index !in 0..2) return
+        currentDestinationIndex = index
+        game.activeZone = when (index) {
+            0 -> ActiveZone.MINING
+            2 -> ActiveZone.MONSTER
+            else -> ActiveZone.FOREST
+        }
+        if (index == 1) focusMode = FocusMode.MATERIAL
+        pickupSound?.play(0.75f)
+    }
+
+    fun selectSharedFocus(focus: AfkFocus) {
+        HeroGameState.afkFocus = focus
+        when (focus) {
+            AfkFocus.HUNT -> {
+                focusMode = FocusMode.HUNT
+                selectSharedDestination(2)
+            }
+            AfkFocus.MATERIAL -> {
+                focusMode = FocusMode.MATERIAL
+                if (game.activeZone == ActiveZone.MONSTER) selectSharedDestination(1)
+            }
+            AfkFocus.OFF -> Unit
+        }
     }
 
     override fun keyDown(keycode: Int): Boolean = false

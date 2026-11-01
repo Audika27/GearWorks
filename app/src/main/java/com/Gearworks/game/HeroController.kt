@@ -13,8 +13,18 @@ import kotlin.math.floor
 class HeroController(private val world: ForestWorld) {
 
     companion object {
-        private const val WALK_SPEED = 2.4f      // 8.5 tiles/sec (100% turbo sprint)
-        const val SWING_SECONDS = 0.68f          // 90ms: hyper-speed 11 chops/sec!
+        private const val WALK_SPEED = 2.4f      // Tiles per second.
+        const val SWING_SECONDS = 0.90f          // A complete wooden-tool swing.
+        const val CHOP_REACH = 0.44f
+        const val CHOP_IMPACT_PROGRESS = 0.64f
+
+        fun chopFrameIndex(progress: Float): Int = when {
+            progress < 0.20f -> 0 // ready
+            progress < 0.42f -> 1 // lift
+            progress < CHOP_IMPACT_PROGRESS -> 2 // backswing
+            progress < 0.84f -> 3 // forward strike / contact
+            else -> 0 // recover
+        }
         private const val RETRY_SECONDS = 0.25f  // instant tree target lock
 
         private val DIRS = arrayOf(
@@ -88,7 +98,7 @@ class HeroController(private val world: ForestWorld) {
                 path.clear()
                 steps.forEach { path.addLast(it) }
                 target = tree
-                if (path.isEmpty()) startChopping() else setState(HeroState.WALKING)
+                setState(HeroState.WALKING)
                 return
             }
 
@@ -119,7 +129,7 @@ class HeroController(private val world: ForestWorld) {
         val hero = world.hero
         val next = path.firstOrNull()
         if (next == null) {
-            startChopping()
+            approachTree(dt)
             return
         }
 
@@ -148,7 +158,7 @@ class HeroController(private val world: ForestWorld) {
             hero.x = tx
             hero.y = ty
             path.removeFirst()
-            if (path.isEmpty()) startChopping()
+
         } else {
             hero.x += dx / dist * step
             hero.y += dy / dist * step
@@ -156,6 +166,27 @@ class HeroController(private val world: ForestWorld) {
     }
 
     // ------------------------------------------------------------ CHOPPING
+
+    private fun approachTree(dt: Float) {
+        val tree = target
+        if (tree == null || !tree.isChoppable) {
+            setState(HeroState.IDLE)
+            retryTimer = 0f
+            return
+        }
+        val hero = world.hero
+        val dx = tree.col + 0.5f - hero.x
+        val dy = tree.row + 0.5f - hero.y
+        val distance = abs(dx) + abs(dy)
+        hero.facingRight = dx - dy >= 0f
+        if (distance <= CHOP_REACH + 0.001f) {
+            startChopping()
+            return
+        }
+        val step = minOf(WALK_SPEED * dt, distance - CHOP_REACH)
+        hero.x += dx / distance * step
+        hero.y += dy / distance * step
+    }
 
     private fun startChopping() {
         val tree = target
@@ -166,11 +197,7 @@ class HeroController(private val world: ForestWorld) {
         }
 
         val hero = world.hero
-        val col = floor(hero.x).toInt()
-        val row = floor(hero.y).toInt()
-        hero.x = col + 0.5f
-        hero.y = row + 0.5f
-        hero.facingRight = (tree.col - col) - (tree.row - row) >= 0
+        hero.facingRight = (tree.col + 0.5f - hero.x) - (tree.row + 0.5f - hero.y) >= 0f
 
         swingTime = 0f
         hasHitThisSwing = false
@@ -188,10 +215,14 @@ class HeroController(private val world: ForestWorld) {
 
         swingTime += dt
 
-        // Synchronized impact right as the axe blade hits the trunk (at 50% of swing = 45ms)
-        if (swingTime >= SWING_SECONDS * 0.50f && !hasHitThisSwing) {
+        // Sound, damage, tree shake and chips all start on the forward-strike frame.
+        if (swingTime >= SWING_SECONDS * CHOP_IMPACT_PROGRESS && !hasHitThisSwing) {
             hasHitThisSwing = true
-            if (world.hitTree(tree)) {
+            if (world.hitTree(tree, when (HeroGameState.equippedAxe?.id) {
+                "axe_batu" -> 2
+                "axe_besi" -> 3
+                else -> 1
+            })) {
                 targetFelled = true
             }
         }

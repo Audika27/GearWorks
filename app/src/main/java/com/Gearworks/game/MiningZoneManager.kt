@@ -141,11 +141,11 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
         // Load hero animation frames (Versi Kosongan / Kapak Kayu)
         for (i in 1..8) {
-            loadRegion("game/object/CHAR/animate/char/VERSI KOSONGAN/idle/$i.png")?.let { idleFrames.add(it) }
-            loadRegion("game/object/CHAR/animate/char/VERSI KOSONGAN/walk/$i.png")?.let { walkFrames.add(it) }
+            loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/idle/$i.png")?.let { idleFrames.add(it) }
+            loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/walk/$i.png")?.let { walkFrames.add(it) }
         }
         for (i in 1..4) {
-            loadRegion("game/object/CHAR/animate/char/VERSI KOSONGAN/attack/$i.png")?.let { attackFrames.add(it) }
+            loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/mine/$i.png")?.let { attackFrames.add(it) }
         }
     }
 
@@ -155,6 +155,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
             if (file.exists()) {
                 val tex = Texture(file)
                 texturesToDispose.add(tex)
+                tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
                 TextureRegion(tex)
             } else null
         } catch (_: Throwable) {
@@ -202,6 +203,12 @@ class MiningZoneManager(private val game: GearWorksGame) {
             }
         }
 
+        if (HeroGameState.afkFocus != AfkFocus.MATERIAL) {
+            heroState = HeroMiningState.IDLE
+            miningSwingTime = 0f
+            hasDealtDamageThisSwing = false
+            return
+        }
         // 2. Hero Target Selection & Movement
         if (currentTargetNode == null || currentTargetNode!!.isDepleted) {
             // Find nearest available ore node
@@ -226,13 +233,13 @@ class MiningZoneManager(private val game: GearWorksGame) {
             val dCol = target.col - heroCol
             val dRow = target.row - heroRow
             val dist = sqrt(dCol * dCol + dRow * dRow)
-            val miningRange = 0.85f
+            val miningRange = 0.40f
 
-            if (dist > miningRange) {
+            if (dist > miningRange + 0.001f) {
                 // Walk toward target ore
                 heroState = HeroMiningState.WALKING
                 val moveSpeed = 2.4f * dt
-                val step = min(moveSpeed, dist)
+                val step = min(moveSpeed, dist - miningRange)
                 heroCol += (dCol / dist) * step
                 heroRow += (dRow / dist) * step
                 heroFacingRight = (dCol - dRow) >= 0f
@@ -271,7 +278,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
                                 icon = oreIronRegion
                             )
                         )
-                        HeroGameState.coins += 2
+                        HeroGameState.collectedOre += 3
+                        HeroGameState.collectedStone += 1
                     }
                 } else if (progress > 0.65f) {
                     hasDealtDamageThisSwing = false
@@ -450,7 +458,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
         val drawW = HERO_DRAW_SIZE
         val drawH = HERO_DRAW_SIZE
         val glHeroX = x - drawW / 2f
-        val glHeroY = DESIGN_HEIGHT - (y + drawH * 0.82f)
+        val glHeroY = DESIGN_HEIGHT - y
 
         val prevFlip = heroRegion.isFlipX
         val shouldFlip = !heroFacingRight
@@ -460,35 +468,11 @@ class MiningZoneManager(private val game: GearWorksGame) {
         batch.draw(heroRegion, glHeroX, glHeroY, drawW, drawH)
         if (prevFlip != shouldFlip) heroRegion.flip(true, false)
 
-        // Draw Pickaxe in Hero's hand
-        pickaxeRegion?.let { pTex ->
-            val pW = 82f
-            val pH = 82f
-            val swingP = if (heroState == HeroMiningState.MINING) (miningSwingTime % 0.36f) / 0.36f else 0f
-            val angle = if (heroState == HeroMiningState.MINING) {
-                when {
-                    swingP < 0.25f -> -35f
-                    swingP < 0.50f -> 20f
-                    swingP < 0.75f -> 55f
-                    else -> 10f
-                }
-            } else 0f
-
-            val handOffX = if (heroFacingRight) 28f else -28f
-            val handOffY = -12f
-            val glPx = x + handOffX - pW / 2f
-            val glPy = DESIGN_HEIGHT - (y + drawH * 0.45f + handOffY)
-
-            val scaleX = if (heroFacingRight) 1f else -1f
-            val effAngle = if (heroFacingRight) angle else -angle
-            batch.draw(pTex, glPx, glPy, pW / 2f, pH / 2f, pW, pH, scaleX, 1f, -effAngle)
-        }
-
         // Hero Health Bar (Green, centered over head)
         val hpBarW = 100f
         val hpBarH = 14f
         val hpBarX = x - hpBarW / 2f
-        val hpBarY = y - drawH * 0.95f
+        val hpBarY = y - drawH - 20f
         fillRect(batch, 0.10f, 0.08f, 0.06f, 1f, hpBarX - 2f, hpBarY - 2f, hpBarW + 4f, hpBarH + 4f)
         fillRect(batch, 0.24f, 0.82f, 0.30f, 1f, hpBarX, hpBarY, hpBarW, hpBarH)
     }

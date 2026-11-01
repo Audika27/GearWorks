@@ -363,8 +363,8 @@ class FactoryForestView @JvmOverloads constructor(
         }
 
         when (tree.type) {
-            TreeType.ROUND -> drawTree(canvas, x + shakeX, y, 350f * size, 375f * size, false)
-            TreeType.PINE -> drawTree(canvas, x + shakeX, y, 220f * size, 280f * size, true)
+            TreeType.ROUND -> drawTree(canvas, x + shakeX, y, 245f * size, 262.5f * size, false)
+            TreeType.PINE -> drawTree(canvas, x + shakeX, y, 176f * size, 224f * size, true)
         }
 
         if (tree.isFalling) {

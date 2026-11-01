@@ -19,6 +19,21 @@ data class EquipmentItem(
 )
 
 object HeroGameState {
+    @Volatile var afkFocus = AfkFocus.MATERIAL
+    @Volatile var collectedWood = 0
+    @Volatile var collectedOre = 0
+    @Volatile var collectedStone = 0
+
+    fun gainExperience(amount: Int) {
+        require(amount >= 0)
+        currentExp += amount
+        while (currentExp >= maxExp) {
+            currentExp -= maxExp
+            level += 1
+            maxExp += 25
+        }
+    }
+
     var level: Int = 1
     // XP starts at 0 for grinding experience
     var currentExp: Int = 0
@@ -50,6 +65,10 @@ object HeroGameState {
     }
 
     fun resetToDefault() {
+        afkFocus = AfkFocus.MATERIAL
+        collectedWood = 0
+        collectedOre = 0
+        collectedStone = 0
         level = 1
         currentExp = 0
         maxExp = 100
