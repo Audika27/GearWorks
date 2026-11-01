@@ -2,6 +2,7 @@ package com.Gearworks.game
 
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.random.Random
 
 /**
  * GearWorks - Forest world state (data + rules, no drawing).
@@ -13,12 +14,13 @@ enum class TreeType { ROUND, PINE }
 
 enum class HeroState { IDLE, WALKING, CHOPPING }
 
-class Tree(val col: Int, val row: Int, val type: TreeType) {
+class Tree(var col: Int, var row: Int, var type: TreeType) {
     // Tweak these to balance the game.
-    val maxHp: Int = if (type == TreeType.ROUND) 4 else 3
-    val woodYield: Int = if (type == TreeType.ROUND) 3 else 2
+    val maxHp: Int get() = if (type == TreeType.ROUND) 4 else 3
+    val woodYield: Int get() = if (type == TreeType.ROUND) 3 else 2
 
     var hp: Int = maxHp
+    var growthSpeed: Float = 0.25f
     var growth: Float = 1f        // 0..1, only used while a tree grows back
     var regrowTimer: Float = 0f   // seconds left until a felled tree grows back
     var shake: Float = 0f         // 1..0, set when the tree is hit
@@ -43,13 +45,12 @@ class WoodPopup(val x: Float, val y: Float, val amount: Int) {
     var age: Float = 0f
 }
 
-class ForestWorld {
+class ForestWorld(private val random: Random = Random.Default) {
 
     companion object {
         const val GRID = 5
-        const val REGROW_SECONDS = 3.6f    // super rapid 1.4s regrowth (100% turbo action)
+        const val REGROW_SECONDS = 18f
         const val POPUP_SECONDS = 0.40f    // fast 0.4s floating popup
-        private const val GROW_SPEED = 4.5f // instant springy regrowth
     }
 
     val trees: List<Tree> = listOf(
@@ -124,19 +125,31 @@ class ForestWorld {
                 if (tree.fallProgress >= 1f) {
                     tree.isFalling = false
                     tree.fallProgress = 1f
-                    tree.regrowTimer = REGROW_SECONDS
+                    tree.regrowTimer = REGROW_SECONDS + random.nextFloat() * 14f
                     wood += tree.woodYield
                     popups.add(WoodPopup(tree.col + 0.5f, tree.row + 0.5f, tree.woodYield))
                     onWoodPickupSound?.invoke()
                 }
             } else if (tree.hp <= 0) {
                 tree.regrowTimer -= dt
-                if (tree.regrowTimer <= 0f && !isReserved(tree.col, tree.row)) {
-                    tree.hp = tree.maxHp
-                    tree.growth = 0f
+                if (tree.regrowTimer <= 0f) {
+                    val candidates = (0 until GRID * GRID).filter { tile ->
+                        val col = tile % GRID
+                        val row = tile / GRID
+                        !isReserved(col, row) && trees.none { it !== tree && it.col == col && it.row == row }
+                    }
+                    if (candidates.isNotEmpty()) {
+                        val tile = candidates.random(random)
+                        tree.col = tile % GRID
+                        tree.row = tile / GRID
+                        tree.type = if (random.nextBoolean()) TreeType.ROUND else TreeType.PINE
+                        tree.growthSpeed = 1f / (3f + random.nextFloat() * 2f)
+                        tree.hp = tree.maxHp
+                        tree.growth = 0f
+                    }
                 }
             } else if (tree.growth < 1f) {
-                tree.growth = min(1f, tree.growth + dt * GROW_SPEED)
+                tree.growth = min(1f, tree.growth + dt * tree.growthSpeed)
             }
         }
 
