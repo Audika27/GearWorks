@@ -1848,11 +1848,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val headerH = 166f
         drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, cardX, headerY, cardW, headerH, 25f)
 
-        forestBiomeLogoRegion?.let {
+        val headerIcon = if (isMiningActive) (game.miningManager.oreIronRegion ?: forestBiomeLogoRegion)
+                         else if (isMonsterActive) (monsterNestLogoRegion ?: forestBiomeLogoRegion)
+                         else forestBiomeLogoRegion
+        headerIcon?.let {
             game.batch.setColor(1f, 1f, 1f, 1f)
             drawReg(it, 70f, 1973f, 132f, 146f)
         }
-        drawLeftText("FOREST BIOME", 229f, 2028f, 1.32f, 1f, 1f, 1f, 1f)
+        val headerTitle = if (isMiningActive) "MINING BIOME" else if (isMonsterActive) "MONSTER BIOME" else "FOREST BIOME"
+        drawLeftText(headerTitle, 229f, 2028f, 1.32f, 1f, 1f, 1f, 1f)
         drawLeftText("CHOOSE YOUR DESTINATION", 229f, 2082f, 0.62f, 1f, 1f, 1f, 0.78f)
 
         // Separator lines between cards (#101:477)
@@ -2025,7 +2029,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Bottom Box inside Focus Mode (#101:465: x=827, y=2427, w=483.78, h=126.57, fill=#261109, radius=25)
         drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, colX, 2427f, colW, 127f, 25f)
-        drawLeftText("your percentage.", 843f, 2466f, 0.54f, 1f, 1f, 1f, 1f)
+        val statusText = if (isMiningActive) "MINING: +3 ORE, +2 COINS"
+                         else if (isMonsterActive) "HUNTING: DROP TULANG DAN DAGING"
+                         else "CHOPPING: +3 WOOD, +1 COIN"
+        drawLeftText(statusText, 843f, 2466f, 0.54f, 1f, 1f, 1f, 1f)
 
         // 2. ZONA 2 Card (#101:472: x=827, y=2581, w=483.78, h=214.28, fill=#534949, radius=50)
         val zona2Y = 2581f

@@ -136,6 +136,7 @@ class ForestWorld(private val random: Random = Random.Default) {
                     tree.regrowTimer = REGROW_SECONDS + random.nextFloat() * 14f
                     wood += tree.woodYield
                     HeroGameState.collectedWood += tree.woodYield
+                    HeroGameState.woodCount += tree.woodYield
                     popups.add(WoodPopup(tree.col + 0.5f, tree.row + 0.5f, tree.woodYield))
                     onWoodPickupSound?.invoke()
                 }

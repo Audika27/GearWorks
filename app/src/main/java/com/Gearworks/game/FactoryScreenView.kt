@@ -54,9 +54,6 @@ class FactoryScreenView @JvmOverloads constructor(
     private val showingZone get() = zoneVisible?.invoke() == true
     private val huntSelected get() = HeroGameState.afkFocus == AfkFocus.HUNT
     private val materialSelected get() = HeroGameState.afkFocus == AfkFocus.MATERIAL
-    private var lastCollectedWood = 0
-    private var lastCollectedOre = 0
-    private var lastCollectedStone = 0
     var menuTitleMotion: (() -> Float)? = null
     var menuBodyMotion: (() -> Float)? = null
 
@@ -356,9 +353,22 @@ class FactoryScreenView @JvmOverloads constructor(
 
     // ------------------------------------------------------------- game logic
 
-    private fun have(r: Res): Int = stock[r] ?: 0
+    private fun have(r: Res): Int = when (r) {
+        Res.ORE -> HeroGameState.oreCount
+        Res.WOOD -> HeroGameState.woodCount
+        Res.BAR -> HeroGameState.barCount
+        Res.STONE -> HeroGameState.stoneCount
+        Res.GOLD -> HeroGameState.goldCount
+    }
+
     private fun add(r: Res, n: Int) {
-        stock[r] = max(0, have(r) + n)
+        when (r) {
+            Res.ORE -> HeroGameState.oreCount = max(0, HeroGameState.oreCount + n)
+            Res.WOOD -> HeroGameState.woodCount = max(0, HeroGameState.woodCount + n)
+            Res.BAR -> HeroGameState.barCount = max(0, HeroGameState.barCount + n)
+            Res.STONE -> HeroGameState.stoneCount = max(0, HeroGameState.stoneCount + n)
+            Res.GOLD -> HeroGameState.goldCount = max(0, HeroGameState.goldCount + n)
+        }
     }
 
     private fun sawOut() = max(1, lv[2] / 2)
@@ -368,15 +378,6 @@ class FactoryScreenView @JvmOverloads constructor(
     private fun cycleSeconds() = max(2f, 8f - lv[3] * 0.5f)
 
     private fun update(dt: Float) {
-        val wood = HeroGameState.collectedWood
-        val ore = HeroGameState.collectedOre
-        val stone = HeroGameState.collectedStone
-        add(Res.WOOD, (wood - lastCollectedWood).coerceAtLeast(0))
-        add(Res.ORE, (ore - lastCollectedOre).coerceAtLeast(0))
-        add(Res.STONE, (stone - lastCollectedStone).coerceAtLeast(0))
-        lastCollectedWood = wood
-        lastCollectedOre = ore
-        lastCollectedStone = stone
         stubPulse = max(0f, stubPulse - dt * 2.5f)
         inputPulse = max(0f, inputPulse - dt * 1.8f)
 

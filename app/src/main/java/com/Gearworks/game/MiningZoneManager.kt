@@ -1,6 +1,7 @@
 package com.Gearworks.game
 
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.audio.Sound
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.BitmapFont
@@ -8,7 +9,6 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.utils.Array
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -17,18 +17,21 @@ import kotlin.math.sqrt
 
 enum class OreType {
     IRON,
-    GOLD
+    STONE
 }
 
-data class OreNode(
-    val col: Float,
-    val row: Float,
-    var hp: Float = 100f,
-    val maxHp: Float = 100f,
+data class FigmaMiningOre(
+    val id: Int,
+    val relX: Float, // Relative to MINING_LAND_X in Figma #110:382
+    val relY: Float, // Relative to MINING_LAND_Y in Figma #110:382
+    val w: Float = 143f,
+    val h: Float = 177f,
+    val type: OreType = OreType.IRON,
+    val maxHp: Float = if (type == OreType.IRON) 220f else 100f,
+    var hp: Float = if (type == OreType.IRON) 220f else 100f,
     var isDepleted: Boolean = false,
     var respawnTimer: Float = 0f,
-    var shakeTimer: Float = 0f,
-    val type: OreType = OreType.IRON
+    var shakeTimer: Float = 0f
 )
 
 enum class HeroMiningState {
@@ -53,63 +56,91 @@ class MiningImpactParticle(
 class MiningLootPopup(
     var x: Float,
     var y: Float,
-    val text: String,
+    val amount: Int,
     val icon: TextureRegion?,
     var age: Float = 0f,
-    val life: Float = 1.35f
+    val life: Float = 0.90f
 )
 
+/**
+ * 1:1 Figma ZONA TAMBANG (#110:382) Mining Zone Manager.
+ * Features:
+ *  - 100% exact Figma coordinates for LAND, the 7 Ore Nodes (Iron & Stone), and Hero stance
+ *  - Balanced & weighted mining cadence: deliberate 0.72s pickaxe swing with heavy strike impact
+ *  - Tougher iron deposits (220 HP, 8 hits) vs brittle stone (100 HP, 3 hits)
+ *  - Extended, realistic respawn timers (6.5s - 8.5s)
+ *  - Authentic inventory drop icons: circled BATU IRON for iron and smooth pebble for stone
+ *  - Clean English Top HUD: IRON MINE Badge aligned with Coin HUD Pill
+ */
 class MiningZoneManager(private val game: GearWorksGame) {
 
     companion object {
         const val DESIGN_WIDTH = 1354f
         const val DESIGN_HEIGHT = 3014f
 
-        const val MINING_LAND_X = 20f
-        const val MINING_LAND_Y = 620f
-        const val MINING_LAND_W = 1314f
-        const val MINING_LAND_H = 1114f
+        // Exact 1:1 Figma #110:382 LAND Coordinates
+        const val MINING_LAND_X = 67f
+        const val MINING_LAND_Y = 812f
+        const val MINING_LAND_W = 1240f
+        const val MINING_LAND_H = 1052f
 
+        // Hero and Ore dimensions from Figma
         const val HERO_DRAW_SIZE = 175f
-        const val ORE_DRAW_W = 185f
-        const val ORE_DRAW_H = 175f
+        const val ORE_DRAW_W = 143f
+        const val ORE_DRAW_H = 177f
+
+        // Proportional heroic pickaxe height
+        const val PICKAXE_HEROIC_H = 136f
+
+        // Realistic, deliberate mining swing cadence (slowed down for weight & impact)
+        const val MINING_SWING_DURATION = 0.72f
     }
 
     // Pre-cached Texture Regions
     var bgMiningRegion: TextureRegion? = null
     var landMiningRegion: TextureRegion? = null
     var oreIronRegion: TextureRegion? = null
-    var oreGoldRegion: TextureRegion? = null
+    var oreStoneRegion: TextureRegion? = null
     var rockRegion: TextureRegion? = null
     var pickaxeRegion: TextureRegion? = null
-    var logoRegion: TextureRegion? = null
+
+    // Material Item Drop Regions
+    var stoneItemRegion: TextureRegion? = null
+
+    // Top HUD & UI Regions
+    var ironMineBadgeRegion: TextureRegion? = null
+    var hpHeroBarRegion: TextureRegion? = null
     var goldCoinRegion: TextureRegion? = null
+
     var whiteRegion: TextureRegion? = null
     var circleRegion: TextureRegion? = null
     var pixelFont: BitmapFont? = null
 
+    // Audio SFX
+    var mineStrikeSound: Sound? = null
+    var oreBreakSound: Sound? = null
+
     private val glyphLayout = GlyphLayout()
     private val texturesToDispose = ArrayList<Texture>()
 
-    // 8 Ore Nodes arranged matching Foto 2
+    // 7 Exact Ore Nodes from Figma #110:382 (Balanced between tough Iron Ore and Stone Ore)
     val oreNodes = listOf(
-        OreNode(0.5f, 0.5f, type = OreType.IRON), // Top-Left
-        OreNode(2.5f, 0.5f, type = OreType.IRON), // Top-Mid
-        OreNode(4.5f, 0.5f, type = OreType.IRON), // Top-Right
-        OreNode(0.5f, 2.5f, type = OreType.IRON), // Mid-Left
-        OreNode(4.5f, 2.5f, type = OreType.IRON), // Mid-Right
-        OreNode(0.5f, 4.5f, type = OreType.IRON), // Bottom-Left
-        OreNode(2.5f, 4.5f, type = OreType.IRON), // Bottom-Mid
-        OreNode(4.5f, 4.5f, type = OreType.IRON)  // Bottom-Right
+        FigmaMiningOre(id = 1, relX = 539f, relY = 46f,  type = OreType.STONE), // Ore 1 - Top Center (x: 606, y: 858)
+        FigmaMiningOre(id = 2, relX = 656f, relY = 190f, type = OreType.IRON),  // Ore 2 - Upper Right (x: 723, y: 1002)
+        FigmaMiningOre(id = 3, relX = 75f,  relY = 257f, type = OreType.IRON),  // Ore 3 - Mid-Far Left (x: 142, y: 1069)
+        FigmaMiningOre(id = 4, relX = 974f, relY = 294f, type = OreType.STONE), // Ore 4 - Mid-Far Right (x: 1041, y: 1106)
+        FigmaMiningOre(id = 5, relX = 317f, relY = 326f, type = OreType.IRON),  // Ore 5 - Mid Left (x: 384, y: 1138)
+        FigmaMiningOre(id = 6, relX = 546f, relY = 456f, type = OreType.IRON),  // Ore 6 - Lower Center (x: 613, y: 1268)
+        FigmaMiningOre(id = 7, relX = 773f, relY = 456f, type = OreType.STONE)  // Ore 7 - Lower Right (x: 840, y: 1268)
     )
 
-    // Hero state in Mining Zone
-    var heroCol: Float = 2.5f
-    var heroRow: Float = 2.5f
+    // Hero state in Mining Zone (starts at center of platform, relative to LAND)
+    var heroRelX: Float = 538f
+    var heroRelY: Float = 326f
     var heroState: HeroMiningState = HeroMiningState.IDLE
     var heroAnimTime: Float = 0f
     var heroFacingRight: Boolean = true
-    var currentTargetNode: OreNode? = null
+    var currentTargetNode: FigmaMiningOre? = null
     var miningSwingTime: Float = 0f
     var hasDealtDamageThisSwing: Boolean = false
 
@@ -117,7 +148,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
     val particles = Array<MiningImpactParticle>()
     val lootPopups = Array<MiningLootPopup>()
 
-    // Idle & Walk frames
+    // Idle, Walk & Attack frames
     private val idleFrames = Array<TextureRegion>()
     private val walkFrames = Array<TextureRegion>()
     private val attackFrames = Array<TextureRegion>()
@@ -132,14 +163,37 @@ class MiningZoneManager(private val game: GearWorksGame) {
         bgMiningRegion = loadRegion("game/object/OTHER/BG/BG MINING.png")
         landMiningRegion = loadRegion("game/object/OTHER/LAND/LAND MINING.png")
         oreIronRegion = loadRegion("game/object/OTHER/LAND/ORE/BATU IRON.png")
-        oreGoldRegion = loadRegion("game/object/OTHER/LAND/ORE/BATU GOLD.png")
+        oreStoneRegion = loadRegion("game/object/OTHER/LAND/ORE/BATU STONE.png")
         rockRegion = loadRegion("game/object/OTHER/MATERIAL/batu.png")
         pickaxeRegion = loadRegion("game/object/OTHER/EQUIPMENT/TOOLS/pickaxe_clean.png")
             ?: loadRegion("game/object/OTHER/EQUIPMENT/TOOLS/pickaxe kayu.png")
-        logoRegion = loadRegion("game/object/OTHER/LOGO/LOGO GEARWORKS.png")
+
+        // Material Item Icons
+        stoneItemRegion = loadRegion("game/object/OTHER/MATERIAL/batu.png")
+            ?: rockRegion
+
+        // Top HUD Badges (English IRON MINE badge, HP bar, and Gold Coin)
+        ironMineBadgeRegion = loadRegion("game/object/OTHER/LOGO/LOGO IRON MINE.png")
+            ?: loadRegion("game/object/OTHER/LOGO/tambang_besi_badge.png")
+        hpHeroBarRegion = loadRegion("game/object/OTHER/LOGO/hp_hero_bar.png")
         goldCoinRegion = loadRegion("game/object/OTHER/LOGO/gold_coin.png")
 
-        // Load hero animation frames (Versi Kosongan / Kapak Kayu)
+        // Load Audio SFX (Crisp 16-bit mining strike & mineral break)
+        mineStrikeSound = try {
+            val f = Gdx.files.internal("game/object/AUDIO/mine_strike.wav")
+            if (f.exists()) Gdx.audio.newSound(f) else null
+        } catch (_: Throwable) {
+            null
+        }
+
+        oreBreakSound = try {
+            val f = Gdx.files.internal("game/object/AUDIO/ore_break.wav")
+            if (f.exists()) Gdx.audio.newSound(f) else null
+        } catch (_: Throwable) {
+            null
+        }
+
+        // Load hero animation frames (Versi Kosongan pixel art)
         for (i in 1..8) {
             loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/idle/$i.png")?.let { idleFrames.add(it) }
             loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/walk/$i.png")?.let { walkFrames.add(it) }
@@ -153,7 +207,9 @@ class MiningZoneManager(private val game: GearWorksGame) {
         return try {
             val file = Gdx.files.internal(path)
             if (file.exists()) {
-                val tex = Texture(file)
+                val tex = Texture(file).apply {
+                    setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
+                }
                 texturesToDispose.add(tex)
                 tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
                 TextureRegion(tex)
@@ -163,26 +219,23 @@ class MiningZoneManager(private val game: GearWorksGame) {
         }
     }
 
+    private fun regionForOreType(type: OreType): TextureRegion? {
+        return when (type) {
+            OreType.IRON -> oreIronRegion
+            OreType.STONE -> oreStoneRegion ?: rockRegion
+        }
+    }
+
     /**
-     * Maps 5x5 grid coordinates (col: 0..5, row: 0..5) to design-space (X, Y)
-     * matching the diamond top face of LAND MINING.png.
+     * Item icon displayed in loot popup:
+     * - Iron Ore: circled BATU IRON icon from PURE IRON ORE MINED BY FREEPORT
+     * - Stone Ore: smooth pebble icon from A VERY ORDINARY PEBBLE
      */
-    fun gridToDesign(col: Float, row: Float, floatOffset: Float = 0f): Pair<Float, Float> {
-        val topX = MINING_LAND_X + MINING_LAND_W * 0.496f
-        val topY = MINING_LAND_Y + floatOffset + MINING_LAND_H * 0.042f
-        val rightX = MINING_LAND_X + MINING_LAND_W * 0.985f
-        val rightY = MINING_LAND_Y + floatOffset + MINING_LAND_H * 0.498f
-        val leftX = MINING_LAND_X + MINING_LAND_W * 0.013f
-        val leftY = MINING_LAND_Y + floatOffset + MINING_LAND_H * 0.498f
-
-        val colVecX = (rightX - topX) / 5f
-        val colVecY = (rightY - topY) / 5f
-        val rowVecX = (leftX - topX) / 5f
-        val rowVecY = (leftY - topY) / 5f
-
-        val x = topX + col * colVecX + row * rowVecX
-        val y = topY + col * colVecY + row * rowVecY
-        return Pair(x, y)
+    private fun itemIconForOreType(type: OreType): TextureRegion? {
+        return when (type) {
+            OreType.IRON -> oreIronRegion
+            OreType.STONE -> stoneItemRegion ?: rockRegion
+        }
     }
 
     fun update(dt: Float) {
@@ -213,12 +266,12 @@ class MiningZoneManager(private val game: GearWorksGame) {
         if (currentTargetNode == null || currentTargetNode!!.isDepleted) {
             // Find nearest available ore node
             var bestDist = Float.MAX_VALUE
-            var bestNode: OreNode? = null
+            var bestNode: FigmaMiningOre? = null
             for (node in oreNodes) {
                 if (!node.isDepleted) {
-                    val dCol = node.col - heroCol
-                    val dRow = node.row - heroRow
-                    val dist = sqrt(dCol * dCol + dRow * dRow)
+                    val dx = node.relX - heroRelX
+                    val dy = node.relY - heroRelY
+                    val dist = sqrt(dx * dx + dy * dy)
                     if (dist < bestDist) {
                         bestDist = dist
                         bestNode = node
@@ -230,58 +283,84 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
         val target = currentTargetNode
         if (target != null) {
-            val dCol = target.col - heroCol
-            val dRow = target.row - heroRow
-            val dist = sqrt(dCol * dCol + dRow * dRow)
-            val miningRange = 0.40f
+            // Stand slightly beside the ore to mine comfortably
+            val standOffsetX = target.w * 0.5f + if (heroRelX <= target.relX + target.w * 0.5f) -95f else 95f
+            val targetStanceX = target.relX + standOffsetX
+            val targetStanceY = target.relY + target.h * 0.70f
 
-            if (dist > miningRange + 0.001f) {
-                // Walk toward target ore
+            val dx = targetStanceX - heroRelX
+            val dy = targetStanceY - heroRelY
+            val dist = sqrt(dx * dx + dy * dy)
+
+            if (dist > 4f) {
+                // Walk toward target mining stance
                 heroState = HeroMiningState.WALKING
-                val moveSpeed = 2.4f * dt
-                val step = min(moveSpeed, dist - miningRange)
-                heroCol += (dCol / dist) * step
-                heroRow += (dRow / dist) * step
-                heroFacingRight = (dCol - dRow) >= 0f
+                val moveSpeed = 220f * dt
+                val step = min(moveSpeed, dist)
+                heroRelX += (dx / dist) * step
+                heroRelY += (dy / dist) * step
+                heroFacingRight = (target.relX + target.w * 0.5f >= heroRelX)
                 miningSwingTime = 0f
                 hasDealtDamageThisSwing = false
             } else {
-                // Within mining range -> mine with pickaxe!
+                // In position -> mine with pickaxe (deliberate, weighted 0.72s swing)
                 heroState = HeroMiningState.MINING
-                heroFacingRight = (dCol - dRow) >= 0f
+                heroFacingRight = (target.relX + target.w * 0.5f >= heroRelX)
                 miningSwingTime += dt
-                val swingDuration = 0.36f
-                val progress = (miningSwingTime % swingDuration) / swingDuration
+                val progress = (miningSwingTime % MINING_SWING_DURATION) / MINING_SWING_DURATION
 
-                if (progress in 0.45f..0.60f && !hasDealtDamageThisSwing) {
+                if (progress in 0.52f..0.72f && !hasDealtDamageThisSwing) {
                     hasDealtDamageThisSwing = true
-                    // Strike impact!
-                    target.hp -= 34f
-                    target.shakeTimer = 0.16f
 
-                    // Spawn stone impact particles
-                    val (targetX, targetY) = gridToDesign(target.col, target.row)
-                    spawnMiningImpactParticles(targetX, targetY)
+                    // Iron is tougher ("lebih alot"): 28 damage per hit vs 220 HP (8 hits)
+                    // Stone: 34 damage per hit vs 100 HP (3 hits)
+                    val damage = if (target.type == OreType.IRON) 28f else 34f
+                    target.hp -= damage
+                    target.shakeTimer = 0.22f
+
+                    // Play mining sound effect with slight organic pitch variation
+                    mineStrikeSound?.play(0.92f, 0.93f + (Math.random() * 0.14f).toFloat(), 0f)
+
+                    // Spawn stone impact particles & sparks
+                    val oreAbsX = MINING_LAND_X + target.relX + target.w * 0.5f
+                    val oreAbsY = MINING_LAND_Y + target.relY + target.h * 0.70f
+                    spawnMiningImpactParticles(oreAbsX, oreAbsY)
 
                     // Check if depleted
                     if (target.hp <= 0f) {
                         target.isDepleted = true
-                        target.respawnTimer = 2.4f
+                        // Longer respawn timers: Iron takes 8.5s, Stone takes 6.5s
+                        target.respawnTimer = if (target.type == OreType.IRON) 8.5f else 6.5f
                         currentTargetNode = null
 
-                        // Loot popup: +3 BIJIH BESI
+                        // Play ore break / mineral shatter sound
+                        oreBreakSound?.play(1.0f, 1.0f, 0f)
+
+                        // Compact loot popup: "+3 [Circled Inventory Logo]"
+                        val dropAmount = 3
+                        val dropIcon = itemIconForOreType(target.type)
+
+                        // Add directly to Material inventory (reflected in Home Factory / Bag screen)
+                        when (target.type) {
+                            OreType.IRON -> HeroGameState.oreCount += dropAmount
+                            OreType.STONE -> HeroGameState.stoneCount += dropAmount
+                        }
+
                         lootPopups.add(
                             MiningLootPopup(
-                                x = targetX,
-                                y = targetY - 45f,
-                                text = "+3 BIJIH BESI",
-                                icon = oreIronRegion
+                                x = oreAbsX,
+                                y = oreAbsY - 45f,
+                                amount = dropAmount,
+                                icon = dropIcon
                             )
                         )
-                        HeroGameState.collectedOre += 3
-                        HeroGameState.collectedStone += 1
+                        when (target.type) {
+                            OreType.IRON -> HeroGameState.collectedOre += dropAmount
+                            OreType.STONE -> HeroGameState.collectedStone += dropAmount
+                        }
+                        HeroGameState.coins += 1
                     }
-                } else if (progress > 0.65f) {
+                } else if (progress > 0.76f) {
                     hasDealtDamageThisSwing = false
                 }
             }
@@ -306,7 +385,6 @@ class MiningZoneManager(private val game: GearWorksGame) {
         for (i in lootPopups.size - 1 downTo 0) {
             val popup = lootPopups[i]
             popup.age += dt
-            popup.y -= 75f * dt // Float upward
             if (popup.age >= popup.life) {
                 lootPopups.removeIndex(i)
             }
@@ -314,10 +392,10 @@ class MiningZoneManager(private val game: GearWorksGame) {
     }
 
     private fun spawnMiningImpactParticles(x: Float, y: Float) {
-        val count = 10
+        val count = 14
         for (i in 0 until count) {
             val angle = Math.toRadians((Math.random() * 180.0 + 180.0)).toFloat()
-            val speed = 120f + (Math.random() * 260f).toFloat()
+            val speed = 120f + (Math.random() * 280f).toFloat()
             val vx = cos(angle) * speed
             val vy = sin(angle) * speed
             val isSpark = (i % 3 == 0)
@@ -325,15 +403,15 @@ class MiningZoneManager(private val game: GearWorksGame) {
             val g = if (isSpark) 0.88f else 0.55f
             val b = if (isSpark) 0.25f else 0.50f
             val life = 0.35f + (Math.random() * 0.25f).toFloat()
-            val size = if (isSpark) 11f else 16f
-            if (particles.size < 50) {
+            val size = if (isSpark) 12f else 18f
+            if (particles.size < 60) {
                 particles.add(MiningImpactParticle(x, y, vx, vy, life, life, r, g, b, size))
             }
         }
     }
 
     /**
-     * Renders the complete Mining Zone scene matching Foto 2 (Top Area)
+     * Renders the complete Mining Zone scene matching Figma ZONA TAMBANG (#110:382)
      */
     fun drawScene(
         batch: SpriteBatch,
@@ -348,7 +426,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
         circleRegion = circleTexRegion
         pixelFont = font
 
-        // 1. Background (Cave stalactites, lanterns, rails)
+        // 1. Background (Cave stalactites, lanterns, rails - Figma EL-854dda56)
         bgMiningRegion?.let {
             val cover = max(DESIGN_WIDTH / it.regionWidth, visibleHeight / it.regionHeight)
             val width = it.regionWidth * cover
@@ -360,22 +438,24 @@ class MiningZoneManager(private val game: GearWorksGame) {
             fillRect(batch, 0.18f, 0.16f, 0.15f, 1f, 0f, 0f, DESIGN_WIDTH, visibleHeight)
         }
 
-        // 2. Isometric Platform (LAND MINING.png)
+        // 2. Isometric Platform (LAND MINING.png - Figma EL-2a14ab66: x: 67, y: 812, w: 1240, h: 1052)
         landMiningRegion?.let {
             batch.setColor(1f, 1f, 1f, 1f)
             val glY = DESIGN_HEIGHT - (MINING_LAND_Y + floatOffset + MINING_LAND_H)
             batch.draw(it, MINING_LAND_X, glY, MINING_LAND_W, MINING_LAND_H)
         }
 
-        // 3. Draw Ore Nodes & Hero (Depth sorted by row + col)
-        data class RenderableItem(val isHero: Boolean, val sortKey: Float, val oreNode: OreNode? = null)
+        // 3. Depth Sorting: All 7 Ore Nodes & Hero sorted back-to-front by Y
+        data class RenderableItem(val isHero: Boolean, val sortY: Float, val oreNode: FigmaMiningOre? = null)
 
         val items = ArrayList<RenderableItem>()
         for (node in oreNodes) {
-            items.add(RenderableItem(isHero = false, sortKey = node.col + node.row, oreNode = node))
+            val nodeY = MINING_LAND_Y + floatOffset + node.relY
+            items.add(RenderableItem(isHero = false, sortY = nodeY + node.h * 0.70f, oreNode = node))
         }
-        items.add(RenderableItem(isHero = true, sortKey = heroCol + heroRow))
-        items.sortBy { it.sortKey }
+        val heroY = MINING_LAND_Y + floatOffset + heroRelY
+        items.add(RenderableItem(isHero = true, sortY = heroY + HERO_DRAW_SIZE * 0.70f))
+        items.sortBy { it.sortY }
 
         for (item in items) {
             if (item.isHero) {
@@ -388,31 +468,28 @@ class MiningZoneManager(private val game: GearWorksGame) {
         // 4. Draw Particles
         drawParticles(batch)
 
-        // 5. Draw Loot Popups
+        // 5. Draw Compact Item Drop Popups matching Starting Forest / Image 1
         drawLootPopups(batch)
     }
 
-    private fun drawOreNode(batch: SpriteBatch, node: OreNode, floatOffset: Float) {
-        val (x, y) = gridToDesign(node.col, node.row, floatOffset)
-        val shakeX = if (node.shakeTimer > 0f) (sin(node.shakeTimer * 50f) * 6f) else 0f
-        val reg = if (node.type == OreType.IRON) oreIronRegion else oreGoldRegion
-        if (reg == null) return
+    private fun drawOreNode(batch: SpriteBatch, node: FigmaMiningOre, floatOffset: Float) {
+        val oreX = MINING_LAND_X + node.relX
+        val oreY = MINING_LAND_Y + floatOffset + node.relY
+        val shakeX = if (node.shakeTimer > 0f) (sin(node.shakeTimer * 45f) * 7f) else 0f
+        val reg = regionForOreType(node.type) ?: return
 
         if (!node.isDepleted) {
-            val drawW = ORE_DRAW_W
-            val drawH = ORE_DRAW_H
-            val glX = x - drawW / 2f + shakeX
-            val glY = DESIGN_HEIGHT - (y + drawH * 0.70f)
+            val glX = oreX + shakeX
+            val glY = DESIGN_HEIGHT - (oreY + node.h)
             batch.setColor(1f, 1f, 1f, 1f)
-            batch.draw(reg, glX, glY, drawW, drawH)
+            batch.draw(reg, glX, glY, node.w, node.h)
 
             // Health bar if damaged
             if (node.hp < node.maxHp) {
                 val barW = 85f
                 val barH = 10f
-                val barX = x - barW / 2f
-                val barY = y - drawH * 0.75f
-                val glBarY = DESIGN_HEIGHT - barY - barH
+                val barX = oreX + (node.w - barW) / 2f
+                val barY = oreY - 14f
                 fillRect(batch, 0.12f, 0.10f, 0.08f, 0.85f, barX, barY, barW, barH)
                 val pct = (node.hp / node.maxHp).coerceIn(0f, 1f)
                 fillRect(batch, 0.28f, 0.82f, 0.35f, 1f, barX + 1f, barY + 1f, (barW - 2f) * pct, barH - 2f)
@@ -420,18 +497,22 @@ class MiningZoneManager(private val game: GearWorksGame) {
         } else {
             // Depleted ore rubble remnants
             rockRegion?.let { rock ->
-                val rubbleW = 95f
-                val rubbleH = 80f
-                val glX = x - rubbleW / 2f
-                val glY = DESIGN_HEIGHT - (y + rubbleH * 0.50f)
+                val rubbleW = 105f
+                val rubbleH = 88f
+                val glX = oreX + (node.w - rubbleW) / 2f
+                val glY = DESIGN_HEIGHT - (oreY + node.h * 0.80f + rubbleH / 2f)
                 batch.setColor(0.70f, 0.65f, 0.60f, 0.65f)
                 batch.draw(rock, glX, glY, rubbleW, rubbleH)
             }
         }
     }
 
+    /**
+     * Renders the Hero with natural dynamic pickaxe integration.
+     */
     private fun drawHero(batch: SpriteBatch, floatOffset: Float) {
-        val (x, y) = gridToDesign(heroCol, heroRow, floatOffset)
+        val heroX = MINING_LAND_X + heroRelX
+        val heroY = MINING_LAND_Y + floatOffset + heroRelY
 
         val frames = when (heroState) {
             HeroMiningState.IDLE -> idleFrames
@@ -444,12 +525,12 @@ class MiningZoneManager(private val game: GearWorksGame) {
             HeroMiningState.IDLE -> (heroAnimTime * 6f).toInt() % frames.size
             HeroMiningState.WALKING -> (heroAnimTime * 12f).toInt() % frames.size
             HeroMiningState.MINING -> {
-                val p = (miningSwingTime % 0.36f) / 0.36f
+                val p = (miningSwingTime % MINING_SWING_DURATION) / MINING_SWING_DURATION
                 when {
-                    p < 0.25f -> 0
-                    p < 0.50f -> 1
-                    p < 0.75f -> 2
-                    else -> 3
+                    p < 0.32f -> 0 // Wind up / raise pickaxe high
+                    p < 0.54f -> 1 // Swift downswing
+                    p < 0.74f -> 2 // Heavy strike impact
+                    else -> 3      // Follow-through & recoil
                 }.coerceIn(0, frames.size - 1)
             }
         }
@@ -457,8 +538,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
         val heroRegion = frames[frameIndex]
         val drawW = HERO_DRAW_SIZE
         val drawH = HERO_DRAW_SIZE
-        val glHeroX = x - drawW / 2f
-        val glHeroY = DESIGN_HEIGHT - y
+        val glHeroX = heroX - drawW / 2f
+        val glHeroY = DESIGN_HEIGHT - heroY
 
         val prevFlip = heroRegion.isFlipX
         val shouldFlip = !heroFacingRight
@@ -468,13 +549,23 @@ class MiningZoneManager(private val game: GearWorksGame) {
         batch.draw(heroRegion, glHeroX, glHeroY, drawW, drawH)
         if (prevFlip != shouldFlip) heroRegion.flip(true, false)
 
-        // Hero Health Bar (Green, centered over head)
-        val hpBarW = 100f
-        val hpBarH = 14f
-        val hpBarX = x - hpBarW / 2f
-        val hpBarY = y - drawH - 20f
-        fillRect(batch, 0.10f, 0.08f, 0.06f, 1f, hpBarX - 2f, hpBarY - 2f, hpBarW + 4f, hpBarH + 4f)
-        fillRect(batch, 0.24f, 0.82f, 0.30f, 1f, hpBarX, hpBarY, hpBarW, hpBarH)
+        // Hero Health Bar (Figma HP HERO #239:35: w=125.2, h=22)
+        val hpBarW = 125f
+        val hpBarH = 22f
+        val hpBarX = heroX - hpBarW / 2f
+        val hpBarY = heroY - drawH - 20f
+        val glHpY = DESIGN_HEIGHT - (hpBarY + hpBarH)
+
+        hpHeroBarRegion?.let { hpTex ->
+            batch.setColor(1f, 1f, 1f, 1f)
+            batch.draw(hpTex, hpBarX, glHpY, hpBarW, hpBarH)
+            val hpPct = (HeroGameState.hp.toFloat() / HeroGameState.maxHp.toFloat()).coerceIn(0f, 1f)
+            fillRect(batch, 0.24f, 0.85f, 0.32f, 1f, hpBarX + 4f, hpBarY + 4f, (hpBarW - 8f) * hpPct, hpBarH - 8f)
+        } ?: run {
+            drawPanel(batch, hpBarX, hpBarY, hpBarW, hpBarH, 0.12f, 0.10f, 0.08f, 0.95f, 0.28f, 0.20f, 0.16f, 1f, 3f)
+            val hpPct = (HeroGameState.hp.toFloat() / HeroGameState.maxHp.toFloat()).coerceIn(0f, 1f)
+            fillRect(batch, 0.24f, 0.85f, 0.32f, 1f, hpBarX + 3f, hpBarY + 3f, (hpBarW - 6f) * hpPct, hpBarH - 6f)
+        }
     }
 
     private fun drawParticles(batch: SpriteBatch) {
@@ -489,41 +580,68 @@ class MiningZoneManager(private val game: GearWorksGame) {
         batch.setColor(1f, 1f, 1f, 1f)
     }
 
+    /**
+     * Renders compact item loot popups matching Starting Forest / Image 1:
+     * - Dark slate container with golden outline (160x70)
+     * - Amount text: "+3" on left
+     * - Material item icon: circled BATU IRON or pebble on right (aspect ratio preserved)
+     */
     private fun drawLootPopups(batch: SpriteBatch) {
         val font = pixelFont ?: return
         for (popup in lootPopups) {
-            val alpha = (1f - (popup.age / popup.life)).coerceIn(0f, 1f)
-            val pillW = 320f
-            val pillH = 68f
+            val progress = (popup.age / popup.life).coerceIn(0f, 1f)
+            val easeOut = 1f - (1f - progress) * (1f - progress)
+            val curY = popup.y - 110f * easeOut
+
+            val alphaNorm = when {
+                progress < 0.10f -> progress / 0.10f
+                progress > 0.65f -> (1f - progress) / 0.35f
+                else -> 1f
+            }.coerceIn(0f, 1f)
+
+            if (alphaNorm <= 0f) continue
+
+            val pillW = 160f
+            val pillH = 70f
             val pillX = popup.x - pillW / 2f
-            val pillY = popup.y
 
-            // Dark rounded pill container
-            drawPanel(batch, pillX, pillY, pillW, pillH, 0.12f, 0.09f, 0.08f, alpha * 0.90f, 0.28f, 0.20f, 0.16f, alpha, 10f)
+            // 1. Dark pill with gold border matching Starting Forest / Image 1
+            drawPanel(
+                batch,
+                pillX, curY - pillH / 2f, pillW, pillH,
+                0.063f, 0.078f, 0.102f, alphaNorm * 0.88f,
+                0.92f, 0.72f, 0.29f, alphaNorm,
+                6f
+            )
 
-            // Icon
+            // 2. Text: "+3" (centered on left half of pill)
+            val amountText = "+${popup.amount}"
+            font.color = Color(1f, 1f, 1f, alphaNorm)
+            font.data.setScale(0.92f)
+            glyphLayout.setText(font, amountText)
+            val textX = pillX + 45f - glyphLayout.width / 2f
+            val textGlY = DESIGN_HEIGHT - (curY - glyphLayout.height / 2f)
+            font.draw(batch, amountText, textX, textGlY)
+
+            // 3. Icon: Material item logo (drawn on right half of pill with preserved aspect ratio)
             popup.icon?.let { icon ->
-                batch.setColor(1f, 1f, 1f, alpha)
-                val glIconY = DESIGN_HEIGHT - pillY - 56f
-                batch.draw(icon, pillX + 16f, glIconY, 48f, 48f)
+                batch.setColor(1f, 1f, 1f, alphaNorm)
+                val iconBoxH = 50f
+                val aspect = icon.regionWidth.toFloat() / icon.regionHeight.toFloat()
+                val iconW = min(54f, iconBoxH * aspect)
+                val drawH = iconW / aspect
+                val iconX = pillX + 92f + (54f - iconW) / 2f
+                val iconY = curY - drawH / 2f
+                drawReg(batch, icon, iconX, iconY, iconW, drawH)
             }
-
-            // Text
-            font.color = Color(1f, 0.92f, 0.55f, alpha)
-            font.data.setScale(1.10f)
-            glyphLayout.setText(font, popup.text)
-            val textX = pillX + 78f
-            val textGlY = DESIGN_HEIGHT - (pillY + pillH / 2f - glyphLayout.height / 2f)
-            font.draw(batch, popup.text, textX, textGlY)
         }
         batch.setColor(1f, 1f, 1f, 1f)
     }
 
     /**
-     * Renders top HUD matching Foto 2:
-     * - Logo GearWorks (top left)
-     * - Badge [⛏ TAMBANG BESI] below logo
-     * - Coin pill [50 +] (top right)
+     * Renders Top HUD in English:
+     * - Top-Left: English [IRON MINE] Badge moved up to align horizontally with the Coin HUD Pill (GearWorks logo removed)
+     * - Top-Right: Coin HUD Pill at (730f, 100f, 560f, 132f) consistent across all zones
      */
     fun drawTopHud(
         batch: SpriteBatch,
@@ -533,69 +651,60 @@ class MiningZoneManager(private val game: GearWorksGame) {
         whiteRegion = whiteTexRegion
         pixelFont = font
 
-        // 1. Logo GearWorks (top left)
-        logoRegion?.let { logo ->
+        val hudY = 100f
+
+        // 1. Top-Left English [IRON MINE] Badge (moved up to top-left, aligned with Coin Pill)
+        ironMineBadgeRegion?.let { badge ->
+            val badgeX = 64f
+            val badgeY = 90f
+            val badgeW = 445f
+            val badgeH = 152f
+            val glY = DESIGN_HEIGHT - (badgeY + badgeH)
             batch.setColor(1f, 1f, 1f, 1f)
-            val logoX = 55f
-            val logoY = 65f
-            val logoW = 380f
-            val logoH = 155f
-            val glY = DESIGN_HEIGHT - (logoY + logoH)
-            batch.draw(logo, logoX, glY, logoW, logoH)
+            batch.draw(badge, badgeX, glY, badgeW, badgeH)
+        } ?: run {
+            drawPanel(batch, 64f, hudY, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
+            pickaxeRegion?.let { pick ->
+                batch.setColor(1f, 1f, 1f, 1f)
+                val pSize = 72f
+                val glPy = DESIGN_HEIGHT - (hudY + 30f + pSize)
+                batch.draw(pick, 92f, glPy, pSize, pSize)
+            }
+            font.color = Color(1f, 0.95f, 0.85f, 1f)
+            font.data.setScale(1.15f)
+            glyphLayout.setText(font, "IRON MINE")
+            val glTextY = DESIGN_HEIGHT - (hudY + 66f - glyphLayout.height / 2f)
+            font.draw(batch, "IRON MINE", 190f, glTextY)
         }
 
-        // 2. Badge [⛏ TAMBANG BESI] directly below logo
-        val badgeX = 55f
-        val badgeY = 232f
-        val badgeW = 330f
-        val badgeH = 82f
-        drawPanel(batch, badgeX, badgeY, badgeW, badgeH, 0.145f, 0.120f, 0.115f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
-
-        // Pickaxe icon
-        pickaxeRegion?.let { pick ->
-            batch.setColor(1f, 1f, 1f, 1f)
-            val pSize = 56f
-            val glPy = DESIGN_HEIGHT - (badgeY + 14f + pSize)
-            batch.draw(pick, badgeX + 16f, glPy, pSize, pSize)
-        }
-
-        // Label "TAMBANG BESI"
-        font.color = Color(1f, 0.95f, 0.85f, 1f)
-        font.data.setScale(0.92f)
-        glyphLayout.setText(font, "TAMBANG BESI")
-        val glTextY = DESIGN_HEIGHT - (badgeY + badgeH / 2f - glyphLayout.height / 2f)
-        font.draw(batch, "TAMBANG BESI", badgeX + 86f, glTextY)
-
-        // 3. Coin Pill [50 +] (top right)
+        // 2. Top-Right Coin HUD Pill (consistent with Starting Forest & Monster Nest)
         val coinX = 730f
-        val coinY = 100f
         val coinW = 560f
         val coinH = 132f
-        drawPanel(batch, coinX, coinY, coinW, coinH, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
+        drawPanel(batch, coinX, hudY, coinW, coinH, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
 
         goldCoinRegion?.let { coin ->
             batch.setColor(1f, 1f, 1f, 1f)
             val cSize = 92f
-            val glCy = DESIGN_HEIGHT - (coinY + 20f + cSize)
+            val glCy = DESIGN_HEIGHT - (hudY + 20f + cSize)
             batch.draw(coin, coinX + 22f, glCy, cSize, cSize)
         }
 
-        // Amount Box for "50"
-        val boxX = coinX + 132f
-        val boxY = coinY + 18f
+        val boxX = 862f
+        val boxY = hudY + 18f
         val boxW = 286f
         val boxH = 96f
         drawPanel(batch, boxX, boxY, boxW, boxH, 0.110f, 0.094f, 0.086f, 1f, 0.153f, 0.129f, 0.125f, 1f, 6f)
 
         font.color = Color.WHITE
         font.data.setScale(1.20f)
-        glyphLayout.setText(font, HeroGameState.coins.toString())
+        val coinStr = HeroGameState.coins.toString()
+        glyphLayout.setText(font, coinStr)
         val glCoinsY = DESIGN_HEIGHT - (boxY + boxH / 2f - glyphLayout.height / 2f)
-        font.draw(batch, HeroGameState.coins.toString(), boxX + (boxW - glyphLayout.width) / 2f, glCoinsY)
+        font.draw(batch, coinStr, boxX + (boxW - glyphLayout.width) / 2f, glCoinsY)
 
-        // "+" Button
-        val btnX = coinX + 444f
-        val btnY = coinY + 16f
+        val btnX = 1174f
+        val btnY = hudY + 16f
         val btnW = 92f
         val btnH = 100f
         drawPanel(batch, btnX, btnY, btnW, btnH, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
@@ -604,6 +713,12 @@ class MiningZoneManager(private val game: GearWorksGame) {
         glyphLayout.setText(font, "+")
         val glPlusY = DESIGN_HEIGHT - (btnY + btnH / 2f - glyphLayout.height / 2f)
         font.draw(batch, "+", btnX + (btnW - glyphLayout.width) / 2f, glPlusY)
+    }
+
+    private fun drawReg(batch: SpriteBatch, reg: TextureRegion?, x: Float, y: Float, w: Float, h: Float) {
+        if (reg == null) return
+        val glY = DESIGN_HEIGHT - y - h
+        batch.draw(reg, x, glY, w, h)
     }
 
     private fun fillRect(batch: SpriteBatch, r: Float, g: Float, b: Float, a: Float, x: Float, y: Float, w: Float, h: Float) {
@@ -636,6 +751,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
     }
 
     fun dispose() {
+        mineStrikeSound?.dispose()
+        oreBreakSound?.dispose()
         for (tex in texturesToDispose) {
             tex.dispose()
         }

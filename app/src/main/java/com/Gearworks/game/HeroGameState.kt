@@ -46,6 +46,13 @@ object HeroGameState {
     // Default auto-sell: OFF
     var autoSellWeakGear: Boolean = false
 
+    // Material Inventory (shared across Home Factory, Forest Zone, and Mining Zone)
+    var oreCount: Int = 12    // Pure Iron Ore ("PURE IRON ORE MINED BY FREEPORT")
+    var woodCount: Int = 12   // Tree Trunk ("A TREE TRUNK. LOOKS REALLY THICK.")
+    var barCount: Int = 12    // Iron Ingot ("IRON INGOT. I WONDER IF THEY'LL SELL FOR A HIGH PRICE?")
+    var stoneCount: Int = 12  // Pebble Stone ("A VERY ORDINARY PEBBLE")
+    var goldCount: Int = 0    // Gold Bar
+
     var selectedTab: HeroTab = HeroTab.WEAPON
 
     // Equipped gear references
@@ -78,6 +85,13 @@ object HeroGameState {
         baseDef = 2
         coins = 50
         autoSellWeakGear = false
+
+        oreCount = 12
+        woodCount = 12
+        barCount = 12
+        stoneCount = 12
+        goldCount = 0
+
         selectedTab = HeroTab.WEAPON
 
         // 1. Weapon Inventory (Provides +ATK effect)

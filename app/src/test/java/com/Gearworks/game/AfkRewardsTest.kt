@@ -27,6 +27,9 @@ class AfkRewardsTest {
         assertEquals(0, HeroGameState.collectedWood)
         world.update(0.7f)
         assertEquals(tree.woodYield, HeroGameState.collectedWood)
+        assertEquals(12 + tree.woodYield, HeroGameState.woodCount)
+        world.update(0.1f)
+        assertEquals(12 + tree.woodYield, HeroGameState.woodCount)
         assertEquals(0, HeroGameState.currentExp)
     }
 
