@@ -5,6 +5,8 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +16,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gearworks.idle.LoadingScreen
+import com.gearworks.idle.SplashScreen
+
+enum class AppStartupScreen {
+    SPLASH,
+    LOADING
+}
 
 class MainActivity : AppCompatActivity() {
 
@@ -29,17 +37,32 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        // Tampilkan Jetpack Compose LoadingScreen buatan teman
+        // Alur Startup: Logo Full GearWorks (Splash) -> LoadingScreen -> LibGDX Game
         setContent {
             MaterialTheme {
-                var isLoading by remember { mutableStateOf(true) }
+                var currentScreen by remember { mutableStateOf(AppStartupScreen.SPLASH) }
 
-                if (isLoading) {
-                    LoadingScreen(
-                        onFinished = {
-                            launchLibGdxGame()
+                Crossfade(
+                    targetState = currentScreen,
+                    animationSpec = tween(durationMillis = 400),
+                    label = "AppStartupTransition"
+                ) { screen ->
+                    when (screen) {
+                        AppStartupScreen.SPLASH -> {
+                            SplashScreen(
+                                onFinished = {
+                                    currentScreen = AppStartupScreen.LOADING
+                                }
+                            )
                         }
-                    )
+                        AppStartupScreen.LOADING -> {
+                            LoadingScreen(
+                                onFinished = {
+                                    launchLibGdxGame()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
