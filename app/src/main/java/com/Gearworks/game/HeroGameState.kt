@@ -24,6 +24,14 @@ object HeroGameState {
     @Volatile var collectedOre = 0
     @Volatile var collectedStone = 0
 
+    @Synchronized fun receiveDamage(rawDamage: Int): Int {
+        require(rawDamage >= 0)
+        if (rawDamage == 0 || hp <= 0) return 0
+        val damage = (rawDamage - totalDef / 2).coerceAtLeast(1).coerceAtMost(hp)
+        hp -= damage
+        return damage
+    }
+
     @Synchronized fun grantMaterials(wood: Int = 0, ore: Int = 0, stone: Int = 0) {
         require(wood >= 0 && ore >= 0 && stone >= 0)
         woodCount += wood

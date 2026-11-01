@@ -1316,6 +1316,8 @@ class FactoryScreenView @JvmOverloads constructor(
             val chosen = selectedRecipe?.name == r.name
             drawPanel(c, x, y, 1128f, h, rowIn, if (chosen) Color.rgb(214, 128, 52) else rowEdge, 6f, 3f)
             hits.add(Hit("row$subTab-$idx", RectF(x, y, x + 1128f, y + h)) { selectRecipe(r) })
+            text(c, EquipmentCatalog.statDescription(ROOT + r.path, levelFor(r)), x + 252f, y + 163f,
+                26f, Color.rgb(255, 208, 90), Paint.Align.LEFT, 730f)
             val cy = y + h / 2f + nudge[idx]
             icon(r.path)?.let { drawFit(c, it, x + 56f, cy - 78f, 190f, 156f) }
 

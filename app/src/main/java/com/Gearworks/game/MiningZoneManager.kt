@@ -106,6 +106,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
     // Material Item Drop Regions
     var stoneItemRegion: TextureRegion? = null
+    private var ironItemRegion: TextureRegion? = null
 
     // Top HUD & UI Regions
     var ironMineBadgeRegion: TextureRegion? = null
@@ -169,6 +170,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
             ?: loadRegion("game/object/OTHER/EQUIPMENT/TOOLS/pickaxe kayu.png")
 
         // Material Item Icons
+        ironItemRegion = loadRegion("game/object/OTHER/MATERIAL/iron_ore.png")
         stoneItemRegion = loadRegion("game/object/OTHER/MATERIAL/batu.png")
             ?: rockRegion
 
@@ -196,14 +198,15 @@ class MiningZoneManager(private val game: GearWorksGame) {
         updateAppearance()
     }
 
-    private var pickaxeAppearance: EquipmentTier? = null
+    private var pickaxeAppearance: String? = null
     private fun updateAppearance() {
         val tier = EquipmentTier.of(HeroGameState.equippedPickaxe?.id)
-        if (pickaxeAppearance == tier) return
-        idleFrames = game.characterAnimations.frames("PICKAXE", tier, "idle", 8)
-        walkFrames = game.characterAnimations.frames("PICKAXE", tier, "walk", 8)
-        attackFrames = game.characterAnimations.frames("PICKAXE", tier, "mine", 4)
-        pickaxeAppearance = tier
+        val key = EquipmentCatalog.appearanceKey(HeroGameState.equippedPickaxe, HeroGameState.equippedArmor)
+        if (pickaxeAppearance == key) return
+        idleFrames = game.characterAnimations.forEquipment("PICKAXE", HeroGameState.equippedPickaxe, "idle", 8)
+        walkFrames = game.characterAnimations.forEquipment("PICKAXE", HeroGameState.equippedPickaxe, "walk", 8)
+        attackFrames = game.characterAnimations.forEquipment("PICKAXE", HeroGameState.equippedPickaxe, "mine", 4)
+        pickaxeAppearance = key
     }
 
     private fun loadRegion(path: String): TextureRegion? {
@@ -236,7 +239,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
      */
     private fun itemIconForOreType(type: OreType): TextureRegion? {
         return when (type) {
-            OreType.IRON -> oreIronRegion
+            OreType.IRON -> ironItemRegion ?: oreIronRegion
             OreType.STONE -> stoneItemRegion ?: rockRegion
         }
     }

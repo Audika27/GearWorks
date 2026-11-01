@@ -46,6 +46,11 @@ class LocalGameStore(context: Context) {
                     HeroTab.PICKAXE -> HeroGameState.equippedPickaxe = equipped
                 }
             }
+            // A closed app cannot finish the death animation; resume at the safe destination.
+            if (HeroGameState.hp <= 0) {
+                visibleZone = ActiveZone.FOREST
+                HeroGameState.hp = HeroGameState.maxHp
+            }
             val job = data.getJSONObject("afk")
             AfkLedger(AfkFocus.valueOf(job.getString("mode")), AfkSite.valueOf(job.getString("site")),
                 job.getLong("settledAt"), job.optLong("carry", 0), job.optLong("interval", 15000)).also {

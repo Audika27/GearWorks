@@ -685,16 +685,12 @@ class HeroScreenView @JvmOverloads constructor(
         val currentWeapon = HeroGameState.equippedWeapon
         val currentArmor = HeroGameState.equippedArmor
 
-        val tier = EquipmentTier.of(currentWeapon?.id)
-        val key = "$tier:${currentArmor != null}"
-        val activeIdleFrames: List<Bitmap> = if (currentWeapon != null) {
-            equipmentPreviewFrames.getOrPut(key) {
-                val directories = EquipmentCatalog.animationDirectories("PEDANG", tier, currentArmor != null)
-                directories.asSequence().map { directory ->
-                    (1..8).mapNotNull { getOrLoadBitmap("game/object/CHAR/animate/char/$directory/idle/$it.png") }
-                }.firstOrNull { it.size == 8 } ?: idleFrames
-            }
-        } else if (currentArmor != null) woodArmorIdleFrames else idleFrames
+        val key = EquipmentCatalog.appearanceKey(currentWeapon, currentArmor)
+        val activeIdleFrames = equipmentPreviewFrames.getOrPut(key) {
+            EquipmentCatalog.characterDirectories("PEDANG", currentWeapon, currentArmor).asSequence().map { directory ->
+                (1..8).mapNotNull { getOrLoadBitmap("game/object/CHAR/animate/char/$directory/idle/$it.png") }
+            }.firstOrNull { it.size == 8 } ?: idleFrames
+        }
 
         val frameIndex = if (activeIdleFrames.isNotEmpty()) {
             ((System.currentTimeMillis() / 125L) % activeIdleFrames.size).toInt()

@@ -78,6 +78,7 @@ class GameActivity : AndroidApplication() {
                 1374f * (1f - (game.forestScreen?.homeReveal ?: 0f))
         }
 
+        game.onHeroDefeated = { runOnUiThread { respawnInForest() } }
         game.onOpenHeroScreen = { runOnUiThread { showHero() } }
         game.onNavigateHome = { runOnUiThread { goPage(false) } }
         game.onNavigateZone = { runOnUiThread { goPage(true) } }
@@ -194,8 +195,20 @@ class GameActivity : AndroidApplication() {
         })
     }
 
-    private fun travelToZone(index: Int) {
-        if (game.navigationLocked || index !in 0..2) return
+    private fun respawnInForest() {
+        if (isFinishing || isDestroyed) return
+        if (game.navigationLocked) {
+            afkHandler.postDelayed({ respawnInForest() }, 100L)
+            return
+        }
+        game.heroOverlayVisible = false
+        heroScreenView.visibility = View.GONE
+        heroScreenView.alpha = 1f
+        travelToZone(1, respawning = true)
+    }
+
+    private fun travelToZone(index: Int, respawning: Boolean = false) {
+        if (game.navigationLocked || index !in 0..2 || (HeroGameState.hp <= 0 && !respawning)) return
         val destination = when (index) { 0 -> ActiveZone.MINING; 2 -> ActiveZone.MONSTER; else -> ActiveZone.FOREST }
         if (game.activeZone == destination) return
         lockNavigation()
@@ -210,6 +223,7 @@ class GameActivity : AndroidApplication() {
             }, after = {
                 Gdx.app.postRunnable {
                     game.zoneScreen?.selectSharedDestination(index)
+                    if (respawning) game.zoneScreen?.finishRespawn()
                     game.afterSceneFrame = {
                         runOnUiThread {
                             animateValue(0.5f, 1f, 750L, update = {

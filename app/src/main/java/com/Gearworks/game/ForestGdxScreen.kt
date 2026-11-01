@@ -363,7 +363,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     }
 
     private fun checkAndUpdateEquippedAxe() {
-        val axeId = HeroGameState.equippedAxe?.id ?: "axe_kayu"
+        val axeId = EquipmentCatalog.appearanceKey(HeroGameState.equippedAxe, HeroGameState.equippedArmor)
         if (currentEquippedAxeId != axeId || idleFrames.size == 0) {
             currentEquippedAxeId = axeId
             val cached = axeAnimationMap[axeId]
@@ -386,7 +386,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     private fun loadFrames(subDir: String, folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
         val action = if (folder == "attack") "chop" else folder
-        return game.characterAnimations.frames("KAPAK", EquipmentTier.of(subDir), action, count)
+        return game.characterAnimations.forEquipment("KAPAK", HeroGameState.equippedAxe, action, count)
     }
 
     private fun initWindWisps() {
@@ -532,12 +532,13 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     }
 
+    private val worldTravel = WorldTravelRenderer()
     private val flexibleWorldTransform = Matrix4()
     private val identityWorldTransform = Matrix4()
 
     fun beginFlexibleWorld() {
         val extra = if (homeReveal >= 0.99f) (game.visibleSceneHeight - 1640f) / 1374f else 0f
-        val scale = (1f + 0.025f * extra) * game.travelZoom
+        val scale = 1f + 0.025f * extra
         val centerX = DESIGN_WIDTH / 2f
         val centerY = DESIGN_HEIGHT - 1160f
         flexibleWorldTransform.idt()
@@ -617,6 +618,10 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
         camera.update()
         updateHeroScreenAnchor()
+        // UI animation can finish during this GL frame; always pair begin/finish.
+        val travelFrame = game.teleportRunning
+        val travelProgress = game.teleportProgress
+        if (travelFrame) worldTravel.begin(viewport)
         game.batch.projectionMatrix = interfaceCamera.combined
         game.batch.begin()
         if (showMonster && monsterZone != null) {
@@ -639,6 +644,16 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
         game.batch.setColor(1f, 1f, 1f, 1f)
         game.batch.projectionMatrix = interfaceCamera.combined
+
+        if (travelFrame) {
+            game.batch.end()
+            worldTravel.finish(viewport)
+            game.batch.projectionMatrix = interfaceCamera.combined
+            game.batch.begin()
+            val designX = (game.heroRevealX * Gdx.graphics.width - viewport.screenX) / viewport.screenWidth
+            val designY = ((1f - game.heroRevealY) * Gdx.graphics.height - viewport.screenY) / viewport.screenHeight
+            worldTravel.draw(game.batch, travelProgress, designX, designY)
+        }
 
         // 2. Draw Rapid Staggered UI Entrances
         drawAnimatedUI()
@@ -1455,6 +1470,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         }
         texturesToDispose.clear()
         backgroundShader?.dispose()
+        worldTravel.dispose()
         pixelFont.dispose()
         chopSound?.dispose()
         treeFallSound?.dispose()

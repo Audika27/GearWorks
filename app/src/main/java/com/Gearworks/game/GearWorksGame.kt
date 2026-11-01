@@ -38,6 +38,7 @@ class GearWorksGame : Game() {
     var forestScreen: ForestGdxScreen? = null
     var zoneScreen: ZoneGdxScreen? = null
 
+    var onHeroDefeated: (() -> Unit)? = null
     var onOpenHeroScreen: (() -> Unit)? = null
     var scenePanelTop: (() -> Float)? = null
     val visibleSceneHeight: Float get() = (scenePanelTop?.invoke() ?: 1640f).coerceIn(1640f, 3014f)

@@ -60,7 +60,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         private const val DUNGEON_LAND_Y = 690f
         private const val DUNGEON_LAND_W = 1220f
         private const val DUNGEON_LAND_H = 1002f
-        private const val TINY_RPG_SIZE = 1050f
+        private const val TINY_RPG_SIZE = 860f
         private const val HERO_DRAW_SIZE = 185f
     }
 
@@ -105,6 +105,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         var facingRight: Boolean = false
         var animTime: Float = (Math.random() * 2f).toFloat()
         var attackTimer: Float = 0f
+        var landedAttack = false
         var attackVariant: Int = 0
         var hurtTimer: Float = 0f
         var knockbackTimer: Float = 0f
@@ -255,7 +256,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var monsterKillCount = 0
     private var monsterHasHitThisSwing = false
     private var monsterTargetIndex = -1
-    private var monsterHeroHpRatio = 0.90f
+    private val monsterHeroHpRatio: Float get() = HeroGameState.hp.toFloat() / HeroGameState.maxHp.coerceAtLeast(1)
+    private data class HeroDamage(val amount: Int, var age: Float = 0f)
+    private val heroDamage = ArrayList<HeroDamage>()
+    private var heroHitFlash = 0f
+    private var heroRespawnTime = 0f
+    private var respawnQueued = false
 
     private val monsters = arrayOf(
         MonsterEntity(MobType.ORC, homeX = 760f, homeY = 1140f, maxHp = 4),
@@ -472,7 +478,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun checkAndUpdateEquippedAxe() {
-        val axeId = HeroGameState.equippedAxe?.id ?: "axe_kayu"
+        val axeId = EquipmentCatalog.appearanceKey(HeroGameState.equippedAxe, HeroGameState.equippedArmor)
         if (currentEquippedAxeId != axeId || idleFrames.size == 0) {
             currentEquippedAxeId = axeId
             val cached = axeAnimationMap[axeId]
@@ -495,19 +501,17 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     private fun loadFrames(subDir: String, folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
         val action = if (folder == "attack") "chop" else folder
-        return game.characterAnimations.frames("KAPAK", EquipmentTier.of(subDir), action, count)
+        return game.characterAnimations.forEquipment("KAPAK", HeroGameState.equippedAxe, action, count)
     }
 
     private fun updateCombatAppearance() {
-        val armored = HeroGameState.equippedArmor != null
-        val tier = EquipmentTier.of(HeroGameState.equippedWeapon?.id)
-        val key = "$tier:$armored"
+        val key = EquipmentCatalog.appearanceKey(HeroGameState.equippedWeapon, HeroGameState.equippedArmor)
         if (combatAppearance == key) return
-        heroIdleFrames = game.characterAnimations.frames("PEDANG", tier, "idle", 8, armored)
-        heroWalkFrames = game.characterAnimations.frames("PEDANG", tier, "walk", 8, armored)
-        heroAttackFrames = game.characterAnimations.frames("PEDANG", tier, "attack", 4, armored)
-        heroHurtFrames = game.characterAnimations.frames("PEDANG", tier, "hurt", 4, armored)
-        heroDeathFrames = game.characterAnimations.frames("PEDANG", tier, "death", 8, armored)
+        heroIdleFrames = game.characterAnimations.forEquipment("PEDANG", HeroGameState.equippedWeapon, "idle", 8)
+        heroWalkFrames = game.characterAnimations.forEquipment("PEDANG", HeroGameState.equippedWeapon, "walk", 8)
+        heroAttackFrames = game.characterAnimations.forEquipment("PEDANG", HeroGameState.equippedWeapon, "attack", 4)
+        heroHurtFrames = game.characterAnimations.forEquipment("PEDANG", HeroGameState.equippedWeapon, "hurt", 4)
+        heroDeathFrames = game.characterAnimations.forEquipment("PEDANG", HeroGameState.equippedWeapon, "death", 8)
         heroSpecialFrames = heroAttackFrames
         combatAppearance = key
     }
@@ -732,9 +736,24 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun advanceMonsterScene(dt: Float, fromHome: Boolean = false) {
         if (fromHome) islandTime += dt
-        if (isMonsterActive && !game.heroOverlayVisible && !game.teleportRunning) {
+        heroHitFlash = (heroHitFlash - dt).coerceAtLeast(0f)
+        for (i in heroDamage.indices.reversed()) {
+            heroDamage[i].age += dt
+            if (heroDamage[i].age > 0.85f) heroDamage.removeAt(i)
+        }
+        if (isMonsterActive && (!game.heroOverlayVisible || HeroGameState.hp <= 0 || monsterHeroCombatState == HeroCombatState.DYING) && !game.teleportRunning) {
             updateMonsterZoneSimulation(dt)
         } else if (isMonsterActive) monsterHeroAnimTime += dt
+    }
+
+    fun finishRespawn() {
+        HeroRespawn.inForest(game.world)
+        heroRespawnTime = 0f
+        respawnQueued = false
+        monsterHeroCombatState = HeroCombatState.IDLE
+        monsterHeroAnimTime = 0f
+        monsterTargetIndex = -1
+        heroDamage.clear()
     }
 
     fun heroDesignPosition(): Pair<Float, Float> = monsterHeroX to monsterHeroY
@@ -824,6 +843,16 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // -------------------------------------------------------------------------
     private fun updateMonsterZoneSimulation(dt: Float) {
         monsterHeroAnimTime += dt
+        if (HeroGameState.hp <= 0 || monsterHeroCombatState == HeroCombatState.DYING) {
+            if (monsterHeroCombatState != HeroCombatState.DYING) { monsterHeroCombatState = HeroCombatState.DYING; monsterHeroAnimTime = 0f }
+            heroRespawnTime += dt
+            // Eight death frames at 0.15s each, then hold the final pose before respawning.
+            if (heroRespawnTime >= 1.7f && !respawnQueued) {
+                respawnQueued = true
+                game.onHeroDefeated?.invoke()
+            }
+            return
+        }
 
         // 1. Update each Orc mob's timers & states
         for (i in monsters.indices) {
@@ -845,10 +874,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                             m.state = MobState.ATTACKING
                             m.attackTimer = 0f
                             m.attackVariant = (m.attackVariant + 1) % 2
-                            val def = HeroGameState.totalDef
-                            val damageReduction = (def / 50f).coerceIn(0f, 0.70f)
-                            val hpLoss = (0.04f * (1f - damageReduction)).coerceAtLeast(0.01f)
-                            monsterHeroHpRatio = (monsterHeroHpRatio - hpLoss).coerceAtLeast(0.35f)
+                            m.landedAttack = false
                         } else {
                             m.state = MobState.DYING
                         }
@@ -856,6 +882,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 }
                 MobState.ATTACKING -> {
                     m.attackTimer += dt
+                    if (m.attackTimer >= 0.30f && !m.landedAttack) {
+                        m.landedAttack = true
+                        val damage = HeroGameState.receiveDamage(if (m.type == MobType.BOAR) 10 else 8)
+                        if (damage > 0) { heroDamage.add(HeroDamage(damage)); heroHitFlash = 0.18f }
+                    }
                     if (m.attackTimer >= 0.60f) {
                         m.attackTimer = 0f
                         m.state = MobState.IDLE
@@ -890,6 +921,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     }
                 }
             }
+        }
+
+        if (HeroGameState.hp <= 0) {
+            monsterHeroCombatState = HeroCombatState.DYING
+            monsterHeroAnimTime = 0f
+            heroRespawnTime = 0f
+            return
         }
 
         // 2. Update floating loot popups
@@ -937,7 +975,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     monsterHeroCombatState = HeroCombatState.IDLE
                     monsterHeroFacingRight = true
                     // Slowly regenerate HP while waiting
-                    monsterHeroHpRatio = (monsterHeroHpRatio + dt * 0.10f).coerceAtMost(1f)
+                    // Idle recovery is handled after defeat; HP is shared with Hero screen.
                 }
                 return
             }
@@ -1243,7 +1281,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val x = monsterHeroX - game.travelShiftX
         val y = monsterHeroY + floatOffset - game.travelLift
 
-        val displayState = if (!game.heroOverlayVisible && !game.teleportRunning) monsterHeroCombatState else HeroCombatState.IDLE
+        val displayState = if (monsterHeroCombatState == HeroCombatState.DYING) HeroCombatState.DYING else if (!game.heroOverlayVisible && !game.teleportRunning) monsterHeroCombatState else HeroCombatState.IDLE
         val frames = when (displayState) {
             HeroCombatState.IDLE -> heroIdleFrames
             HeroCombatState.WALKING -> heroWalkFrames
@@ -1279,8 +1317,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 facingRight = monsterHeroFacingRight,
                 alpha = 1f,
                 tintR = 1f,
-                tintG = 1f,
-                tintB = 1f
+                tintG = if (heroHitFlash > 0f) 0.45f else 1f,
+                tintB = if (heroHitFlash > 0f) 0.45f else 1f
             )
         }
 
@@ -1297,6 +1335,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         fillRect(0.86f, 0.20f, 0.18f, 1f, barX, barY, barW, barH)
         // Green remaining HP
         fillRect(0.278f, 0.772f, 0.290f, 1f, barX, barY, barW * monsterHeroHpRatio, barH)
+        for (number in heroDamage) {
+            val alpha = (1f - number.age / 0.85f).coerceIn(0f, 1f)
+            drawCenteredText("-${number.amount}", x, y - HERO_DRAW_SIZE - 45f - number.age * 100f,
+                1.2f, 1f, 0.22f, 0.18f, alpha)
+        }
     }
 
     private fun drawMonsterLootPopups(floatOffset: Float) {
@@ -1349,9 +1392,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     private fun drawMonsterZoneTopHud() {
         drawTopInterface()
-        drawPanel(64f, 100f, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
+        drawPanel(64f, 100f, 490f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
-        monsterNestLogoRegion?.let { drawReg(it, 114f, 108f, 460f, 116f) }
+        monsterNestLogoRegion?.let {
+            val scale = minOf(460f / it.regionWidth, 108f / it.regionHeight)
+            val width = it.regionWidth * scale
+            val height = it.regionHeight * scale
+            drawReg(it, 309f - width / 2f, 166f - height / 2f, width, height)
+        }
     }
 
     fun drawMiningZoneScene() {

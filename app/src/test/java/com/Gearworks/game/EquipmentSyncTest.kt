@@ -23,4 +23,25 @@ class EquipmentSyncTest {
         assertEquals(EquipmentTier.IRON, EquipmentTier.of("pickaxe_iron_123"))
         assertEquals(EquipmentTier.IRON, EquipmentTier.of("iron_sword"))
     }
+    @Test fun armorMaterialChangesAppearanceWithoutChangingWeaponTier() {
+        val sword = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/TOOLS/pedang gold.png", 1)!!
+        val keys = mutableSetOf<String>()
+        for ((asset, tier) in listOf("BATU" to "STONE", "BESI" to "IRON", "EMAS" to "GOLD")) {
+            val armor = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN $asset.png", 1)!!
+            val directory = EquipmentCatalog.characterDirectories("PEDANG", sword, armor).first()
+            assertEquals("EQUIPPED/ARMOR_$tier/VERSI ANIMASI ARMOR KAYU + PEDANG GOLD", directory)
+            keys.add(EquipmentCatalog.appearanceKey(sword, armor))
+            assertEquals("EQUIPPED/ARMOR_$tier/VERSI ARMOR KAYU", EquipmentCatalog.characterDirectories("PEDANG", null, armor).first())
+        }
+        assertEquals(3, keys.size)
+        assertEquals("VERSI ANIMASI PEDANG GOLD", EquipmentCatalog.characterDirectories("PEDANG", sword, null).first())
+    }
+    @Test fun gatheringToolsKeepTheirTierWhenArmorChanges() {
+        val armor = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN BATU.png", 1)!!
+        for ((asset, role, suffix) in listOf(Triple("kapak besi", "KAPAK", "BESI"), Triple("pickaxe gold", "PICKAXE", "GOLD"))) {
+            val tool = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/TOOLS/$asset.png", 1)!!
+            assertEquals("EQUIPPED/ARMOR_STONE/VERSI ANIMASI $role $suffix", EquipmentCatalog.characterDirectories(role, tool, armor).first())
+            assertNotEquals(EquipmentCatalog.appearanceKey(tool, null), EquipmentCatalog.appearanceKey(tool, armor))
+        }
+    }
 }
