@@ -96,12 +96,12 @@ class HeroScreenView @JvmOverloads constructor(
                     // Remove checkerboard / solid background and trim excess padding
                     val clean = removeCheckerboardBg(decoded)
                     trimTransparentPadding(clean, padding = 20)
-                } else if (decoded != null && path.contains("pedang kayu")) {
+                } else if (decoded != null && (path.contains("EQUIPMENT/TOOLS/pedang kayu") || path.endsWith("/pedang kayu.png"))) {
                     // Tilt wooden sword 45 degrees clockwise and trim excess transparent padding so size matches iron sword
                     val matrix = Matrix().apply { postRotate(45f) }
                     val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
                     trimTransparentPadding(rotated, padding = 45)
-                } else if (decoded != null && path.contains("pickaxe kayu")) {
+                } else if (decoded != null && (path.contains("EQUIPMENT/TOOLS/pickaxe kayu") || path.endsWith("/pickaxe kayu.png"))) {
                     // Trim excess transparent margins so the wooden pickaxe displays boldly in thumbnail and equipment slot
                     trimTransparentPadding(decoded, padding = 30)
                 } else {
@@ -297,6 +297,24 @@ class HeroScreenView @JvmOverloads constructor(
     private val axeBesiIdleFrames: List<Bitmap> by lazy {
         (1..8).mapNotNull {
             getOrLoadBitmap("game/object/CHAR/animate/char/VERSI KAPAK/KAPAK_BESI/idle/$it.png")
+        }
+    }
+
+    private val woodSwordIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI ANIMASI PEDANG KAYU/idle/$it.png")
+        }
+    }
+
+    private val woodArmorIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI ARMOR KAYU/idle/$it.png")
+        }
+    }
+
+    private val woodSwordArmorIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI ARMOR KAYU + PEDANG KAYU/idle/$it.png")
         }
     }
 
@@ -661,60 +679,35 @@ class HeroScreenView @JvmOverloads constructor(
         fillRoundRect(canvas, brownBorder, avatarX + 3f, avatarY + 3f, avatarW - 6f, avatarH - 6f, 16f)
         fillRoundRect(canvas, deepBoxColor, avatarX + 7f, avatarY + 7f, avatarW - 14f, avatarH - 14f, 14f)
 
-        // Dynamic Idle Animation:
-        // 1. DEFAULT (No gear): 8-frame casual idle breathing animation
-        // 2. EQUIPPED (Weapon and/or Armor): Genuine battle stance wielding real equipment with breathing bob!
+        // Dynamic Reactive Idle Animation for Hero Card:
+        // Reflects ONLY equipped Weapon (Sword) and Armor. Axe and Pickaxe are strictly excluded!
         val currentWeapon = HeroGameState.equippedWeapon
         val currentArmor = HeroGameState.equippedArmor
-        val currentAxe = HeroGameState.equippedAxe
 
-        val heroBitmapToDraw: Bitmap?
-        var animBobY = 0f
-        var animScale = 1.0f
-
-        if (currentWeapon != null && currentArmor != null) {
-            // Full Combat Stance: Actually wielding sword with both hands + armor
-            val isWood = currentWeapon.id.let { it.contains("wooden") || it.contains("kayu") }
-            heroBitmapToDraw = if (isWood) woodSwordArmorCleanBitmap else (ironSwordArmorCleanBitmap ?: woodSwordArmorCleanBitmap)
-
-            // Gentle breathing animation in combat stance (sin wave)
-            val breathTime = (System.currentTimeMillis() % 1600L) / 1600.0
-            animBobY = (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 7.0).toFloat()
-            animScale = 1.0f + (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 0.015).toFloat()
-        } else if (currentWeapon != null && currentArmor == null) {
-            // Weapon Only: Wielding sword in both hands with cream tunic
-            val isWood = currentWeapon.id.let { it.contains("wooden") || it.contains("kayu") }
-            heroBitmapToDraw = if (isWood) woodSwordOnlyCleanBitmap else (ironSwordOnlyCleanBitmap ?: woodSwordOnlyCleanBitmap)
-
-            val breathTime = (System.currentTimeMillis() % 1600L) / 1600.0
-            animBobY = (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 7.0).toFloat()
-            animScale = 1.0f + (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 0.015).toFloat()
-        } else {
-            // Axe / Armor / Casual Idle:
-            val frameIndex = if (idleFrames.isNotEmpty()) {
-                ((System.currentTimeMillis() / 125L) % idleFrames.size).toInt()
-            } else 0
-            heroBitmapToDraw = getHeroIdleFrame(
-                frameIndex = frameIndex,
-                weaponId = null,
-                armorId = currentArmor?.id,
-                axeId = currentAxe?.id
-            )
+        val activeIdleFrames: List<Bitmap> = when {
+            currentWeapon != null && currentArmor != null -> {
+                if (woodSwordArmorIdleFrames.isNotEmpty()) woodSwordArmorIdleFrames else idleFrames
+            }
+            currentWeapon != null -> {
+                if (woodSwordIdleFrames.isNotEmpty()) woodSwordIdleFrames else idleFrames
+            }
+            currentArmor != null -> {
+                if (woodArmorIdleFrames.isNotEmpty()) woodArmorIdleFrames else idleFrames
+            }
+            else -> idleFrames
         }
 
+        val frameIndex = if (activeIdleFrames.isNotEmpty()) {
+            ((System.currentTimeMillis() / 125L) % activeIdleFrames.size).toInt()
+        } else 0
+        val heroBitmapToDraw = if (activeIdleFrames.isNotEmpty()) activeIdleFrames[frameIndex] else heroCharBitmap
+
         if (heroBitmapToDraw != null) {
-            canvas.save()
             val drawBoxX = avatarX + 15f
-            val drawBoxY = avatarY + 20f + animBobY
+            val drawBoxY = avatarY + 18f
             val drawBoxW = avatarW - 30f
-            val drawBoxH = avatarH - 80f
-            if (animScale != 1.0f) {
-                val cx = drawBoxX + drawBoxW / 2f
-                val cy = drawBoxY + drawBoxH / 2f
-                canvas.scale(animScale, animScale, cx, cy)
-            }
+            val drawBoxH = avatarH - 78f
             drawBitmapFit(canvas, heroBitmapToDraw, drawBoxX, drawBoxY, drawBoxW, drawBoxH)
-            canvas.restore()
         } else {
             drawFallbackHero(canvas, avatarX + 35f, avatarY + 30f)
         }
