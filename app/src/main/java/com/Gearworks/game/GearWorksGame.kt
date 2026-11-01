@@ -84,8 +84,7 @@ class GearWorksGame : Game() {
     fun navigateToForest() {
         val task = Runnable {
             try {
-                onNavigateHome?.invoke()
-                onNavigateToForest?.invoke()
+                activeZone = ActiveZone.FOREST
                 val screen = forestScreen ?: ForestGdxScreen(this).also { forestScreen = it }
                 setScreen(screen)
             } catch (e: Throwable) {
@@ -99,8 +98,6 @@ class GearWorksGame : Game() {
     fun navigateToZone(destinationIndex: Int = -1) {
         val task = Runnable {
             try {
-                onNavigateZone?.invoke()
-                onNavigateToZone?.invoke()
                 val screen = zoneScreen ?: ZoneGdxScreen(this).also { candidate ->
                     candidate.show()
                     zoneScreen = candidate
@@ -117,8 +114,9 @@ class GearWorksGame : Game() {
 
     fun navigateToHero() {
         try {
-            onOpenHeroScreen?.invoke()
-            onNavigateToHero?.invoke()
+            onOpenHeroScreen?.invoke() ?: run {
+                onNavigateToHero?.invoke()
+            }
         } catch (e: Throwable) {
             Log.e("GearWorksGame", "CRASH in navigateToHero()", e)
         }

@@ -69,6 +69,7 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun finishNavigation() {
+        panelAnimator?.cancel()
         factoryScreenView.panelAnimating = false
         game.navigationLocked = false
     }
@@ -88,14 +89,12 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun expandFactory(target: Float) {
-        if (game.navigationLocked) return
         lockNavigation()
         animateValue(factoryScreenView.panelExpansion, target,
             update = { factoryScreenView.panelExpansion = it }, after = { finishNavigation() })
     }
 
     private fun toggleZone() {
-        if (game.navigationLocked) return
         val zone = game.zoneScreen ?: return
         lockNavigation()
         animateValue(zone.panelExpansion, if (zone.panelExpansion < 0.5f) 1f else 0f,
@@ -103,7 +102,7 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun showHero() {
-        if (game.navigationLocked) return
+        finishNavigation()
         game.heroOverlayVisible = true
         factoryScreenView.panelExpansion = 0f
         factoryScreenView.panelOffsetY = 0f
@@ -122,12 +121,20 @@ class GameActivity : AndroidApplication() {
         }
         Gdx.app.postRunnable {
             if (toZone) {
-                game.navigateToZone()
-                game.zoneScreen?.let {
-                    it.panelExpansion = if (expanded) 1f else 0f
-                    it.panelOffsetY = if (hidden) 3014f else 0f
+                val screen = game.zoneScreen ?: ZoneGdxScreen(game).also {
+                    it.show()
+                    game.zoneScreen = it
                 }
-            } else game.navigateToForest()
+                game.setScreen(screen)
+                screen.panelExpansion = if (expanded) 1f else 0f
+                screen.panelOffsetY = if (hidden) 3014f else 0f
+            } else {
+                game.activeZone = ActiveZone.FOREST
+                val screen = game.forestScreen ?: ForestGdxScreen(game).also {
+                    game.forestScreen = it
+                }
+                game.setScreen(screen)
+            }
             // Commit Android overlays only once the destination has actually drawn.
             game.afterSceneFrame = { runOnUiThread {
                 factoryScreenView.invalidate()
@@ -141,7 +148,6 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun goPage(toZone: Boolean) {
-        if (game.navigationLocked) return
         val fromZone = game.screen is ZoneGdxScreen
         val expanded = !game.heroOverlayVisible && if (fromZone)
             (game.zoneScreen?.panelExpansion ?: 0f) > 0.99f else factoryScreenView.panelExpansion > 0.99f
@@ -157,7 +163,9 @@ class GameActivity : AndroidApplication() {
                     }, after = { finishNavigation() })
                 }
             })
-        } else switchScene(toZone, expanded = false, hidden = false) { finishNavigation() }
+        } else {
+            switchScene(toZone, expanded = false, hidden = false) { finishNavigation() }
+        }
     }
 
     override fun onDestroy() {
@@ -168,7 +176,6 @@ class GameActivity : AndroidApplication() {
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (!::game.isInitialized || game.navigationLocked) return
         when {
             game.heroOverlayVisible -> goPage(false)
             game.screen is ZoneGdxScreen && (game.zoneScreen?.panelExpansion ?: 0f) > 0f -> toggleZone()

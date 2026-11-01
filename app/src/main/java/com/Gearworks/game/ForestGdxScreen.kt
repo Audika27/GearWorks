@@ -641,13 +641,14 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.end()
 
         // 3. Navigation: Switch screens on bottom nav tap
-        if (!game.heroOverlayVisible && !game.navigationLocked && homeReveal >= 0.99f && Gdx.input.justTouched()) {
+        if (!game.heroOverlayVisible && Gdx.input.justTouched()) {
             touchVector.set(Gdx.input.x.toFloat(), Gdx.input.y.toFloat(), 0f)
             viewport.unproject(touchVector)
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
             if (uiX in 1174f..1266f && uiY in 116f..216f) HeroGameState.coins += 10
             if (uiY in 2840f..3014f) {
+                game.navigationLocked = false
                 if (uiX in 466f..895f) {
                     game.onOpenHeroScreen?.invoke() ?: game.navigateToHero()
                 } else if (uiX in 896f..1354f) {

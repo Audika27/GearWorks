@@ -2099,15 +2099,21 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // INPUT HANDLING: INSTANT RESPONSIVE TOUCH INTERACTIONS
     // -------------------------------------------------------------------------
     override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-        if (game.heroOverlayVisible || game.navigationLocked) return true
+        if (game.heroOverlayVisible) return true
         touchVector.set(screenX.toFloat(), screenY.toFloat(), 0f)
         viewport.unproject(touchVector)
         val uiX = touchVector.x
         val rawY = DESIGN_HEIGHT - touchVector.y
         if (rawY >= 2830f) {
             when {
-                uiX < 468f -> game.onNavigateHome?.invoke() ?: game.navigateToForest()
-                uiX < 906f -> game.onOpenHeroScreen?.invoke() ?: game.navigateToHero()
+                uiX < 468f -> {
+                    game.navigationLocked = false
+                    game.onNavigateHome?.invoke() ?: game.navigateToForest()
+                }
+                uiX < 906f -> {
+                    game.navigationLocked = false
+                    game.onOpenHeroScreen?.invoke() ?: game.navigateToHero()
+                }
             }
             return true
         }
