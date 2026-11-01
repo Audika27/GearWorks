@@ -126,17 +126,6 @@ object HeroGameState {
         // 1. Weapon Inventory (Provides +ATK effect)
         weaponInventory.clear()
 
-        val ironSword = EquipmentItem(
-            id = "iron_sword",
-            name = "Iron Sword",
-            statBonus = 5,
-            description = "A perfectly crafted sword. The enemy must be in pain",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/pedang besi.png",
-            price = 25,
-            tab = HeroTab.WEAPON,
-            isEquipped = false
-        )
-
         val woodenSword = EquipmentItem(
             id = "wooden_sword",
             name = "Wooden Sword",
@@ -148,7 +137,6 @@ object HeroGameState {
             isEquipped = false
         )
 
-        weaponInventory.add(ironSword)
         weaponInventory.add(woodenSword)
         equippedWeapon = null
 
@@ -183,31 +171,7 @@ object HeroGameState {
             isEquipped = true
         )
 
-        val stoneAxe = EquipmentItem(
-            id = "axe_batu",
-            name = "Stone Axe",
-            statBonus = 0,
-            description = "Sturdy stone axe for higher woodcutting efficiency.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/kapak batu.png",
-            price = 30,
-            tab = HeroTab.AXE,
-            isEquipped = false
-        )
-
-        val ironAxe = EquipmentItem(
-            id = "axe_besi",
-            name = "Iron Axe",
-            statBonus = 0,
-            description = "High tier polished iron axe for rapid timber harvesting.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/kapak besi.png",
-            price = 50,
-            tab = HeroTab.AXE,
-            isEquipped = false
-        )
-
         axeInventory.add(woodenAxe)
-        axeInventory.add(stoneAxe)
-        axeInventory.add(ironAxe)
         equippedAxe = woodenAxe
 
         // 4. Pickaxe Inventory (Mining tool)
