@@ -144,7 +144,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var axeRegion: TextureRegion? = null
 
     // Top Area Regions (Monster Zone / Dungeon)
-    private var bgDungeonRegion: TextureRegion? = null
+    var bgDungeonRegion: TextureRegion? = null
     private var landDungeonRegion: TextureRegion? = null
     private var gearWorksLogoRegion: TextureRegion? = null
     private var monsterNestLogoRegion: TextureRegion? = null
@@ -705,7 +705,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         )
     }
 
-    val isMonsterActive: Boolean get() = currentDestinationIndex == 2
+    val isMonsterActive: Boolean get() = currentDestinationIndex == 2 || game.activeZone == ActiveZone.MONSTER
+    val isMiningActive: Boolean get() = currentDestinationIndex == 0 || game.activeZone == ActiveZone.MINING
 
     fun advanceMonsterScene(dt: Float, fromHome: Boolean = false) {
         if (fromHome) islandTime += dt
@@ -714,6 +715,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun drawSharedMonsterScene() { drawMonsterZoneScene() }
     fun drawSharedMonsterHeader() { drawMonsterZoneTopHud() }
+    fun drawSharedMiningScene() { drawMiningZoneScene() }
+    fun drawSharedMiningHeader() { drawMiningZoneTopHud() }
 
     override fun render(delta: Float) {
         val dt = delta.coerceAtMost(0.04f)
@@ -749,18 +752,28 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
         }
 
+        if (isMiningActive) {
+            game.miningManager.update(dt)
+        }
+
         // OpenGL Screen Clear
         Gdx.gl.glClearColor(0.094f, 0.133f, 0.094f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        val backdropTex = if (isMonsterActive) bgDungeonRegion else if (isMiningActive) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
+        game.forestScreen?.drawScreenBackdrop(backdropTex)
+        viewport.apply()
 
         camera.update()
         game.batch.projectionMatrix = camera.combined
         game.batch.begin()
 
-        // 1. Top Area & Top HUD (Switches between Forest Zone & Monster Zone)
-        if (currentDestinationIndex == 2) {
+        // 1. Top Area & Top HUD (Switches between Mining, Forest, and Monster Zone)
+        if (isMonsterActive) {
             drawMonsterZoneScene()
             drawMonsterZoneTopHud()
+        } else if (isMiningActive) {
+            drawMiningZoneScene()
+            drawMiningZoneTopHud()
         } else {
             game.forestScreen?.drawSharedForestScene()
             drawTopInterface()
@@ -1294,6 +1307,22 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         monsterNestLogoRegion?.let { drawReg(it, 114f, 108f, 460f, 116f) }
     }
 
+    fun drawMiningZoneScene() {
+        val floatOffset = sin(islandTime * 1.25f) * 7.5f
+        game.miningManager.drawScene(
+            game.batch,
+            floatOffset,
+            game.visibleSceneHeight,
+            whiteRegion,
+            circleRegion,
+            pixelFont
+        )
+    }
+
+    fun drawMiningZoneTopHud() {
+        game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+    }
+
     private fun updateWindLeaf(dt: Float) {
         val leafSpeed = 330f
         leafX += leafSpeed * dt
@@ -1812,9 +1841,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawFigmaDestinationRow(
             y = row1Y, h = rowH,
             title = "MINING ZONE",
-            icon = stoneRegion,
+            icon = game.miningManager.oreIronRegion ?: stoneRegion,
             iconX = 78f, iconY = row1Y + 6f, iconW = 96f, iconH = 92f,
-            isCurrent = (currentDestinationIndex == 0),
+            isCurrent = (currentDestinationIndex == 0 || game.activeZone == ActiveZone.MINING),
             isLocked = false
         )
 
@@ -1826,7 +1855,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             title = "FOREST ZONE",
             icon = treeBallRegion,
             iconX = 76f, iconY = row2Y - 6f, iconW = 98f, iconH = 114f,
-            isCurrent = (currentDestinationIndex == 1),
+            isCurrent = (currentDestinationIndex == 1 && game.activeZone == ActiveZone.FOREST),
             isLocked = false
         )
 
@@ -1838,7 +1867,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             title = "MONSTER ZONE",
             icon = wolfRegion,
             iconX = 72f, iconY = row3Y - 4f, iconW = 112f, iconH = 112f,
-            isCurrent = (currentDestinationIndex == 2),
+            isCurrent = (currentDestinationIndex == 2 && game.activeZone == ActiveZone.MONSTER),
             isLocked = false
         )
 
@@ -2078,37 +2107,34 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // 4. Destination Card Selection (Left Column - Figma coordinates)
         // Dest 1: MINING ZONE (uiY in 2158f..2263f)
         if (uiX in 55f..790f && uiY in 2150f..2268f) {
-            if (currentDestinationIndex != 0) {
-                currentDestinationIndex = 0
-                zoneTransitionFlash = 1f
-                pickupSound?.play(0.75f)
-            }
+            currentDestinationIndex = 0
+            game.activeZone = ActiveZone.MINING
+            zoneTransitionFlash = 1f
+            pickupSound?.play(0.75f)
             return true
         }
 
         // Dest 2: FOREST ZONE (uiY in 2286f..2391f)
         if (uiX in 55f..790f && uiY in 2280f..2396f) {
-            if (currentDestinationIndex != 1) {
-                currentDestinationIndex = 1
-                focusMode = FocusMode.MATERIAL
-                zoneTransitionFlash = 1f
-                pickupSound?.play(0.75f)
-            }
+            currentDestinationIndex = 1
+            game.activeZone = ActiveZone.FOREST
+            focusMode = FocusMode.MATERIAL
+            zoneTransitionFlash = 1f
+            pickupSound?.play(0.75f)
             return true
         }
 
         // Dest 3: MONSTER ZONE (uiY in 2415f..2520f)
         if (uiX in 55f..790f && uiY in 2410f..2525f) {
-            if (currentDestinationIndex != 2) {
-                currentDestinationIndex = 2
-                zoneTransitionFlash = 1f
-                pickupSound?.play(0.75f)
-                for (m in monsters) {
-                    m.knockbackTimer = 0f
-                    m.hurtTimer = 0f
-                    if (m.state == MobState.HURT) {
-                        m.state = MobState.IDLE
-                    }
+            currentDestinationIndex = 2
+            game.activeZone = ActiveZone.MONSTER
+            zoneTransitionFlash = 1f
+            pickupSound?.play(0.75f)
+            for (m in monsters) {
+                m.knockbackTimer = 0f
+                m.hurtTimer = 0f
+                if (m.state == MobState.HURT) {
+                    m.state = MobState.IDLE
                 }
             }
             return true

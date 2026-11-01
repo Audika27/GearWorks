@@ -4,13 +4,26 @@ import android.util.Log
 import com.badlogic.gdx.Game
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 
+enum class ActiveZone {
+    FOREST,
+    MINING,
+    MONSTER
+}
+
 class GearWorksGame : Game() {
 
     lateinit var batch: SpriteBatch
 
+    var activeZone: ActiveZone = ActiveZone.FOREST
+
     // Single shared world and hero controller across all screens (continuous simulation)
     val world = ForestWorld()
     val heroController = HeroController(world)
+    val miningManager = MiningZoneManager(this)
+
+    @Volatile var presentedScreen: com.badlogic.gdx.Screen? = null
+        private set
+    var afterSceneFrame: (() -> Unit)? = null
 
     var forestScreen: ForestGdxScreen? = null
     var zoneScreen: ZoneGdxScreen? = null
@@ -31,8 +44,33 @@ class GearWorksGame : Game() {
             val initialScreen = ForestGdxScreen(this)
             forestScreen = initialScreen
             setScreen(initialScreen)
+            // Prepare Zone before the first visible Home frame, rather than on its first tap.
+            val input = com.badlogic.gdx.Gdx.input.inputProcessor
+            val chop = world.onChopSound
+            val fall = world.onTreeFallSound
+            val pickup = world.onWoodPickupSound
+            val sparks = world.onImpactSparks
+            try {
+                zoneScreen = ZoneGdxScreen(this).also { it.show() }
+            } finally {
+                // Warming assets must not redirect the active Forest's effects or input.
+                world.onChopSound = chop
+                world.onTreeFallSound = fall
+                world.onWoodPickupSound = pickup
+                world.onImpactSparks = sparks
+                com.badlogic.gdx.Gdx.input.inputProcessor = input
+            }
         } catch (e: Throwable) {
             Log.e("GearWorksGame", "CRASH in create()", e)
+        }
+    }
+
+    override fun render() {
+        super.render()
+        presentedScreen = screen
+        afterSceneFrame?.let { callback ->
+            afterSceneFrame = null
+            callback()
         }
     }
 
@@ -63,6 +101,7 @@ class GearWorksGame : Game() {
         try {
             forestScreen?.dispose()
             zoneScreen?.dispose()
+            miningManager.dispose()
             batch.dispose()
         } catch (_: Throwable) {}
     }

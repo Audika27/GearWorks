@@ -29,7 +29,7 @@ class GameActivity : AndroidApplication() {
         val gameView = initializeForView(game, config)
         heroScreenView = HeroScreenView(this).apply { visibility = View.GONE }
         factoryScreenView = FactoryScreenView(this).apply {
-            homeVisible = { game.screen is ForestGdxScreen && !game.heroOverlayVisible }
+            homeVisible = { game.presentedScreen is ForestGdxScreen && !game.heroOverlayVisible }
             homeReveal = { game.forestScreen?.homeReveal ?: 0f }
         }
 
@@ -125,13 +125,15 @@ class GameActivity : AndroidApplication() {
                     it.panelOffsetY = if (hidden) 3014f else 0f
                 }
             } else game.navigateToForest()
-            runOnUiThread {
+            // Commit Android overlays only once the destination has actually drawn.
+            game.afterSceneFrame = { runOnUiThread {
+                factoryScreenView.invalidate()
                 if (toZone) {
                     factoryScreenView.panelExpansion = 0f
                     factoryScreenView.panelOffsetY = 0f
                 } else game.zoneScreen?.let { it.panelExpansion = 0f; it.panelOffsetY = 0f }
                 ready()
-            }
+            } }
         }
     }
 
