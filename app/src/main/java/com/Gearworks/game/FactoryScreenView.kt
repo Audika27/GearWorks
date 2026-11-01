@@ -423,6 +423,7 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     private fun finishJob(r: Recipe) {
+        EquipmentCatalog.grantCrafted(ROOT + r.path, levelFor(r))
         owned[r.name] = (owned[r.name] ?: 0) + 1
         // Crafting animation must fully clear after completion; do not leave the finished item on the conveyor.
         lastResult = null
@@ -816,7 +817,7 @@ class FactoryScreenView @JvmOverloads constructor(
     private fun drawMachineArea(c: Canvas) {
         val cardX = floatArrayOf(248f, 560f, 885f)
         val cardW = floatArrayOf(211f, 229f, 212f)
-        val cardTop = floatArrayOf(626f, 590f, 626f)
+        val cardTop = floatArrayOf(530f, 500f, 530f)
         val cardBottom = 888f
         val laneY = 984f
         val sX = cardX[0] + cardW[0] / 2f

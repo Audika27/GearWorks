@@ -218,11 +218,7 @@ class HeroController(private val world: ForestWorld) {
         // Sound, damage, tree shake and chips all start on the forward-strike frame.
         if (swingTime >= SWING_SECONDS * CHOP_IMPACT_PROGRESS && !hasHitThisSwing) {
             hasHitThisSwing = true
-            if (world.hitTree(tree, when (HeroGameState.equippedAxe?.id) {
-                "axe_batu" -> 2
-                "axe_besi" -> 3
-                else -> 1
-            })) {
+            if (world.hitTree(tree, EquipmentTier.of(HeroGameState.equippedAxe?.id).power)) {
                 targetFelled = true
             }
         }

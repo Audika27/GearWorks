@@ -21,3 +21,20 @@ for folder in root.glob("VERSI ANIMASI*"):
         image.save(source.with_suffix(".png"))
         count += 1
 print(f"Prepared {count} character frames")
+
+# Pack exact 64px frames once, so equipment swaps do not decode textures during play.
+import json
+from math import ceil
+frames = sorted(root.glob("VERSI ANIMASI*/*/[1-8].png"))
+columns = 32
+atlas = Image.new("RGBA", (columns * 64, ceil(len(frames) / columns) * 64))
+index = {}
+for number, path in enumerate(frames):
+    with Image.open(path) as frame:
+        assert frame.size == (64, 64), path
+        x, y = number % columns * 64, number // columns * 64
+        atlas.paste(frame, (x, y))
+        index[path.relative_to(root).with_suffix("").as_posix()] = [x, y]
+atlas.save(root.parent / "character_atlas.png")
+(root.parent / "character_atlas.json").write_text(json.dumps(index), encoding="utf-8")
+print(f"Packed {len(frames)} animation frames into one LibGDX texture")

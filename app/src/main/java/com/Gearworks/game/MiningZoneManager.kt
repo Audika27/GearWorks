@@ -149,9 +149,9 @@ class MiningZoneManager(private val game: GearWorksGame) {
     val lootPopups = Array<MiningLootPopup>()
 
     // Idle, Walk & Attack frames
-    private val idleFrames = Array<TextureRegion>()
-    private val walkFrames = Array<TextureRegion>()
-    private val attackFrames = Array<TextureRegion>()
+    private var idleFrames = Array<TextureRegion>()
+    private var walkFrames = Array<TextureRegion>()
+    private var attackFrames = Array<TextureRegion>()
 
     var isLoaded = false
         private set
@@ -193,14 +193,17 @@ class MiningZoneManager(private val game: GearWorksGame) {
             null
         }
 
-        // Load hero animation frames (Versi Kosongan pixel art)
-        for (i in 1..8) {
-            loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/idle/$i.png")?.let { idleFrames.add(it) }
-            loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/walk/$i.png")?.let { walkFrames.add(it) }
-        }
-        for (i in 1..4) {
-            loadRegion("game/object/CHAR/animate/char/VERSI ANIMASI PICKAXE KAYU/mine/$i.png")?.let { attackFrames.add(it) }
-        }
+        updateAppearance()
+    }
+
+    private var pickaxeAppearance: EquipmentTier? = null
+    private fun updateAppearance() {
+        val tier = EquipmentTier.of(HeroGameState.equippedPickaxe?.id)
+        if (pickaxeAppearance == tier) return
+        idleFrames = game.characterAnimations.frames("PICKAXE", tier, "idle", 8)
+        walkFrames = game.characterAnimations.frames("PICKAXE", tier, "walk", 8)
+        attackFrames = game.characterAnimations.frames("PICKAXE", tier, "mine", 4)
+        pickaxeAppearance = tier
     }
 
     private fun loadRegion(path: String): TextureRegion? {
@@ -240,6 +243,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
     fun update(dt: Float) {
         if (!isLoaded) load()
+        updateAppearance()
         heroAnimTime += dt
 
         // 1. Update Ore Nodes (Respawn & Shake decay)
@@ -256,7 +260,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
             }
         }
 
-        if (HeroGameState.afkFocus != AfkFocus.MATERIAL) {
+        if (game.heroOverlayVisible || game.teleportRunning) {
             heroState = HeroMiningState.IDLE
             miningSwingTime = 0f
             hasDealtDamageThisSwing = false
@@ -314,7 +318,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
                     // Iron is tougher ("lebih alot"): 28 damage per hit vs 220 HP (8 hits)
                     // Stone: 34 damage per hit vs 100 HP (3 hits)
-                    val damage = if (target.type == OreType.IRON) 28f else 34f
+                    val damage = (if (target.type == OreType.IRON) 28f else 34f) * EquipmentTier.of(HeroGameState.equippedPickaxe?.id).power
                     target.hp -= damage
                     target.shakeTimer = 0.22f
 
@@ -342,8 +346,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
                         // Add directly to Material inventory (reflected in Home Factory / Bag screen)
                         when (target.type) {
-                            OreType.IRON -> HeroGameState.oreCount += dropAmount
-                            OreType.STONE -> HeroGameState.stoneCount += dropAmount
+                            OreType.IRON -> HeroGameState.grantMaterials(ore = dropAmount)
+                            OreType.STONE -> HeroGameState.grantMaterials(stone = dropAmount)
                         }
 
                         lootPopups.add(
@@ -354,10 +358,6 @@ class MiningZoneManager(private val game: GearWorksGame) {
                                 icon = dropIcon
                             )
                         )
-                        when (target.type) {
-                            OreType.IRON -> HeroGameState.collectedOre += dropAmount
-                            OreType.STONE -> HeroGameState.collectedStone += dropAmount
-                        }
                         HeroGameState.coins += 1
                     }
                 } else if (progress > 0.76f) {
@@ -439,6 +439,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
         }
 
         // 2. Isometric Platform (LAND MINING.png - Figma EL-2a14ab66: x: 67, y: 812, w: 1240, h: 1052)
+        game.forestScreen?.beginFlexibleWorld()
         landMiningRegion?.let {
             batch.setColor(1f, 1f, 1f, 1f)
             val glY = DESIGN_HEIGHT - (MINING_LAND_Y + floatOffset + MINING_LAND_H)
@@ -459,17 +460,20 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
         for (item in items) {
             if (item.isHero) {
-                drawHero(batch, floatOffset)
+                if (!game.teleportRunning) drawHero(batch, floatOffset)
             } else if (item.oreNode != null) {
                 drawOreNode(batch, item.oreNode, floatOffset)
             }
         }
+
+        if (game.teleportRunning) drawHero(batch, floatOffset)
 
         // 4. Draw Particles
         drawParticles(batch)
 
         // 5. Draw Compact Item Drop Popups matching Starting Forest / Image 1
         drawLootPopups(batch)
+        game.forestScreen?.endFlexibleWorld()
     }
 
     private fun drawOreNode(batch: SpriteBatch, node: FigmaMiningOre, floatOffset: Float) {
@@ -511,8 +515,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
      * Renders the Hero with natural dynamic pickaxe integration.
      */
     private fun drawHero(batch: SpriteBatch, floatOffset: Float) {
-        val heroX = MINING_LAND_X + heroRelX
-        val heroY = MINING_LAND_Y + floatOffset + heroRelY
+        val heroX = MINING_LAND_X + heroRelX - game.travelShiftX
+        val heroY = MINING_LAND_Y + floatOffset + heroRelY - game.travelLift
 
         val frames = when (heroState) {
             HeroMiningState.IDLE -> idleFrames

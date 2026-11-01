@@ -372,11 +372,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 walkFrames = cached.second
                 attackFrames = cached.third
             } else {
-                val subDir = when (axeId) {
-                    "axe_batu" -> "KAPAK_BATU"
-                    "axe_besi" -> "KAPAK_BESI"
-                    else -> "KAPAK_KAYU"
-                }
+                val subDir = axeId
                 val idle = loadFrames(subDir, "idle", 8, flipX = false)
                 val walk = loadFrames(subDir, "walk", 8, flipX = false)
                 val attack = loadFrames(subDir, "attack", 4, flipX = false)
@@ -389,18 +385,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     }
 
     private fun loadFrames(subDir: String, folder: String, count: Int, flipX: Boolean = false): Array<TextureRegion> {
-        val arr = Array<TextureRegion>(count)
-        for (i in 1..count) {
-            val action = if (folder == "attack") "chop" else folder
-            val path = "game/object/CHAR/animate/char/VERSI ANIMASI KAPAK KAYU/$action/$i.png"
-            val reg = loadRegion(path)
-            if (reg != null) {
-                reg.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
-                if (flipX) reg.flip(true, false)
-                arr.add(reg)
-            }
-        }
-        return arr
+        val action = if (folder == "attack") "chop" else folder
+        return game.characterAnimations.frames("KAPAK", EquipmentTier.of(subDir), action, count)
     }
 
     private fun initWindWisps() {
@@ -535,7 +521,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         }
 
         // Update hero and game world
-        if (HeroGameState.afkFocus == AfkFocus.MATERIAL && game.activeZone == ActiveZone.FOREST) {
+        if (!game.heroOverlayVisible && !game.teleportRunning && game.activeZone == ActiveZone.FOREST) {
             heroController.update(dt)
         } else {
             world.hero.state = HeroState.IDLE
@@ -551,13 +537,14 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     fun beginFlexibleWorld() {
         val extra = if (homeReveal >= 0.99f) (game.visibleSceneHeight - 1640f) / 1374f else 0f
-        val scale = 1f + 0.025f * extra
+        val scale = (1f + 0.025f * extra) * game.travelZoom
         val centerX = DESIGN_WIDTH / 2f
         val centerY = DESIGN_HEIGHT - 1160f
         flexibleWorldTransform.idt()
             .translate(centerX, centerY - 595f * extra, 0f)
             .scale(scale, scale, 1f)
             .translate(-centerX, -centerY, 0f)
+            .translate(game.travelShiftX, 0f, 0f)
         game.batch.transformMatrix = flexibleWorldTransform
     }
 
@@ -609,7 +596,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     override fun render(delta: Float) {
         val dt = delta.coerceAtMost(0.04f)
         advanceSharedForest(dt)
-        val monsterZone = game.zoneScreen?.takeIf { it.isMonsterActive }
+        val showMonster = (game.activeZone == ActiveZone.MONSTER)
+        val showMining = (game.activeZone == ActiveZone.MINING)
+        val monsterZone = if (showMonster) game.zoneScreen else null
         monsterZone?.advanceMonsterScene(dt, fromHome = true)
         val isMiningActive = (game.activeZone == ActiveZone.MINING)
         if (isMiningActive) {
@@ -622,20 +611,15 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         // OpenGL Screen Clear
         Gdx.gl.glClearColor(0.094f, 0.133f, 0.094f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        val backdropTex = if (monsterZone != null) game.zoneScreen?.bgDungeonRegion else if (isMiningActive) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
+        val backdropTex = if (showMonster) game.zoneScreen?.bgDungeonRegion else if (showMining) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
         drawScreenBackdrop(backdropTex)
         viewport.apply()
 
         camera.update()
-        val heroAnchor = gridToDesign(world.hero.x, world.hero.y)
-        touchVector.set(heroAnchor.first, DESIGN_HEIGHT - heroAnchor.second + HERO_DRAW * 0.4f, 0f)
-        camera.project(touchVector, viewport.screenX.toFloat(), viewport.screenY.toFloat(),
-            viewport.screenWidth.toFloat(), viewport.screenHeight.toFloat())
-        game.heroRevealX = touchVector.x / Gdx.graphics.width
-        game.heroRevealY = 1f - touchVector.y / Gdx.graphics.height
+        updateHeroScreenAnchor()
         game.batch.projectionMatrix = interfaceCamera.combined
         game.batch.begin()
-        if (monsterZone != null) {
+        if (showMonster && monsterZone != null) {
             monsterZone.drawSharedMonsterScene()
         } else if (isMiningActive) {
             val floatOffset = sin(islandTime * 1.25f) * 7.5f
@@ -663,21 +647,39 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.end()
 
         // 3. Navigation: Switch screens on bottom nav tap
-        if (!game.heroOverlayVisible && !game.navigationLocked && homeReveal >= 0.99f && Gdx.input.justTouched()) {
+        if (!game.heroOverlayVisible && Gdx.input.justTouched()) {
             touchVector.set(Gdx.input.x.toFloat(), Gdx.input.y.toFloat(), 0f)
             viewport.unproject(touchVector)
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
             if (uiX in 1174f..1266f && uiY in 116f..216f) HeroGameState.coins += 10
-            if (uiY in 2850f..3000f) {
-                if (uiX in 476f..891f) {
-                    game.onOpenHeroScreen?.invoke()
-                } else if (uiX in 907f..1322f) {
-                    game.onNavigateZone?.invoke()
+            if (uiY in 2840f..3014f) {
+                game.navigationLocked = false
+                if (uiX in 466f..895f) {
+                    game.onOpenHeroScreen?.invoke() ?: game.navigateToHero()
+                } else if (uiX in 896f..1354f) {
+                    game.onNavigateZone?.invoke() ?: game.navigateToZone()
                 }
-
             }
         }
+    }
+
+    private fun updateHeroScreenAnchor() {
+        val point = when (game.activeZone) {
+            ActiveZone.FOREST -> gridToDesign(world.hero.x, world.hero.y)
+            ActiveZone.MINING -> (MiningZoneManager.MINING_LAND_X + game.miningManager.heroRelX) to
+                (MiningZoneManager.MINING_LAND_Y + game.miningManager.heroRelY)
+            ActiveZone.MONSTER -> game.zoneScreen?.heroDesignPosition() ?: gridToDesign(world.hero.x, world.hero.y)
+        }
+        touchVector.set(point.first - game.travelShiftX, DESIGN_HEIGHT - point.second + game.travelLift + HERO_DRAW * 0.4f, 0f)
+        beginFlexibleWorld()
+        touchVector.mul(flexibleWorldTransform)
+        endFlexibleWorld()
+        val sceneCamera = if (game.activeZone == ActiveZone.FOREST) camera else interfaceCamera
+        sceneCamera.project(touchVector, viewport.screenX.toFloat(), viewport.screenY.toFloat(),
+            viewport.screenWidth.toFloat(), viewport.screenHeight.toFloat())
+        game.heroRevealX = touchVector.x / Gdx.graphics.width
+        game.heroRevealY = 1f - touchVector.y / Gdx.graphics.height
     }
 
     private fun updateCameraCinematic() {
@@ -819,9 +821,11 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         for (i in 0 until drawables.size) {
             when (val item = drawables[i]) {
                 is Tree -> drawTreeProp(item, floatOffset)
-                is Hero -> drawHero(item, floatOffset)
+                is Hero -> if (!game.teleportRunning) drawHero(item, floatOffset)
             }
         }
+
+        if (game.teleportRunning) drawHero(world.hero, floatOffset)
 
         // Draw Wind Silhouette Trail behind the flying leaf
         for (i in 0 until leafTrail.size) {
@@ -918,7 +922,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     // PIXEL-PERFECT HERO & AXE RENDERING (NO LAG, NO DISCONNECT, ZERO GC)
     // -------------------------------------------------------------------------
     private fun drawHero(hero: Hero, floatOffset: Float) {
-        val (x, y) = gridToDesign(hero.x, hero.y)
+        val position = gridToDesign(hero.x, hero.y)
+        val x = position.first - game.travelShiftX
+        val y = position.second - game.travelLift
 
         val frames = when (hero.state) {
             HeroState.IDLE -> idleFrames
@@ -1167,7 +1173,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     private fun drawAnimatedUI() {
         val p = homeReveal
         if (p <= 0f) return
-        val monsterZone = game.zoneScreen?.takeIf { it.isMonsterActive }
+        val showMonster = (game.activeZone == ActiveZone.MONSTER)
+        val showMining = (game.activeZone == ActiveZone.MINING)
+        val monsterZone = if (showMonster) game.zoneScreen else null
         if (monsterZone != null) monsterZone.drawSharedMonsterHeader()
         else if (game.activeZone == ActiveZone.MINING) game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
         else drawTopInterface(-160f * (1f - p))

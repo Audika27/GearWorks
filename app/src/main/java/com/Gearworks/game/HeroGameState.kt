@@ -24,18 +24,22 @@ object HeroGameState {
     @Volatile var collectedOre = 0
     @Volatile var collectedStone = 0
 
+    @Synchronized fun grantMaterials(wood: Int = 0, ore: Int = 0, stone: Int = 0) {
+        require(wood >= 0 && ore >= 0 && stone >= 0)
+        woodCount += wood
+        oreCount += ore
+        stoneCount += stone
+        collectedWood += wood
+        collectedOre += ore
+        collectedStone += stone
+    }
+
     fun gainExperience(amount: Int) {
         require(amount >= 0)
-        currentExp += amount
-        while (currentExp >= maxExp) {
-            currentExp -= maxExp
-            level += 1
-            maxExp += 25
-        }
+        addExp(amount)
     }
 
     var level: Int = 1
-    // XP starts at 0 for grinding experience
     var currentExp: Int = 0
     var maxExp: Int = 100
     var hp: Int = 100
@@ -43,7 +47,6 @@ object HeroGameState {
     var baseAtk: Int = 5
     var baseDef: Int = 2
     var coins: Int = 50
-    // Default auto-sell: OFF
     var autoSellWeakGear: Boolean = false
 
     // Material Inventory (shared across Home Factory, Forest Zone, and Mining Zone)
@@ -52,6 +55,66 @@ object HeroGameState {
     var barCount: Int = 12    // Iron Ingot ("IRON INGOT. I WONDER IF THEY'LL SELL FOR A HIGH PRICE?")
     var stoneCount: Int = 12  // Pebble Stone ("A VERY ORDINARY PEBBLE")
     var goldCount: Int = 0    // Gold Bar
+    // Callback listeners untuk integrasi UI (toast, animasi naik level, efek partikel)
+    var onLevelUp: ((newLevel: Int, hpGain: Int, atkGain: Int, defGain: Int) -> Unit)? = null
+    var onExpGained: ((expAmount: Int, currentExp: Int, maxExp: Int) -> Unit)? = null
+
+    /**
+     * Hitung EXP yang dibutuhkan untuk naik ke level berikutnya.
+     * Silakan modifikasi formula ini untuk mengatur tingkat kesulitan grinding!
+     * Contoh: Level 1 -> 100 EXP, Level 2 -> 160 EXP (+60), Level 3 -> 240 EXP (+80)
+     */
+    fun calculateExpRequirement(lvl: Int): Int {
+        return 100 + (lvl - 1) * 60
+    }
+
+    /**
+     * Menambahkan EXP (dipanggil saat mengalahkan monster di Zona Monster).
+     * Jika currentExp mencapai atau melewati maxExp, otomatis naik level!
+     * @return true jika terjadi level up
+     */
+    @Synchronized fun addExp(amount: Int): Boolean {
+        if (amount <= 0) return false
+        currentExp += amount
+        onExpGained?.invoke(amount, currentExp, maxExp)
+
+        var didLevelUp = false
+        while (currentExp >= maxExp) {
+            currentExp -= maxExp
+            levelUp()
+            didLevelUp = true
+        }
+        return didLevelUp
+    }
+
+    /**
+     * Eksekusi naik 1 level dan upgrade stat Hero:
+     * - Level bertambah 1
+     * - Max HP bertambah (+20) dan HP dipulihkan penuh (Full Heal)
+     * - Base ATK bertambah (+2)
+     * - Base DEF bertambah (+1)
+     * - Max EXP diperbarui untuk level selanjutnya
+     */
+    fun levelUp() {
+        level++
+        val hpGain = 20
+        val atkGain = 2
+        val defGain = 1
+
+        maxHp += hpGain
+        hp = maxHp // Full heal saat naik level!
+        baseAtk += atkGain
+        baseDef += defGain
+        maxExp = calculateExpRequirement(level)
+
+        onLevelUp?.invoke(level, hpGain, atkGain, defGain)
+    }
+
+    /**
+     * Cek apakah EXP Hero sudah memenuhi syarat untuk naik level
+     */
+    val canLevelUp: Boolean
+        get() = currentExp >= maxExp
 
     var selectedTab: HeroTab = HeroTab.WEAPON
 
@@ -78,7 +141,7 @@ object HeroGameState {
         collectedStone = 0
         level = 1
         currentExp = 0
-        maxExp = 100
+        maxExp = calculateExpRequirement(1)
         hp = 100
         maxHp = 100
         baseAtk = 5
@@ -97,17 +160,6 @@ object HeroGameState {
         // 1. Weapon Inventory (Provides +ATK effect)
         weaponInventory.clear()
 
-        val ironSword = EquipmentItem(
-            id = "iron_sword",
-            name = "Iron Sword",
-            statBonus = 5,
-            description = "A perfectly crafted sword. The enemy must be in pain",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/pedang besi.png",
-            price = 25,
-            tab = HeroTab.WEAPON,
-            isEquipped = false
-        )
-
         val woodenSword = EquipmentItem(
             id = "wooden_sword",
             name = "Wooden Sword",
@@ -119,7 +171,6 @@ object HeroGameState {
             isEquipped = false
         )
 
-        weaponInventory.add(ironSword)
         weaponInventory.add(woodenSword)
         equippedWeapon = null
 
@@ -154,31 +205,7 @@ object HeroGameState {
             isEquipped = true
         )
 
-        val stoneAxe = EquipmentItem(
-            id = "axe_batu",
-            name = "Stone Axe",
-            statBonus = 0,
-            description = "Sturdy stone axe for higher woodcutting efficiency.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/kapak batu.png",
-            price = 30,
-            tab = HeroTab.AXE,
-            isEquipped = false
-        )
-
-        val ironAxe = EquipmentItem(
-            id = "axe_besi",
-            name = "Iron Axe",
-            statBonus = 0,
-            description = "High tier polished iron axe for rapid timber harvesting.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/kapak besi.png",
-            price = 50,
-            tab = HeroTab.AXE,
-            isEquipped = false
-        )
-
         axeInventory.add(woodenAxe)
-        axeInventory.add(stoneAxe)
-        axeInventory.add(ironAxe)
         equippedAxe = woodenAxe
 
         // 4. Pickaxe Inventory (Mining tool)

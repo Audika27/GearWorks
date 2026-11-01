@@ -86,6 +86,7 @@ class HeroScreenView @JvmOverloads constructor(
         setShadowLayer(4f, 2f, 3f, Color.BLACK)
     }
 
+    private val equipmentPreviewFrames = mutableMapOf<String, List<Bitmap>>()
     private val bitmapCache = mutableMapOf<String, Bitmap?>()
 
     private fun getOrLoadBitmap(path: String): Bitmap? {
@@ -96,12 +97,12 @@ class HeroScreenView @JvmOverloads constructor(
                     // Remove checkerboard / solid background and trim excess padding
                     val clean = removeCheckerboardBg(decoded)
                     trimTransparentPadding(clean, padding = 20)
-                } else if (decoded != null && path.contains("pedang kayu")) {
+                } else if (decoded != null && (path.contains("EQUIPMENT/TOOLS/pedang kayu") || path.endsWith("/pedang kayu.png"))) {
                     // Tilt wooden sword 45 degrees clockwise and trim excess transparent padding so size matches iron sword
                     val matrix = Matrix().apply { postRotate(45f) }
                     val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
                     trimTransparentPadding(rotated, padding = 45)
-                } else if (decoded != null && path.contains("pickaxe kayu")) {
+                } else if (decoded != null && (path.contains("EQUIPMENT/TOOLS/pickaxe kayu") || path.endsWith("/pickaxe kayu.png"))) {
                     // Trim excess transparent margins so the wooden pickaxe displays boldly in thumbnail and equipment slot
                     trimTransparentPadding(decoded, padding = 30)
                 } else {
@@ -297,6 +298,24 @@ class HeroScreenView @JvmOverloads constructor(
     private val axeBesiIdleFrames: List<Bitmap> by lazy {
         (1..8).mapNotNull {
             getOrLoadBitmap("game/object/CHAR/animate/char/VERSI KAPAK/KAPAK_BESI/idle/$it.png")
+        }
+    }
+
+    private val woodSwordIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI ANIMASI PEDANG KAYU/idle/$it.png")
+        }
+    }
+
+    private val woodArmorIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI ARMOR KAYU/idle/$it.png")
+        }
+    }
+
+    private val woodSwordArmorIdleFrames: List<Bitmap> by lazy {
+        (1..8).mapNotNull {
+            getOrLoadBitmap("game/object/CHAR/animate/char/VERSI ARMOR KAYU + PEDANG KAYU/idle/$it.png")
         }
     }
 
@@ -543,11 +562,11 @@ class HeroScreenView @JvmOverloads constructor(
         // Title "HERO"
         drawText(canvas, "HERO", 220f, 275f, 96f, Color.WHITE)
 
-        // Coin container (High contrast solid dark fill + clear wooden border)
-        val coinPillX = 770f
-        val coinPillY = 160f
-        val coinPillW = 530f
-        val coinPillH = 155f
+        // Coin container (Matching Forest and Zone screen layout & style)
+        val coinPillX = 740f
+        val coinPillY = 165f
+        val coinPillW = 550f
+        val coinPillH = 145f
 
         val now = System.currentTimeMillis()
         var coinPulse = 1.0f
@@ -564,37 +583,68 @@ class HeroScreenView @JvmOverloads constructor(
             canvas.scale(coinPulse, coinPulse, coinPillX + coinPillW / 2f, coinPillY + coinPillH / 2f)
         }
 
-        fillRoundRect(canvas, brownBorder, coinPillX, coinPillY, coinPillW, coinPillH, 36f)
-        fillRoundRect(canvas, brownBorderLight, coinPillX + 4f, coinPillY + 4f, coinPillW - 8f, coinPillH - 8f, 32f)
-        fillRoundRect(canvas, deepBoxColor, coinPillX + 10f, coinPillY + 10f, coinPillW - 20f, coinPillH - 20f, 26f)
+        // Outer wooden frame (identical to LibGDX drawPanel)
+        drawPanel(
+            canvas,
+            coinPillX, coinPillY, coinPillW, coinPillH,
+            Color.rgb(39, 33, 32),
+            Color.rgb(73, 53, 45),
+            8f
+        )
 
-        // Gold coin icon (Rendered from Gold coin.svg)
+        // Gold coin icon (Identical pixel art gold_coin.png)
         goldCoinBitmap?.let {
-            drawBitmapFit(canvas, it, coinPillX + 35f, coinPillY + 25f, 105f, 105f)
-        } ?: fillCircle(canvas, Color.rgb(241, 193, 55), coinPillX + 85f, coinPillY + 77f, 34f)
+            drawBitmapFit(canvas, it, coinPillX + 22f, coinPillY + (coinPillH - 102f) / 2f, 102f, 102f)
+        } ?: fillCircle(canvas, Color.rgb(241, 193, 55), coinPillX + 73f, coinPillY + coinPillH / 2f, 34f)
 
-        // Coin text
+        // Inner recessed number panel (identical to Forest/Zone)
+        val innerBoxX = coinPillX + 138f
+        val innerBoxY = coinPillY + 18f
+        val innerBoxW = 275f
+        val innerBoxH = coinPillH - 36f
+        drawPanel(
+            canvas,
+            innerBoxX, innerBoxY, innerBoxW, innerBoxH,
+            Color.rgb(28, 24, 22),
+            Color.rgb(39, 33, 32),
+            6f
+        )
+
+        // Coin number text
         drawCenteredText(
             canvas,
             HeroGameState.coins.toString(),
-            coinPillX + 275f,
-            coinPillY + 105f,
-            72f,
+            innerBoxX + innerBoxW / 2f,
+            innerBoxY + innerBoxH * 0.68f,
+            60f,
             Color.WHITE
         )
 
-        // Plus "+" button
-        val plusBtnSize = 95f
-        val plusBtnX = coinPillX + coinPillW - plusBtnSize - 20f
-        val plusBtnY = coinPillY + (coinPillH - plusBtnSize) / 2f
+        // Plus button
+        val plusBtnW = 95f
+        val plusBtnH = coinPillH - 36f
+        val plusBtnX = coinPillX + coinPillW - plusBtnW - 18f
+        val plusBtnY = coinPillY + 18f
 
-        fillRoundRect(canvas, brownBorderLight, plusBtnX, plusBtnY, plusBtnSize, plusBtnSize, 18f)
-        fillRoundRect(canvas, Color.rgb(65, 45, 36), plusBtnX + 5f, plusBtnY + 5f, plusBtnSize - 10f, plusBtnSize - 10f, 14f)
-        drawCenteredText(canvas, "+", plusBtnX + plusBtnSize / 2f, plusBtnY + plusBtnSize * 0.72f, 62f, Color.WHITE)
+        drawPanel(
+            canvas,
+            plusBtnX, plusBtnY, plusBtnW, plusBtnH,
+            Color.rgb(78, 60, 46),
+            Color.rgb(73, 53, 45),
+            8f
+        )
+        drawCenteredText(
+            canvas,
+            "+",
+            plusBtnX + plusBtnW / 2f,
+            plusBtnY + plusBtnH * 0.70f,
+            64f,
+            Color.rgb(255, 245, 214)
+        )
 
         canvas.restore()
 
-        touchRegions.add(TouchTarget(RectF(plusBtnX, plusBtnY, plusBtnX + plusBtnSize, plusBtnY + plusBtnSize)) {
+        touchRegions.add(TouchTarget(RectF(plusBtnX - 10f, plusBtnY - 10f, plusBtnX + plusBtnW + 10f, plusBtnY + plusBtnH + 10f)) {
             HeroGameState.coins += 50
             Toast.makeText(context, "+50 Coins!", Toast.LENGTH_SHORT).show()
             invalidate()
@@ -630,60 +680,33 @@ class HeroScreenView @JvmOverloads constructor(
         fillRoundRect(canvas, brownBorder, avatarX + 3f, avatarY + 3f, avatarW - 6f, avatarH - 6f, 16f)
         fillRoundRect(canvas, deepBoxColor, avatarX + 7f, avatarY + 7f, avatarW - 14f, avatarH - 14f, 14f)
 
-        // Dynamic Idle Animation:
-        // 1. DEFAULT (No gear): 8-frame casual idle breathing animation
-        // 2. EQUIPPED (Weapon and/or Armor): Genuine battle stance wielding real equipment with breathing bob!
+        // Dynamic Reactive Idle Animation for Hero Card:
+        // Reflects ONLY equipped Weapon (Sword) and Armor. Axe and Pickaxe are strictly excluded!
         val currentWeapon = HeroGameState.equippedWeapon
         val currentArmor = HeroGameState.equippedArmor
-        val currentAxe = HeroGameState.equippedAxe
 
-        val heroBitmapToDraw: Bitmap?
-        var animBobY = 0f
-        var animScale = 1.0f
+        val tier = EquipmentTier.of(currentWeapon?.id)
+        val key = "$tier:${currentArmor != null}"
+        val activeIdleFrames: List<Bitmap> = if (currentWeapon != null) {
+            equipmentPreviewFrames.getOrPut(key) {
+                val directories = EquipmentCatalog.animationDirectories("PEDANG", tier, currentArmor != null)
+                directories.asSequence().map { directory ->
+                    (1..8).mapNotNull { getOrLoadBitmap("game/object/CHAR/animate/char/$directory/idle/$it.png") }
+                }.firstOrNull { it.size == 8 } ?: idleFrames
+            }
+        } else if (currentArmor != null) woodArmorIdleFrames else idleFrames
 
-        if (currentWeapon != null && currentArmor != null) {
-            // Full Combat Stance: Actually wielding sword with both hands + armor
-            val isWood = currentWeapon.id.let { it.contains("wooden") || it.contains("kayu") }
-            heroBitmapToDraw = if (isWood) woodSwordArmorCleanBitmap else (ironSwordArmorCleanBitmap ?: woodSwordArmorCleanBitmap)
-
-            // Gentle breathing animation in combat stance (sin wave)
-            val breathTime = (System.currentTimeMillis() % 1600L) / 1600.0
-            animBobY = (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 7.0).toFloat()
-            animScale = 1.0f + (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 0.015).toFloat()
-        } else if (currentWeapon != null && currentArmor == null) {
-            // Weapon Only: Wielding sword in both hands with cream tunic
-            val isWood = currentWeapon.id.let { it.contains("wooden") || it.contains("kayu") }
-            heroBitmapToDraw = if (isWood) woodSwordOnlyCleanBitmap else (ironSwordOnlyCleanBitmap ?: woodSwordOnlyCleanBitmap)
-
-            val breathTime = (System.currentTimeMillis() % 1600L) / 1600.0
-            animBobY = (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 7.0).toFloat()
-            animScale = 1.0f + (kotlin.math.sin(breathTime * 2.0 * Math.PI) * 0.015).toFloat()
-        } else {
-            // Axe / Armor / Casual Idle:
-            val frameIndex = if (idleFrames.isNotEmpty()) {
-                ((System.currentTimeMillis() / 125L) % idleFrames.size).toInt()
-            } else 0
-            heroBitmapToDraw = getHeroIdleFrame(
-                frameIndex = frameIndex,
-                weaponId = null,
-                armorId = currentArmor?.id,
-                axeId = currentAxe?.id
-            )
-        }
+        val frameIndex = if (activeIdleFrames.isNotEmpty()) {
+            ((System.currentTimeMillis() / 125L) % activeIdleFrames.size).toInt()
+        } else 0
+        val heroBitmapToDraw = if (activeIdleFrames.isNotEmpty()) activeIdleFrames[frameIndex] else heroCharBitmap
 
         if (heroBitmapToDraw != null) {
-            canvas.save()
             val drawBoxX = avatarX + 15f
-            val drawBoxY = avatarY + 20f + animBobY
+            val drawBoxY = avatarY + 18f
             val drawBoxW = avatarW - 30f
-            val drawBoxH = avatarH - 80f
-            if (animScale != 1.0f) {
-                val cx = drawBoxX + drawBoxW / 2f
-                val cy = drawBoxY + drawBoxH / 2f
-                canvas.scale(animScale, animScale, cx, cy)
-            }
+            val drawBoxH = avatarH - 78f
             drawBitmapFit(canvas, heroBitmapToDraw, drawBoxX, drawBoxY, drawBoxW, drawBoxH)
-            canvas.restore()
         } else {
             drawFallbackHero(canvas, avatarX + 35f, avatarY + 30f)
         }
@@ -711,11 +734,23 @@ class HeroScreenView @JvmOverloads constructor(
         val expBarY = hpBarY + barH + 30f
         fillRoundRect(canvas, deepBoxColor, levelX, expBarY, barW, barH, barRadius)
         fillRoundRect(canvas, Color.rgb(35, 30, 28), levelX + 3f, expBarY + 3f, barW - 6f, barH - 6f, barRadius - 2f)
-        val expRatio = HeroGameState.currentExp.toFloat() / HeroGameState.maxExp.toFloat()
+        val expRatio = (HeroGameState.currentExp.toFloat() / HeroGameState.maxExp.toFloat()).coerceIn(0f, 1f)
         if (expRatio > 0f) {
-            fillRoundRect(canvas, Color.rgb(95, 105, 110), levelX + 5f, expBarY + 5f, (barW - 10f) * expRatio, barH - 10f, barRadius - 4f)
+            // Vibrant Cyan/Blue EXP bar
+            fillRoundRect(canvas, Color.rgb(52, 152, 219), levelX + 5f, expBarY + 5f, (barW - 10f) * expRatio, barH - 10f, barRadius - 4f)
         }
         drawCenteredText(canvas, "${HeroGameState.currentExp}/${HeroGameState.maxExp} EXP", levelX + barW / 2f, expBarY + barH * 0.66f, 32f, Color.WHITE)
+
+        // Debug/Interactive EXP Touch target: Tap EXP bar to test leveling up!
+        touchRegions.add(TouchTarget(RectF(levelX, expBarY - 10f, levelX + barW, expBarY + barH + 10f)) {
+            val didLevelUp = HeroGameState.addExp(35)
+            if (didLevelUp) {
+                Toast.makeText(context, "★ LEVEL UP! Sekarang Level ${HeroGameState.level}! ★", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "+35 EXP! (${HeroGameState.currentExp}/${HeroGameState.maxExp})", Toast.LENGTH_SHORT).show()
+            }
+            invalidate()
+        })
 
         // Divider under Row 1
         val div1Y = avatarY + avatarH + 20f
@@ -1544,20 +1579,17 @@ class HeroScreenView @JvmOverloads constructor(
         fallback: String,
         isActive: Boolean = false
     ) {
+        val itemHeight = 108f
         if (isActive) {
-            fillRoundRect(canvas, Color.rgb(213, 160, 86), x, y, itemWidth, 93f, 16f)
-            fillRoundRect(canvas, darkPanel, x + 4f, y + 4f, itemWidth - 8f, 85f, 12f)
-        } else {
-            drawPanel(canvas, x, y, itemWidth, 93f, darkPanel, brownBorder, 12f)
+            fillRoundRect(canvas, Color.rgb(224, 157, 57), x, y, itemWidth, itemHeight, 10f)
         }
-
         if (icon != null) {
-            drawBitmapFit(canvas, icon, x + 12f, y + 8f, 75f, 75f)
+            drawBitmapFit(canvas, icon, x + 45f, y + 20f, 70f, 68f)
         }
         if (label != null) {
-            drawBitmapFit(canvas, label, x + 92f, y + 10f, itemWidth - 105f, 73f)
+            drawBitmapFit(canvas, label, x + 130f, y + 25f, 210f, 58f)
         } else {
-            drawCenteredText(canvas, fallback, x + itemWidth * 0.62f, y + 58f, 30f, Color.WHITE)
+            drawCenteredText(canvas, fallback, x + itemWidth * 0.62f, y + 68f, 30f, Color.WHITE)
         }
     }
 
@@ -1661,13 +1693,15 @@ class HeroScreenView @JvmOverloads constructor(
                 }
             }
         }
-        return super.onTouchEvent(event)
+        return true
     }
 
     // ---------- Gold Coin SVG Native Renderer ----------
 
     private fun loadGoldCoinBitmap(): Bitmap? {
-        val directPng = getOrLoadBitmap("game/object/OTHER/LOGO/Gold coin.png")
+        val directPng = getOrLoadBitmap("game/object/OTHER/LOGO/gold_coin.png")
+            ?: getOrLoadBitmap("game/object/OTHER/LOGO/Gold coin.png")
+            ?: getOrLoadBitmap("game/object/OTHER/LOGO/koin.png")
         if (directPng != null) return directPng
 
         return try {

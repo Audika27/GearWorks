@@ -15,9 +15,29 @@ class GameActivity : AndroidApplication() {
     private lateinit var game: GearWorksGame
     private lateinit var heroScreenView: HeroScreenView
     private lateinit var factoryScreenView: FactoryScreenView
+    private lateinit var localStore: LocalGameStore
+    private lateinit var afkLedger: AfkLedger
+    private val afkHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var checkpointTicks = 0
+    private val afkTick = object : Runnable {
+        override fun run() {
+            afkLedger.settle(System.currentTimeMillis()).apply()
+            val newInterval = intervalForAfk(afkLedger.mode, afkLedger.site)
+            if (afkLedger.intervalMillis != newInterval) {
+                afkLedger.carryMillis = afkLedger.carryMillis * newInterval / afkLedger.intervalMillis.coerceAtLeast(1)
+                afkLedger.intervalMillis = newInterval
+            }
+            localStore.visibleZone = game.activeZone
+            checkpointTicks++
+            if (checkpointTicks % 5 == 0) localStore.save(afkLedger)
+            factoryScreenView.invalidate()
+            afkHandler.postDelayed(this, 1000L)
+        }
+    }
     private var panelAnimator: ValueAnimator? = null
     private var heroTransitionRunning = false
     private lateinit var transitionShield: View
+    private lateinit var travelOverlay: ZoneTravelOverlay
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,7 +47,10 @@ class GameActivity : AndroidApplication() {
             useAccelerometer = false
             useCompass = false
         }
-        game = GearWorksGame()
+        localStore = LocalGameStore(this)
+        afkLedger = localStore.restore(System.currentTimeMillis())
+        localStore.save(afkLedger)
+        game = GearWorksGame().apply { activeZone = localStore.visibleZone }
         val startupVeil = HeroRevealView(this)
         game.onFirstFrame = {
             runOnUiThread { startupVeil.reveal(game.heroRevealX, game.heroRevealY) }
@@ -45,8 +68,8 @@ class GameActivity : AndroidApplication() {
                 ActiveZone.MONSTER -> 2
                 else -> 1
             } }
-            onSelectDestination = { index -> Gdx.app.postRunnable { game.zoneScreen?.selectSharedDestination(index) } }
-            onSelectFocus = { focus -> Gdx.app.postRunnable { game.zoneScreen?.selectSharedFocus(focus) } }
+            onSelectDestination = { index -> travelToZone(index) }
+            onSelectFocus = { focus -> changeAfkFocus(focus) }
             onNavigateHome = { goPage(false) }
         }
 
@@ -58,6 +81,9 @@ class GameActivity : AndroidApplication() {
         game.onOpenHeroScreen = { runOnUiThread { showHero() } }
         game.onNavigateHome = { runOnUiThread { goPage(false) } }
         game.onNavigateZone = { runOnUiThread { goPage(true) } }
+        game.onNavigateToHero = { runOnUiThread { showHero() } }
+        game.onNavigateToForest = { runOnUiThread { goPage(false) } }
+        game.onNavigateToZone = { runOnUiThread { goPage(true) } }
         game.onOpenFactoryScreen = { runOnUiThread { expandFactory(1f) } }
         game.onToggleZonePanel = { runOnUiThread { expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f) } }
         factoryScreenView.onClose = {
@@ -68,6 +94,7 @@ class GameActivity : AndroidApplication() {
         heroScreenView.onNavigateHome = { goPage(false) }
         heroScreenView.onNavigateZone = { goPage(true) }
 
+        travelOverlay = ZoneTravelOverlay(this).apply { game = this@GameActivity.game; visibility = View.GONE }
         transitionShield = View(this).apply {
             visibility = View.GONE
             isClickable = true
@@ -77,6 +104,7 @@ class GameActivity : AndroidApplication() {
             addView(gameView, full)
             addView(factoryScreenView, FrameLayout.LayoutParams(-1, -1))
             addView(heroScreenView, FrameLayout.LayoutParams(-1, -1))
+            addView(travelOverlay, FrameLayout.LayoutParams(-1, -1))
             addView(transitionShield, FrameLayout.LayoutParams(-1, -1))
             addView(startupVeil, FrameLayout.LayoutParams(-1, -1))
         })
@@ -166,7 +194,85 @@ class GameActivity : AndroidApplication() {
         })
     }
 
+    private fun travelToZone(index: Int) {
+        if (game.navigationLocked || index !in 0..2) return
+        val destination = when (index) { 0 -> ActiveZone.MINING; 2 -> ActiveZone.MONSTER; else -> ActiveZone.FOREST }
+        if (game.activeZone == destination) return
+        lockNavigation()
+        transitionShield.visibility = View.VISIBLE
+        val begin = {
+            game.teleportRunning = true
+            game.teleportProgress = 0f
+            travelOverlay.phase = 0f
+            travelOverlay.visibility = View.VISIBLE
+            animateValue(0f, 0.5f, 700L, update = {
+                game.teleportProgress = it; travelOverlay.phase = it; travelOverlay.invalidate()
+            }, after = {
+                Gdx.app.postRunnable {
+                    game.zoneScreen?.selectSharedDestination(index)
+                    game.afterSceneFrame = {
+                        runOnUiThread {
+                            animateValue(0.5f, 1f, 750L, update = {
+                                game.teleportProgress = it; travelOverlay.phase = it; travelOverlay.invalidate()
+                            }, after = {
+                                game.teleportRunning = false
+                                game.teleportProgress = 0f
+                                travelOverlay.visibility = View.GONE
+                                transitionShield.visibility = View.GONE
+                                finishNavigation()
+                            })
+                        }
+                    }
+                }
+            })
+        }
+        if (factoryScreenView.panelExpansion > 0f) {
+            animateValue(factoryScreenView.panelExpansion, 0f, 350L,
+                update = { factoryScreenView.panelExpansion = it }, after = { begin() })
+        } else begin()
+    }
+
+    private fun intervalForAfk(focus: AfkFocus, site: AfkSite): Long {
+        val power = when (focus) {
+            AfkFocus.MATERIAL -> EquipmentTier.of(if (site == AfkSite.MINING) HeroGameState.equippedPickaxe?.id else HeroGameState.equippedAxe?.id).power
+            AfkFocus.HUNT -> EquipmentTier.of(HeroGameState.equippedWeapon?.id).power
+            AfkFocus.OFF -> 1
+        }
+        val base = if (focus == AfkFocus.HUNT) 10000L else if (site == AfkSite.MINING) 12000L else 15000L
+        return base / power
+    }
+
+    private fun changeAfkFocus(focus: AfkFocus) {
+        val site = if (game.activeZone == ActiveZone.MINING) AfkSite.MINING else afkLedger.site
+        val selectedSite = if (game.activeZone == ActiveZone.FOREST) AfkSite.FOREST else site
+        afkLedger.change(focus, selectedSite, System.currentTimeMillis(), intervalForAfk(focus, selectedSite)).apply()
+        HeroGameState.afkFocus = focus
+        localStore.save(afkLedger, durable = true)
+        factoryScreenView.invalidate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::afkLedger.isInitialized) {
+            afkHandler.removeCallbacks(afkTick)
+            afkLedger.settle(System.currentTimeMillis()).apply()
+            localStore.save(afkLedger)
+            afkHandler.postDelayed(afkTick, 1000L)
+        }
+    }
+
+    override fun onPause() {
+        afkHandler.removeCallbacks(afkTick)
+        if (::afkLedger.isInitialized) {
+            afkLedger.settle(System.currentTimeMillis()).apply()
+            localStore.visibleZone = game.activeZone
+            localStore.save(afkLedger, durable = true)
+        }
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        afkHandler.removeCallbacks(afkTick)
         panelAnimator?.removeAllListeners()
         panelAnimator?.cancel()
         super.onDestroy()
@@ -174,7 +280,6 @@ class GameActivity : AndroidApplication() {
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (game.navigationLocked) return
         when {
             game.heroOverlayVisible -> goPage(false)
             factoryScreenView.panelExpansion > 0f -> expandFactory(0f)

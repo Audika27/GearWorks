@@ -12,9 +12,9 @@ class AfkRewardsTest {
     @Test fun experienceLevelsUpAndCarriesRemainderWithoutGrantingMaterialsOrCoins() {
         val coins = HeroGameState.coins
         HeroGameState.gainExperience(250)
-        assertEquals(3, HeroGameState.level)
-        assertEquals(25, HeroGameState.currentExp)
-        assertEquals(150, HeroGameState.maxExp)
+        assertEquals(2, HeroGameState.level)
+        assertEquals(150, HeroGameState.currentExp)
+        assertEquals(160, HeroGameState.maxExp)
         assertEquals(coins, HeroGameState.coins)
         assertEquals(0, HeroGameState.collectedWood)
         assertEquals(0, HeroGameState.collectedOre)
