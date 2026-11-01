@@ -628,8 +628,10 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.projectionMatrix = interfaceCamera.combined
         game.batch.begin()
         if (showMonster && monsterZone != null) {
+            game.batch.projectionMatrix = camera.combined
             monsterZone.drawSharedMonsterScene()
         } else if (isMiningActive) {
+            game.batch.projectionMatrix = camera.combined
             val floatOffset = sin(islandTime * 1.25f) * 7.5f
             game.miningManager.drawScene(
                 game.batch,
@@ -682,19 +684,21 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         }
     }
 
+    /** The iris and cinematic camera must focus the same hero in the restored zone. */
+    private fun activeHeroDesignPosition(): Pair<Float, Float> = when (game.activeZone) {
+        ActiveZone.FOREST -> gridToDesign(world.hero.x, world.hero.y)
+        ActiveZone.MINING -> (MiningZoneManager.MINING_LAND_X + game.miningManager.heroRelX) to
+            (MiningZoneManager.MINING_LAND_Y + game.miningManager.heroRelY + sin(islandTime * 1.25f) * 7.5f)
+        ActiveZone.MONSTER -> game.zoneScreen?.heroDesignPosition() ?: gridToDesign(world.hero.x, world.hero.y)
+    }
+
     private fun updateHeroScreenAnchor() {
-        val point = when (game.activeZone) {
-            ActiveZone.FOREST -> gridToDesign(world.hero.x, world.hero.y)
-            ActiveZone.MINING -> (MiningZoneManager.MINING_LAND_X + game.miningManager.heroRelX) to
-                (MiningZoneManager.MINING_LAND_Y + game.miningManager.heroRelY)
-            ActiveZone.MONSTER -> game.zoneScreen?.heroDesignPosition() ?: gridToDesign(world.hero.x, world.hero.y)
-        }
+        val point = activeHeroDesignPosition()
         touchVector.set(point.first - game.travelShiftX, DESIGN_HEIGHT - point.second + game.travelLift + HERO_DRAW * 0.4f, 0f)
         beginFlexibleWorld()
         touchVector.mul(flexibleWorldTransform)
         endFlexibleWorld()
-        val sceneCamera = if (game.activeZone == ActiveZone.FOREST) camera else interfaceCamera
-        sceneCamera.project(touchVector, viewport.screenX.toFloat(), viewport.screenY.toFloat(),
+        camera.project(touchVector, viewport.screenX.toFloat(), viewport.screenY.toFloat(),
             viewport.screenWidth.toFloat(), viewport.screenHeight.toFloat())
         game.heroRevealX = touchVector.x / Gdx.graphics.width
         game.heroRevealY = 1f - touchVector.y / Gdx.graphics.height
@@ -702,7 +706,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     private fun updateCameraCinematic() {
         val p = homeReveal
-        val heroPosition = gridToDesign(world.hero.x, world.hero.y)
+        val heroPosition = activeHeroDesignPosition()
         val closeX = heroPosition.first
         val closeY = DESIGN_HEIGHT - (heroPosition.second - HERO_DRAW * 0.35f)
         camera.zoom = 0.44f + 0.56f * p
