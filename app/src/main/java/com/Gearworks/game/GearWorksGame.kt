@@ -96,7 +96,7 @@ class GearWorksGame : Game() {
         if (app != null) app.postRunnable(task) else task.run()
     }
 
-    fun navigateToZone(destinationIndex: Int = 2) {
+    fun navigateToZone(destinationIndex: Int = -1) {
         val task = Runnable {
             try {
                 onNavigateZone?.invoke()
@@ -105,7 +105,7 @@ class GearWorksGame : Game() {
                     candidate.show()
                     zoneScreen = candidate
                 }
-                screen.setDestination(destinationIndex)
+                if (destinationIndex >= 0) screen.setDestination(destinationIndex)
                 setScreen(screen)
             } catch (e: Throwable) {
                 Log.e("GearWorksGame", "CRASH in navigateToZone()", e)

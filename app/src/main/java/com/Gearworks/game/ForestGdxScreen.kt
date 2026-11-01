@@ -591,7 +591,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     override fun render(delta: Float) {
         val dt = delta.coerceAtMost(0.04f)
         advanceSharedForest(dt)
-        val monsterZone = game.zoneScreen?.takeIf { it.isMonsterActive }
+        val showMonster = (game.activeZone == ActiveZone.MONSTER)
+        val showMining = (game.activeZone == ActiveZone.MINING)
+        val monsterZone = if (showMonster) game.zoneScreen else null
         monsterZone?.advanceMonsterScene(dt, fromHome = true)
         val isMiningActive = (game.activeZone == ActiveZone.MINING)
         if (isMiningActive) {
@@ -604,14 +606,14 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         // OpenGL Screen Clear
         Gdx.gl.glClearColor(0.094f, 0.133f, 0.094f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        val backdropTex = if (monsterZone != null) game.zoneScreen?.bgDungeonRegion else if (isMiningActive) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
+        val backdropTex = if (showMonster) game.zoneScreen?.bgDungeonRegion else if (showMining) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
         drawScreenBackdrop(backdropTex)
         viewport.apply()
 
         camera.update()
         game.batch.projectionMatrix = interfaceCamera.combined
         game.batch.begin()
-        if (monsterZone != null) {
+        if (showMonster && monsterZone != null) {
             monsterZone.drawSharedMonsterScene()
         } else if (isMiningActive) {
             val floatOffset = sin(islandTime * 1.25f) * 7.5f
@@ -649,7 +651,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                 if (uiX in 466f..895f) {
                     game.onOpenHeroScreen?.invoke() ?: game.navigateToHero()
                 } else if (uiX in 896f..1354f) {
-                    game.onNavigateZone?.invoke() ?: game.navigateToZone(2)
+                    game.onNavigateZone?.invoke() ?: game.navigateToZone()
                 }
             }
         }
@@ -1153,7 +1155,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     private fun drawAnimatedUI() {
         val p = homeReveal
         if (p <= 0f) return
-        val monsterZone = game.zoneScreen?.takeIf { it.isMonsterActive }
+        val showMonster = (game.activeZone == ActiveZone.MONSTER)
+        val showMining = (game.activeZone == ActiveZone.MINING)
+        val monsterZone = if (showMonster) game.zoneScreen else null
         if (monsterZone != null) monsterZone.drawSharedMonsterHeader()
         else if (game.activeZone == ActiveZone.MINING) game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
         else drawTopInterface(-160f * (1f - p))

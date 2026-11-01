@@ -214,7 +214,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     // Interactive State
     private var focusMode: FocusMode = FocusMode.MATERIAL
-    private var currentDestinationIndex: Int = 2 // 0: Mining, 1: Forest (Active), 2: Monster, 3: Crystal, 4: Golem
+    private var currentDestinationIndex: Int = 1 // 0: Mining, 1: Forest (Active), 2: Monster, 3: Crystal, 4: Golem
         fun setDestination(destIndex: Int) {
         if (currentDestinationIndex != destIndex) {
             currentDestinationIndex = destIndex
