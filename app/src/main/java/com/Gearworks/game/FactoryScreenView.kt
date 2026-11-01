@@ -343,9 +343,22 @@ class FactoryScreenView @JvmOverloads constructor(
 
     // ------------------------------------------------------------- game logic
 
-    private fun have(r: Res): Int = stock[r] ?: 0
+    private fun have(r: Res): Int = when (r) {
+        Res.ORE -> HeroGameState.oreCount
+        Res.WOOD -> HeroGameState.woodCount
+        Res.BAR -> HeroGameState.barCount
+        Res.STONE -> HeroGameState.stoneCount
+        Res.GOLD -> HeroGameState.goldCount
+    }
+
     private fun add(r: Res, n: Int) {
-        stock[r] = max(0, have(r) + n)
+        when (r) {
+            Res.ORE -> HeroGameState.oreCount = max(0, HeroGameState.oreCount + n)
+            Res.WOOD -> HeroGameState.woodCount = max(0, HeroGameState.woodCount + n)
+            Res.BAR -> HeroGameState.barCount = max(0, HeroGameState.barCount + n)
+            Res.STONE -> HeroGameState.stoneCount = max(0, HeroGameState.stoneCount + n)
+            Res.GOLD -> HeroGameState.goldCount = max(0, HeroGameState.goldCount + n)
+        }
     }
 
     private fun sawOut() = max(1, lv[2] / 2)
