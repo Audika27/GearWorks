@@ -74,6 +74,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | SETUP-01 | Setup aturan kolaborasi + ownership | OpenCode | Selesai | `AGENTS.md`, `docs/agent-collab.md` | `[opencode] Add agent collaboration rules and board` | Baseline test & build lulus |
 | SETUP-02 | Template brief visual untuk Gemini | OpenCode | Selesai | `docs/gemini-brief-template.md` | `[opencode] Add Gemini visual brief template` | Dipakai saat ada task visual |
 | AUTH-01 | Login screen di antara Splash dan Loading + sesi diingat | OpenCode | Selesai | `MainActivity.kt`, `GameActivity.kt`, `SupabaseCloud.kt`, `AuthService.kt`, `AuthSessionStore.kt`, `StartupRouter.kt` | `[opencode] Add login flow with persisted cloud session` | Guest boleh; session auto-refresh; test & build lulus |
+| AUTH-02 | Pindahkan login ke dalam loading screen setelah animasi tempa | OpenCode | Selesai | `MainActivity.kt`, `StartupRouter.kt`, `LoadingScreen.kt`, `LoginScreen.kt`, `AuthFlowTest.kt` | `[opencode] Move login into loading screen` | Splash selalu ke Loading; form muncul di fase AWAITING_LOGIN; login/guest langsung masuk game; terverifikasi emulator API 37 |
 | UI-02 | Polish visual LoginScreen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish LoginScreen with forge blacksmith theme` | Visual forge polish, ember animation, test & build pass |
 | UI-03 | Ganti icon tombol guest dengan aset sword | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Replace guest button icon with sword drawable` | Ganti unicode ⚔ yang ter-render 'X' di device dengan R.drawable.sword, build & test lulus |
 
@@ -89,6 +90,7 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | ECO-02 | Produksi pasif wood/stone (SAW) atau hapus klaim di README | OpenCode | Sedang | Selaraskan kode vs dokumen |
 | ECO-03 | Hapus/ubah tombol coin (+) debug | OpenCode + Gemini | Sedang | Saat ini +10 coin gratis |
 | UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
+| UI-04 | Polish visual form login overlay di loading screen | Gemini | Tinggi | Brief: `docs/gemini-brief-loading-login.md`; hanya `LoginScreen.kt` mode `embedded` |
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
 | ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
@@ -98,6 +100,31 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — AUTH-02 — OpenCode → Gemini / user
+- **Task:** Pindahkan form login ke dalam loading screen, muncul setelah animasi tempa selesai (AUTH-02).
+- **Status:** Selesai; test, build, dan verifikasi emulator lulus.
+- **File yang berubah:** `MainActivity.kt`, `StartupRouter.kt`, `LoadingScreen.kt`, `LoginScreen.kt`, `AuthFlowTest.kt`, `docs/agent-collab.md`, `docs/gemini-brief-loading-login.md`, `docs/gemini-brief-login.md`.
+- **Alur baru:** `Splash -> Loading tempa pedang (17,5 dtk) -> form login overlay (jika belum ada sesi/guest) -> Game`.
+- **Yang sudah dicek:**
+  - `StartupRouter.afterSplash()` selalu mengembalikan `LOADING`.
+  - `StartupRouter.loginRequired()` hanya `true` kalau tidak ada sesi cloud dan bukan guest.
+  - `LoadingPhase` mendapat `AWAITING_LOGIN`; setelah forging selesai `LoadingScreen` menampilkan `LoginScreen(embedded = true)`.
+  - Mode `embedded` tidak menggambar background forge/logo/ember sendiri; scene loading tetap terlihat.
+  - Logo loading memudar saat overlay aktif agar judul `AKUN PEMAIN` tidak bertumpuk.
+  - Login/guest sukses langsung memanggil `enterGame()` tanpa tap tambahan.
+  - Sesi/guest tersimpan tetap melewati login dan mendapat prompt `TAP ANYWHERE TO START`.
+  - `.\gradlew.bat clean test assembleDebug` lulus.
+- **Verifikasi emulator `Medium_Phone_API_37.0`:**
+  - Fresh install: Splash -> Loading -> form login muncul di atas scene loading.
+  - Tap MASUK kosong: pesan `Email belum diisi.` tampil.
+  - Tap MAIN SEBAGAI GUEST: langsung `GameActivity`, tanpa crash.
+  - Restart app setelah guest: langsung Loading + `TAP ANYWHERE`, bukan login.
+  - Tap prompt: `GameActivity` terbuka, tanpa crash.
+- **Yang belum / risiko:** Login/daftar dengan akun Supabase asli belum diuji (butuh kredensial). Polish visual overlay diserahkan ke Gemini lewat `UI-04`.
+- **Commit:** `[opencode] Move login into loading screen`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-03 — Gemini → OpenCode / user
 - **Task:** Ganti ikon guest yang tidak didukung font (UI-03).
@@ -169,6 +196,8 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 31s | UI-02 visual polish LoginScreen: test & APK debug berhasil |
 | 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | Login tampil; validasi kosong, guest, remember guest, dan masuk GameActivity tanpa crash |
 | 2026-11-05 | `.\gradlew.bat test && assembleDebug` | **Lulus** — BUILD SUCCESSFUL | UI-03: Ganti icon tombol guest ke R.drawable.sword |
+| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 49s | AUTH-02: routing Splash -> Loading + login overlay di loading screen |
+| 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | AUTH-02: form login overlay setelah forging, validasi kosong, guest langsung game, remember guest, tap prompt tanpa crash |
 
 ---
 

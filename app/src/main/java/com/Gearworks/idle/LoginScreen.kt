@@ -131,7 +131,9 @@ private data class LoginEmberParticle(
 @Composable
 fun LoginScreen(
     onSignedIn: (SupabaseCloud.Session) -> Unit,
-    onContinueAsGuest: () -> Unit
+    onContinueAsGuest: () -> Unit,
+    embedded: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -204,60 +206,25 @@ fun LoginScreen(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(ForgeBgTop, ForgeBgMid, ForgeBgBottom)
-                )
+            .then(
+                if (embedded) {
+                    Modifier
+                } else {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            colors = listOf(ForgeBgTop, ForgeBgMid, ForgeBgBottom)
+                        )
+                    )
+                }
             )
             .imePadding()
     ) {
-        // Efek visual latar belakang: tungku hangat & bara api mengambang
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // Glow tungku atas (di belakang logo)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(EmberOrange.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(w * 0.5f, h * 0.16f),
-                    radius = w * 0.85f
-                ),
-                radius = w * 0.85f,
-                center = Offset(w * 0.5f, h * 0.16f)
-            )
-
-            // Glow tungku bawah (di bawah form)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(EmberFlame.copy(alpha = 0.18f), Color.Transparent),
-                    center = Offset(w * 0.5f, h * 0.95f),
-                    radius = w * 0.95f
-                ),
-                radius = w * 0.95f,
-                center = Offset(w * 0.5f, h * 0.95f)
-            )
-
-            // Render partikel bara api
-            embers.forEach { ember ->
-                val currentY = ((ember.ySeed - (emberProgress * ember.speed)) % 1f + 1f) % 1f
-                val sway = sin((emberProgress * 2f * PI.toFloat()) + (ember.ySeed * 10f)) * ember.swayWidth
-                val currentX = (ember.xRatio + sway).coerceIn(0.02f, 0.98f)
-
-                val alphaFactor = when {
-                    currentY < 0.15f -> (currentY / 0.15f).coerceIn(0f, 1f)
-                    currentY > 0.85f -> ((1f - currentY) / 0.15f).coerceIn(0f, 1f)
-                    else -> 1f
-                }
-
-                drawCircle(
-                    color = ember.color.copy(alpha = 0.85f * alphaFactor),
-                    radius = ember.size,
-                    center = Offset(currentX * w, currentY * h)
-                )
-            }
+        // Efek visual latar belakang hanya untuk layar login penuh.
+        // Saat embedded, scene loading tempa pedang tetap terlihat di belakang form.
+        if (!embedded) {
+            LoginForgeBackground(embers = embers, emberProgress = emberProgress)
         }
 
         // Konten formulir dalam scroll view yang ramah layar kecil & virtual keyboard
@@ -265,24 +232,35 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .then(
+                    if (embedded) {
+                        Modifier
+                    } else {
+                        Modifier.statusBarsPadding().navigationBarsPadding()
+                    }
+                )
+                .padding(
+                    horizontal = if (embedded) 18.dp else 24.dp,
+                    vertical = if (embedded) 12.dp else 20.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (embedded) Arrangement.Center else Arrangement.Top
         ) {
-            Spacer(Modifier.height(16.dp))
+            if (!embedded) {
+                Spacer(Modifier.height(16.dp))
 
-            // Logo GearWorks dengan rasio proporsional
-            Image(
-                painter = painterResource(id = R.drawable.logo_gearvorks),
-                contentDescription = "GearWorks",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth(0.80f)
-                    .heightIn(max = 140.dp)
-            )
+                // Logo GearWorks dengan rasio proporsional
+                Image(
+                    painter = painterResource(id = R.drawable.logo_gearvorks),
+                    contentDescription = "GearWorks",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth(0.80f)
+                        .heightIn(max = 140.dp)
+                )
 
-            Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(14.dp))
+            }
 
             // Header Titel Bergaya Blacksmith RPG
             Row(
@@ -693,6 +671,59 @@ fun LoginScreen(
             )
 
             Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun LoginForgeBackground(
+    embers: List<LoginEmberParticle>,
+    emberProgress: Float
+) {
+    // Efek visual latar belakang: tungku hangat & bara api mengambang.
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        // Glow tungku atas (di belakang logo)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(EmberOrange.copy(alpha = 0.28f), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.16f),
+                radius = w * 0.85f
+            ),
+            radius = w * 0.85f,
+            center = Offset(w * 0.5f, h * 0.16f)
+        )
+
+        // Glow tungku bawah (di bawah form)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(EmberFlame.copy(alpha = 0.18f), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.95f),
+                radius = w * 0.95f
+            ),
+            radius = w * 0.95f,
+            center = Offset(w * 0.5f, h * 0.95f)
+        )
+
+        // Render partikel bara api
+        embers.forEach { ember ->
+            val currentY = ((ember.ySeed - (emberProgress * ember.speed)) % 1f + 1f) % 1f
+            val sway = sin((emberProgress * 2f * PI.toFloat()) + (ember.ySeed * 10f)) * ember.swayWidth
+            val currentX = (ember.xRatio + sway).coerceIn(0.02f, 0.98f)
+
+            val alphaFactor = when {
+                currentY < 0.15f -> (currentY / 0.15f).coerceIn(0f, 1f)
+                currentY > 0.85f -> ((1f - currentY) / 0.15f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+
+            drawCircle(
+                color = ember.color.copy(alpha = 0.85f * alphaFactor),
+                radius = ember.size,
+                center = Offset(currentX * w, currentY * h)
+            )
         }
     }
 }

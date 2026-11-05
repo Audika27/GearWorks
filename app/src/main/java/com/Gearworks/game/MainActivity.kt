@@ -17,7 +17,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gearworks.idle.LoadingScreen
-import com.gearworks.idle.LoginScreen
 import com.gearworks.idle.SplashScreen
 
 class MainActivity : AppCompatActivity() {
@@ -34,12 +33,13 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        // Alur Startup: Logo (Splash) -> Login (jika belum ada sesi/guest) -> Loading -> LibGDX Game
+        // Alur Startup: Logo (Splash) -> Loading tempa pedang -> Login di scene loading (jika perlu) -> LibGDX Game
         setContent {
             MaterialTheme {
                 val context = LocalContext.current
                 val authStore = remember { AuthSessionStore(context.applicationContext) }
                 var currentScreen by remember { mutableStateOf(AppStartupScreen.SPLASH) }
+                var loginRequired by remember { mutableStateOf(false) }
 
                 Crossfade(
                     targetState = currentScreen,
@@ -50,30 +50,20 @@ class MainActivity : AppCompatActivity() {
                         AppStartupScreen.SPLASH -> {
                             SplashScreen(
                                 onFinished = {
-                                    currentScreen = StartupRouter.afterSplash(
+                                    loginRequired = StartupRouter.loginRequired(
                                         hasSession = authStore.hasSavedSession(),
                                         guestMode = authStore.isGuestMode()
                                     )
-                                }
-                            )
-                        }
-                        AppStartupScreen.LOGIN -> {
-                            LoginScreen(
-                                onSignedIn = { session ->
-                                    authStore.save(session)
-                                    currentScreen = AppStartupScreen.LOADING
-                                },
-                                onContinueAsGuest = {
-                                    authStore.setGuestMode(true)
-                                    currentScreen = AppStartupScreen.LOADING
+                                    currentScreen = StartupRouter.afterSplash()
                                 }
                             )
                         }
                         AppStartupScreen.LOADING -> {
                             LoadingScreen(
-                                onFinished = {
-                                    launchLibGdxGame()
-                                }
+                                onFinished = { launchLibGdxGame() },
+                                loginRequired = loginRequired,
+                                onSignedIn = { session -> authStore.save(session) },
+                                onContinueAsGuest = { authStore.setGuestMode(true) }
                             )
                         }
                     }

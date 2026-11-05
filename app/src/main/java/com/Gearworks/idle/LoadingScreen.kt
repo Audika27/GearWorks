@@ -1,5 +1,6 @@
 package com.gearworks.idle
 import com.Gearworks.game.R
+import com.Gearworks.game.SupabaseCloud
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -79,6 +80,7 @@ private val PixelMonoFont = FontFamily(Font(R.font.pixeloid_mono))
 
 enum class LoadingPhase {
     FORGING,        // 0..100% progress
+    AWAITING_LOGIN, // forging done, embedded login form is shown
     READY_TO_START, // waiting for user tap anywhere, pulsing text
     STARTING        // user tapped! flash, fade out, onFinished()
 }
@@ -177,7 +179,12 @@ private fun nextRandomHammerStrike(
 }
 
 @Composable
-fun LoadingScreen(onFinished: () -> Unit) {
+fun LoadingScreen(
+    onFinished: () -> Unit,
+    loginRequired: Boolean = false,
+    onSignedIn: (SupabaseCloud.Session) -> Unit = {},
+    onContinueAsGuest: () -> Unit = {}
+) {
     val context = LocalContext.current
     val audioManager = remember { ForgeAudioManager(context) }
     val scope = rememberCoroutineScope()
@@ -288,6 +295,7 @@ fun LoadingScreen(onFinished: () -> Unit) {
     val quench = remember { Animatable(0f) }
     val cooling = remember { Animatable(0f) }
     val forgedLift = remember { Animatable(0f) }
+    val loginIn = remember { Animatable(0f) }
     val veil = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
@@ -416,8 +424,15 @@ fun LoadingScreen(onFinished: () -> Unit) {
             delay(200)
 
             // Masuk ke fase READY_TO_START (Tap Anywhere to Start)
-            phase = LoadingPhase.READY_TO_START
-            tapPromptAlpha.animateTo(1f, tween(350))
+            if (loginRequired) {
+                // Tempa selesai: form login muncul di atas scene loading yang sama.
+                phase = LoadingPhase.AWAITING_LOGIN
+                loginIn.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+            } else {
+                // Sesi cloud / guest tersimpan: pemain lama cukup tap untuk mulai.
+                phase = LoadingPhase.READY_TO_START
+                tapPromptAlpha.animateTo(1f, tween(350))
+            }
         }
     }
 
@@ -488,6 +503,18 @@ fun LoadingScreen(onFinished: () -> Unit) {
 
     val rayPath = remember { Path() }
 
+    // Dipakai oleh tap-start maupun login/guest: fade lalu buka game tanpa tap tambahan.
+    fun enterGame() {
+        if (phase == LoadingPhase.STARTING) return
+        phase = LoadingPhase.STARTING
+        scope.launch {
+            audioManager.playGameStart(volume = 0.60f)
+            audioManager.fadeBgm(durationMs = 550L)
+            veil.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+            onFinished()
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -498,13 +525,7 @@ fun LoadingScreen(onFinished: () -> Unit) {
                 enabled = phase == LoadingPhase.READY_TO_START
             ) {
                 if (phase == LoadingPhase.READY_TO_START) {
-                    phase = LoadingPhase.STARTING
-                    scope.launch {
-                        audioManager.playGameStart(volume = 0.60f)
-                        audioManager.fadeBgm(durationMs = 550L)
-                        veil.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
-                        onFinished()
-                    }
+                    enterGame()
                 }
             }
     ) {
@@ -676,7 +697,8 @@ fun LoadingScreen(onFinished: () -> Unit) {
                     .fillMaxWidth(0.95f)
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.Offscreen
-                        alpha = logoIn.value
+                        // Logo memudar saat form login tampil agar judul AKUN PEMAIN tidak bertumpuk.
+                        alpha = logoIn.value * (1f - loginIn.value)
 
                         val readyBoost = if (phase == LoadingPhase.STARTING) 0.05f else if (phase == LoadingPhase.READY_TO_START) 0.02f else 0f
                         val scale = 0.96f + 0.04f * logoIn.value + readyBoost
@@ -1460,7 +1482,36 @@ fun LoadingScreen(onFinished: () -> Unit) {
             }
         }
 
-        // 9. Dark screen transition veil
+        // 9. Form login menumpang di scene loading yang sudah selesai ditempa
+        if (loginIn.value > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = loginIn.value }
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color(0xCC0B0502),
+                            0.45f to Color(0xD9110804),
+                            1f to Color(0xE60B0502)
+                        )
+                    )
+            ) {
+                LoginScreen(
+                    onSignedIn = { session ->
+                        onSignedIn(session)
+                        enterGame()
+                    },
+                    onContinueAsGuest = {
+                        onContinueAsGuest()
+                        enterGame()
+                    },
+                    embedded = true,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        // 10. Dark screen transition veil
         Box(
             modifier = Modifier
                 .fillMaxSize()

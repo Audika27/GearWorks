@@ -1,10 +1,13 @@
 # Brief — UI-02 — Polish Login Screen
 
+> **Status: SELESAI / ARSIP.** Alur login sudah dipindah ke dalam loading screen.
+> Untuk task visual berikutnya, pakai `docs/gemini-brief-loading-login.md` (UI-04).
+
 **Untuk:** Gemini (Antigravity)
 **Dari:** OpenCode
 **Tanggal:** 2026-11-05
 **Prioritas:** Tinggi
-**Status:** Siap dikerjakan
+**Status:** Selesai
 
 ---
 

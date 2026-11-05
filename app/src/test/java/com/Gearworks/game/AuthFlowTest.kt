@@ -8,27 +8,23 @@ import org.junit.Test
 class AuthFlowTest {
 
     @Test
-    fun splashGoesToLoginWhenNoSessionAndNotGuest() {
-        assertEquals(
-            AppStartupScreen.LOGIN,
-            StartupRouter.afterSplash(hasSession = false, guestMode = false)
-        )
+    fun splashAlwaysGoesToLoading() {
+        assertEquals(AppStartupScreen.LOADING, StartupRouter.afterSplash())
+    }
+
+    @Test
+    fun freshInstallRequiresLoginAfterLoading() {
+        assertTrue(StartupRouter.loginRequired(hasSession = false, guestMode = false))
     }
 
     @Test
     fun savedSessionSkipsLogin() {
-        assertEquals(
-            AppStartupScreen.LOADING,
-            StartupRouter.afterSplash(hasSession = true, guestMode = false)
-        )
+        assertFalse(StartupRouter.loginRequired(hasSession = true, guestMode = false))
     }
 
     @Test
     fun guestModeSkipsLogin() {
-        assertEquals(
-            AppStartupScreen.LOADING,
-            StartupRouter.afterSplash(hasSession = false, guestMode = true)
-        )
+        assertFalse(StartupRouter.loginRequired(hasSession = false, guestMode = true))
     }
 
     @Test

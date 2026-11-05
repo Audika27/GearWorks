@@ -3,15 +3,19 @@ package com.Gearworks.game
 /** Layar startup yang dikelola Compose sebelum LibGDX dibuka. */
 enum class AppStartupScreen {
     SPLASH,
-    LOGIN,
     LOADING
 }
 
 /**
- * Menentukan tujuan setelah splash.
- * Sesi cloud atau pilihan guest yang tersimpan membuat pemain tidak melihat login lagi.
+ * Menentukan alur startup.
+ *
+ * Splash selalu menuju layar loading tempa pedang. Form login baru diminta
+ * setelah animasi loading selesai, dan hanya kalau belum ada sesi cloud
+ * maupun pilihan guest yang tersimpan.
  */
 object StartupRouter {
-    fun afterSplash(hasSession: Boolean, guestMode: Boolean): AppStartupScreen =
-        if (hasSession || guestMode) AppStartupScreen.LOADING else AppStartupScreen.LOGIN
+    fun afterSplash(): AppStartupScreen = AppStartupScreen.LOADING
+
+    fun loginRequired(hasSession: Boolean, guestMode: Boolean): Boolean =
+        !hasSession && !guestMode
 }
