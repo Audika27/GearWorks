@@ -12,16 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gearworks.idle.LoadingScreen
+import com.gearworks.idle.LoginScreen
 import com.gearworks.idle.SplashScreen
-
-enum class AppStartupScreen {
-    SPLASH,
-    LOADING
-}
 
 class MainActivity : AppCompatActivity() {
 
@@ -37,9 +34,11 @@ class MainActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
-        // Alur Startup: Logo Full GearWorks (Splash) -> LoadingScreen -> LibGDX Game
+        // Alur Startup: Logo (Splash) -> Login (jika belum ada sesi/guest) -> Loading -> LibGDX Game
         setContent {
             MaterialTheme {
+                val context = LocalContext.current
+                val authStore = remember { AuthSessionStore(context.applicationContext) }
                 var currentScreen by remember { mutableStateOf(AppStartupScreen.SPLASH) }
 
                 Crossfade(
@@ -51,6 +50,21 @@ class MainActivity : AppCompatActivity() {
                         AppStartupScreen.SPLASH -> {
                             SplashScreen(
                                 onFinished = {
+                                    currentScreen = StartupRouter.afterSplash(
+                                        hasSession = authStore.hasSavedSession(),
+                                        guestMode = authStore.isGuestMode()
+                                    )
+                                }
+                            )
+                        }
+                        AppStartupScreen.LOGIN -> {
+                            LoginScreen(
+                                onSignedIn = { session ->
+                                    authStore.save(session)
+                                    currentScreen = AppStartupScreen.LOADING
+                                },
+                                onContinueAsGuest = {
+                                    authStore.setGuestMode(true)
                                     currentScreen = AppStartupScreen.LOADING
                                 }
                             )

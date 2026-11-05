@@ -24,12 +24,14 @@ class GameActivity : AndroidApplication() {
     private lateinit var heroScreenView: HeroScreenView
     private lateinit var factoryScreenView: FactoryScreenView
     private lateinit var localStore: LocalGameStore
+    private lateinit var authStore: AuthSessionStore
     private lateinit var afkLedger: AfkLedger
     private val afkHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var checkpointTicks = 0
     private val cloudApi = SupabaseCloud()
     private val cloudExecutor = Executors.newSingleThreadExecutor()
     private var cloudSession: SupabaseCloud.Session? = null
+    @Volatile private var sessionRefreshInFlight = false
     private var cloudRestorePending = false
     private val afkTick = object : Runnable {
         override fun run() {
@@ -60,6 +62,9 @@ class GameActivity : AndroidApplication() {
             useCompass = false
         }
         localStore = LocalGameStore(this)
+        authStore = AuthSessionStore(this)
+        cloudSession = authStore.load()
+        refreshCloudSessionIfNeeded()
         afkLedger = localStore.restore(System.currentTimeMillis())
         saveProgress()
         game = GearWorksGame(localStore.forestProgress).apply { activeZone = localStore.visibleZone }
@@ -309,7 +314,10 @@ class GameActivity : AndroidApplication() {
                 if (!isFinishing && !isDestroyed) {
                     loading.dismiss()
                     result.onSuccess(done).onFailure { error ->
-                        if (error is SupabaseCloud.CloudException && error.status == 401) cloudSession = null
+                        if (error is SupabaseCloud.CloudException && error.status == 401) {
+                            cloudSession = null
+                            authStore.clearSession()
+                        }
                         AlertDialog.Builder(this).setTitle("Cloud Save").setMessage(cloudError(error)).setPositiveButton("OK", null).show()
                     }
                 }
@@ -341,11 +349,20 @@ class GameActivity : AndroidApplication() {
                 val address = email.text.toString().trim(); val pass = password.text.toString()
                 if (address.isBlank() || pass.isBlank()) { Toast.makeText(this, "Isi email dan password dulu", Toast.LENGTH_SHORT).show(); return }
                 dialog.dismiss()
-                if (register) cloudTask({ cloudApi.signUp(address, pass) }) { verification ->
-                    val message = if (verification) "Periksa email untuk verifikasi, lalu masuk." else "Akun berhasil dibuat. Silakan masuk."
-                    AlertDialog.Builder(this).setTitle("Akun GearWorks").setMessage(message).setPositiveButton("OK", null).show()
+                if (register) cloudTask({ cloudApi.signUp(address, pass) }) { result ->
+                    val signedIn = result.session
+                    if (signedIn != null) {
+                        cloudSession = signedIn
+                        authStore.save(signedIn)
+                        showCloudOptions(signedIn)
+                    } else {
+                        AlertDialog.Builder(this).setTitle("Akun GearWorks")
+                            .setMessage("Periksa email untuk verifikasi, lalu masuk.")
+                            .setPositiveButton("OK", null).show()
+                    }
                 } else cloudTask({ cloudApi.signIn(address, pass) }) { signedIn ->
                     cloudSession = signedIn
+                    authStore.save(signedIn)
                     showCloudOptions(signedIn)
                 }
             }
@@ -364,7 +381,7 @@ class GameActivity : AndroidApplication() {
                 add("Keluar akun")
             }.toTypedArray()
             val status = if (backup == null) "Belum ada save di cloud." else "Ada save di cloud (versi ${backup.revision})."
-            AlertDialog.Builder(this).setTitle("Cloud Save — $status").setItems(actions) { _, which ->
+            AlertDialog.Builder(this).setTitle("Cloud Save ï¿½ $status").setItems(actions) { _, which ->
                 when (actions[which]) {
                     "Simpan progres ke cloud" -> {
                         val note = if (backup == null) "Simpan progres perangkat ini ke akun?" else "Save cloud versi ${backup.revision} akan diganti dengan progres perangkat ini. Lanjut?"
@@ -391,7 +408,11 @@ class GameActivity : AndroidApplication() {
                             }.show()
                     }
                     "Pulihkan cadangan perangkat" -> confirmLocalRecovery()
-                    else -> { cloudSession = null; Toast.makeText(this, "Keluar dari akun", Toast.LENGTH_SHORT).show() }
+                    else -> {
+                        cloudSession = null
+                        authStore.signOut()
+                        Toast.makeText(this, "Keluar dari akun", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }.setNegativeButton("Tutup", null).show()
         }
@@ -422,11 +443,39 @@ class GameActivity : AndroidApplication() {
 
     override fun onResume() {
         super.onResume()
+        if (::authStore.isInitialized) refreshCloudSessionIfNeeded()
         if (::afkLedger.isInitialized) {
             afkHandler.removeCallbacks(afkTick)
             afkLedger.settle(System.currentTimeMillis()).apply()
             saveProgress()
             afkHandler.postDelayed(afkTick, 1000L)
+        }
+    }
+
+    /** Refresh token cloud di background supaya sesi yang diingat tetap valid. */
+    private fun refreshCloudSessionIfNeeded() {
+        val session = cloudSession ?: return
+        if (!session.isExpired() || session.refreshToken.isNullOrBlank()) return
+        if (sessionRefreshInFlight) return
+        sessionRefreshInFlight = true
+        cloudExecutor.execute {
+            val result = runCatching { cloudApi.refresh(session) }
+            runOnUiThread {
+                sessionRefreshInFlight = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { refreshed ->
+                    cloudSession = refreshed
+                    authStore.save(refreshed)
+                }.onFailure { error ->
+                    // Token benar-benar ditolak: paksa login ulang saat app dibuka berikutnya.
+                    // Kegagalan jaringan tidak menghapus sesi lokal.
+                    if (error is SupabaseCloud.CloudException &&
+                        (error.status == 400 || error.status == 401)) {
+                        cloudSession = null
+                        authStore.clearSession()
+                    }
+                }
+            }
         }
     }
 

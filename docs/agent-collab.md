@@ -64,6 +64,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | — | — | — | — | — |
 
 > Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
+> **UI-02 siap di-claim Gemini.** `LoginScreen.kt` sudah dibuat OpenCode agar build tetap
+> hijau; ownership visual sekarang ada di Gemini. Claim ulang sebelum polish.
 
 ---
 
@@ -73,6 +75,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 |---|---|---|---|---|---|---|
 | SETUP-01 | Setup aturan kolaborasi + ownership | OpenCode | Selesai | `AGENTS.md`, `docs/agent-collab.md` | `[opencode] Add agent collaboration rules and board` | Baseline test & build lulus |
 | SETUP-02 | Template brief visual untuk Gemini | OpenCode | Selesai | `docs/gemini-brief-template.md` | `[opencode] Add Gemini visual brief template` | Dipakai saat ada task visual |
+| AUTH-01 | Login screen di antara Splash dan Loading + sesi diingat | OpenCode | Selesai | `MainActivity.kt`, `GameActivity.kt`, `SupabaseCloud.kt`, `AuthService.kt`, `AuthSessionStore.kt`, `StartupRouter.kt` | `[opencode] Add login flow with persisted cloud session` | Guest boleh; session auto-refresh; test & build lulus |
+| UI-02 | Polish visual LoginScreen | Gemini | Siap dikerjakan | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | — | Brief: `docs/gemini-brief-login.md` |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -96,6 +100,16 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
 ## Handoff log
 
+### Handoff — 2026-11-05 — AUTH-01 — OpenCode → Gemini / user
+- **Task:** Halaman login di antara Splash dan Loading + ingat sesi cloud.
+- **Status:** Logic selesai; test & build lulus.
+- **File yang berubah:** `MainActivity.kt`, `GameActivity.kt`, `SupabaseCloud.kt`, `AuthService.kt`, `AuthSessionStore.kt`, `StartupRouter.kt`, `LoginScreen.kt` (scaffold), `AuthFlowTest.kt`, `AGENTS.md`, `docs/agent-collab.md`, `docs/gemini-brief-login.md`.
+- **Yang sudah dicek:** `.\gradlew.bat clean test assembleDebug` lulus; `.\gradlew.bat test` lulus termasuk `AuthFlowTest`.
+- **Yang belum / risiko:** Polish visual `LoginScreen.kt` (UI-02, milik Gemini). Login Supabase asli belum diuji di device. Guest mode disimpan dan akan melewati login pada pembukaan berikutnya; akun bisa masuk lewat Cloud Save di Hero.
+- **Commit:** `[opencode] Add login flow with persisted cloud session`.
+
+---
+
 ### Handoff — 2026-11-05 — Setup awal
 - **Dari:** OpenCode
 - **Ke:** Gemini / user
@@ -114,6 +128,8 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 |---|---|---|---|
 | 2026-11-05 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 15s | `JAVA_HOME` di-set ke `C:\Program Files\Android\Android Studio\jbr` |
 | 2026-11-05 | `.\gradlew.bat assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 10s | APK debug berhasil dibuat |
+| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 46s | Clean build setelah incremental cache Kotlin korup (unresolved `LoadingScreen`/`SplashScreen`) |
+| 2026-11-05 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 2s | Termasuk `AuthFlowTest`: routing startup, expiry sesi, validasi form |
 
 ---
 

@@ -57,7 +57,8 @@ Catatan:
 ## 3. Peta arsitektur
 
 ### Startup
-- `MainActivity.kt` — Compose: `SplashScreen` → `LoadingScreen` → buka `GameActivity`.
+- `MainActivity.kt` — Compose: `SplashScreen` → `LoginScreen` (jika belum ada sesi/guest) → `LoadingScreen` → buka `GameActivity`.
+- `LoginScreen.kt` — form login/daftar/guest; logic auth ada di `AuthService.kt` + `AuthSessionStore.kt`.
 - `GameActivity.kt` — host LibGDX, wiring semua View, AFK tick, save/cloud, transisi.
 - `GearWorksGame.kt` — shell LibGDX, shared world/hero, navigasi screen.
 
@@ -86,6 +87,9 @@ app/src/main/java/com/Gearworks/game/ForestWorld.kt
 app/src/main/java/com/Gearworks/game/HeroController.kt
 app/src/main/java/com/Gearworks/game/HeroGameState.kt
 app/src/main/java/com/Gearworks/game/HeroRespawn.kt
+app/src/main/java/com/Gearworks/game/AuthService.kt
+app/src/main/java/com/Gearworks/game/AuthSessionStore.kt
+app/src/main/java/com/Gearworks/game/StartupRouter.kt
 app/src/main/java/com/Gearworks/game/LocalGameStore.kt
 app/src/main/java/com/Gearworks/game/SupabaseCloud.kt
 app/src/main/java/com/Gearworks/game/GameLoop.kt
@@ -105,6 +109,7 @@ app/src/main/java/com/Gearworks/game/ZoneTravelMotion.kt
 app/src/main/java/com/Gearworks/game/HeroRevealView.kt
 app/src/main/java/com/Gearworks/game/CharacterAnimations.kt
 app/src/main/java/com/Gearworks/game/GameAudio.kt
+app/src/main/java/com/Gearworks/idle/LoginScreen.kt
 app/src/main/java/com/Gearworks/idle/**
 app/src/main/res/**
 app/src/main/assets/**
