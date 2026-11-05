@@ -651,8 +651,7 @@ class HeroScreenView @JvmOverloads constructor(
         canvas.restore()
 
         touchRegions.add(TouchTarget(RectF(plusBtnX - 10f, plusBtnY - 10f, plusBtnX + plusBtnW + 10f, plusBtnY + plusBtnH + 10f)) {
-            HeroGameState.coins += 50
-            Toast.makeText(context, "+50 Coins!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Koin didapat dari berburu monster, mining, dan menjual gear!", Toast.LENGTH_SHORT).show()
             invalidate()
         })
     }

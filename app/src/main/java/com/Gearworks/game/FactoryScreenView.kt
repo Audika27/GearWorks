@@ -439,16 +439,37 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     private fun completeCycle() {
-        // FORGE: batu + bijih (+ emas mulai LV 6)
-
         // SMELTER: 2 bijih -> 1 batang
         val bars = min(furnaceMax(), have(Res.ORE) / 2)
         if (bars > 0) {
             add(Res.ORE, -bars * 2)
             add(Res.BAR, bars)
+            addFloat(245f, 650f, "+$bars BAR", Color.rgb(220, 220, 220))
         }
 
-        // SAW: kayu
+        // SAW: kayu pasif bila mesin sudah dibuka (lv[2] > 0)
+        if (lv[2] > 0) {
+            val woodEarned = sawOut()
+            add(Res.WOOD, woodEarned)
+            addFloat(1105f, 650f, "+$woodEarned WOOD", Color.rgb(180, 130, 80))
+        }
+
+        // FORGE: batu + bijih (+ emas mulai LV 6)
+        if (lv[1] > 0) {
+            if (lv[1] >= 6 && have(Res.BAR) >= 2) {
+                // Konversi emas di FORGE LV6+
+                val goldEarned = max(1, (lv[1] - 5) / 2)
+                add(Res.BAR, -2)
+                add(Res.GOLD, goldEarned)
+                addFloat(675f, 650f, "+$goldEarned GOLD", Color.rgb(255, 215, 0))
+            } else if (have(Res.STONE) >= 2 && have(Res.ORE) >= 1) {
+                // Pengolahan tempaan batu + bijih menjadi iron bar ekstra
+                add(Res.STONE, -1)
+                add(Res.ORE, -1)
+                add(Res.BAR, 1)
+                addFloat(675f, 650f, "+1 REFINED BAR", Color.rgb(255, 205, 105))
+            }
+        }
 
         stubPulse = 1f
     }

@@ -2179,8 +2179,6 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // 2. Coin (+) Button (X in 1185f..1277f, Y in 75f..171f)
         if (uiX in 1174f..1266f && rawY in 116f..216f) {
-            coinCount += 10
-            HeroGameState.coins += 10
             coinButtonFeedbackTimer = 0.18f
             pickupSound?.play(0.85f)
             return true

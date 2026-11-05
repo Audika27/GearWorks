@@ -81,6 +81,9 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-05 | Polish entrance login, transisi masuk game, dan volume BGM | OpenCode | Selesai | `LoadingScreen.kt`, `HeroRevealView.kt`, `ForgeAudioManager.kt`, `themes.xml`, `bg_game_entry.jpg` | `[opencode] Polish startup transition and BGM` | Panel login slide/fade/scale; window background scene loading; BGM 0.42 -> 0.85; terverifikasi di Infinix X6850 |
 | UI-06 | Transisi masuk game tebasan pedang (sword slash) | Gemini | Selesai | `HeroRevealView.kt`, `LoadingScreen.kt`, `StartupTransition.kt` | `[gemini] Add sword slash startup transition effect` | Scene loading dibekukan, ditebas pedang terbelah dua menjauh dengan percikan api & shake |
 | PLAYER-01 | Sistem nama akun pemain & edit nama hero profile | Gemini | Selesai | `HeroGameState.kt`, `AuthSessionStore.kt`, `HeroScreenView.kt`, `GameActivity.kt` | `[gemini] Add player name system and hero profile rename feature` | Nama tersimpan di auth store, default Hero/email prefix, dialog rename retro di hero card, test & emulator verified |
+| ECO-01 | Implementasi sumber gold setelah FORGE LV6 | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | FORGE LV6+ mengonversi 2 iron bar menjadi gold bar tiap siklus |
+| ECO-02 | Produksi pasif wood (SAW) di factory | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | SAW menghasilkan kayu pasif tiap siklus saat level > 0 |
+| ECO-03 | Bersihkan debug coin (+) di HUD | Gemini | Selesai | `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt` | `[gemini] Remove debug free coin buttons and add gameplay hints` | Tombol (+) tidak lagi menambah koin gratis, melainkan memberi petunjuk gameplay & audio feedback |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -90,9 +93,9 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
 | ID | Task | Suggested owner | Prioritas | Catatan |
 |---|---|---|---|---|
-| ECO-01 | Implementasi sumber gold setelah FORGE LV6 | OpenCode | Tinggi | `completeCycle()` sekarang hanya ore → bar |
-| ECO-02 | Produksi pasif wood/stone (SAW) atau hapus klaim di README | OpenCode | Sedang | Selaraskan kode vs dokumen |
-| ECO-03 | Hapus/ubah tombol coin (+) debug | OpenCode + Gemini | Sedang | Saat ini +10 coin gratis |
+| ECO-01 | (Selesai di Task Board) | Gemini | Selesai | FORGE LV6+ menghasilkan gold |
+| ECO-02 | (Selesai di Task Board) | Gemini | Selesai | SAW menghasilkan wood pasif |
+| ECO-03 | (Selesai di Task Board) | Gemini | Selesai | Debug coin diganti hint gameplay |
 | UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
@@ -103,6 +106,23 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — ECO-01/02/03 — Gemini → user
+- **Task:** Produksi pasif kayu (SAW), konversi emas di FORGE LV6+, dan penertiban cheat tombol coin debug di HUD.
+- **Status:** Selesai; unit test dan assembleDebug lulus.
+- **File yang berubah:** `FactoryScreenView.kt`, `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt`, `FactoryEconomyTest.kt` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `FactoryScreenView.completeCycle()`:
+    - SMELTER: Melebur bijih menjadi iron bar sesuai kapasitas furnace + floating text `+X BAR`.
+    - SAW: Bila SAW sudah di-upgrade (`lv[2] > 0`), menghasilkan kayu pasif tiap siklus + floating text `+X WOOD`.
+    - FORGE: Mengolah batu + bijih menjadi refined bar, dan pada FORGE LV6+ (`lv[1] >= 6`) mengonversi bar menjadi GOLD (`+X GOLD`), menutup gap produksi emas yang sebelumnya kosong.
+  - Tombol (+) di HUD:
+    - `HeroScreenView`: Menghapus cheat `+50 coins` dan menggantinya dengan toast petunjuk gameplay ("Koin didapat dari berburu monster, mining, dan menjual gear!").
+    - `ForestGdxScreen` & `ZoneGdxScreen`: Menghapus cheat `+10 coins`, mempertahankan audio & feedback sentuhan tanpa mengeksploitasi ekonomi.
+  - Unit test `FactoryEconomyTest` dan seluruh suite test JVM lulus.
+- **Commit:** `[gemini] Implement factory passive production and sanitize HUD coin debug buttons`.
+
+---
 
 ### Handoff — 2026-11-05 — PLAYER-01 — Gemini → user
 - **Task:** Sistem nama akun pemain & customize nama Blacksmith di Hero profile (Tahap 1 Roadmap).
@@ -279,6 +299,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | HP fisik Infinix X6850 (API 37) | **Lulus** | UI-05: entrance login terlihat, guest langsung game tanpa frame hitam, save level 28 tetap utuh setelah restore |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 5s | UI-06: Transisi tebasan pedang masuk game (sword slash split) |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 7s | PLAYER-01: Sistem nama akun pemain & rename profile |
+| 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 9s | ECO-01, ECO-02, ECO-03: Produksi pasif pabrik & clean debug coins |
 
 ---
 

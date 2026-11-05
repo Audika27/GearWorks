@@ -672,7 +672,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             viewport.unproject(touchVector)
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
-            if (uiX in 1174f..1266f && uiY in 116f..216f) HeroGameState.coins += 10
+            if (uiX in 1174f..1266f && uiY in 116f..216f) { /* Feedback tap without free debug coins */ }
             if (uiY in 2840f..3014f) {
                 game.navigationLocked = false
                 if (uiX in 466f..895f) {
