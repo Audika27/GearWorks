@@ -1,22 +1,32 @@
 package com.gearworks.idle
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -29,7 +39,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,11 +47,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.Gearworks.game.AuthResult
@@ -59,26 +73,60 @@ import com.Gearworks.game.SupabaseCloud
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
 
+// Font family retro pixel art
 private val LoginDisplayFont = FontFamily(Font(R.font.press_start_2p))
 private val LoginBodyFont = FontFamily(Font(R.font.pixeloid_sans))
 private val LoginBodyBoldFont = FontFamily(Font(R.font.pixeloid_sans_bold))
 
-private val EmberGold = Color(0xFFFFC24B)
-private val EmberOrange = Color(0xFFFF7A18)
-private val Parchment = Color(0xFFFFF3D6)
-private val MutedParchment = Color(0xFFC9B79B)
-private val PanelBrown = Color(0xFF1C120D)
-private val BorderBrown = Color(0xFF6B4A2F)
-private val ErrorRed = Color(0xFFFF6B5E)
-private val SuccessGreen = Color(0xFF7ED98B)
-private val Ink = Color(0xFF1A0E06)
+// Blacksmith Forge & Ember Color Palette
+private val ForgeBgTop = Color(0xFF0C0603)
+private val ForgeBgMid = Color(0xFF190C06)
+private val ForgeBgBottom = Color(0xFF281106)
+
+private val EmberGold = Color(0xFFFFD54F)
+private val EmberGoldBright = Color(0xFFFFE082)
+private val EmberOrange = Color(0xFFFF8F00)
+private val EmberFlame = Color(0xFFFF5722)
+private val DeepCharcoal = Color(0xFF140A05)
+
+private val Parchment = Color(0xFFFFF4DE)
+private val MutedParchment = Color(0xFFC7B39B)
+private val DarkParchment = Color(0xFF8F7C66)
+
+private val PanelDark = Color(0xFF160E0A)
+private val PanelDarker = Color(0xFF100906)
+private val PanelBorderOuter = Color(0xFF54341E)
+private val PanelBorderInner = Color(0xFF8C5832)
+
+private val ErrorPanelBg = Color(0xFF2D1010)
+private val ErrorPanelBorder = Color(0xFFD32F2F)
+private val ErrorText = Color(0xFFFF8A80)
+
+private val SuccessPanelBg = Color(0xFF142918)
+private val SuccessPanelBorder = Color(0xFF388E3C)
+private val SuccessText = Color(0xFFA5D6A7)
+
+private data class LoginEmberParticle(
+    val xRatio: Float,
+    val ySeed: Float,
+    val size: Float,
+    val speed: Float,
+    val color: Color,
+    val swayWidth: Float
+)
 
 /**
- * Halaman login sebelum loading screen.
+ * Halaman login bergaya Blacksmith Forge untuk GearWorks.
  *
- * Logic sesi berada di [AuthService] dan `AuthSessionStore`; file ini hanya mengurus
- * state tampilan. Jangan ubah signature callback tanpa memperbarui `MainActivity`.
+ * Mengikuti arahan visual:
+ * - Nuansa tungku tempa gelap dengan bara api dan aksen emas.
+ * - Card form berbingkai besi kokoh dengan aksen rivet sudut retro.
+ * - Input email dan sandi yang jelas serta responsif terhadap keyboard.
+ * - Tombol utama MASUK bernuansa lelehan emas, DAFTAR AKUN dengan outline tempa,
+ *   dan MAIN SEBAGAI GUEST untuk pemain offline.
  */
 @Composable
 fun LoginScreen(
@@ -91,8 +139,46 @@ fun LoginScreen(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(false) }
+
     val auth = remember { AuthService() }
     val scope = rememberCoroutineScope()
+
+    // 20 partikel bara melayang lembut di latar belakang (alokasi statis di memori)
+    val embers = remember {
+        listOf(
+            LoginEmberParticle(0.08f, 0.20f, 3.5f, 0.9f, EmberGold, 0.02f),
+            LoginEmberParticle(0.18f, 0.85f, 4.0f, 1.1f, EmberOrange, 0.03f),
+            LoginEmberParticle(0.25f, 0.45f, 2.8f, 0.8f, EmberFlame, 0.025f),
+            LoginEmberParticle(0.35f, 0.90f, 3.2f, 1.2f, EmberGoldBright, 0.02f),
+            LoginEmberParticle(0.48f, 0.15f, 4.5f, 0.7f, EmberOrange, 0.035f),
+            LoginEmberParticle(0.55f, 0.70f, 2.5f, 1.0f, EmberFlame, 0.02f),
+            LoginEmberParticle(0.68f, 0.35f, 3.8f, 0.85f, EmberGold, 0.03f),
+            LoginEmberParticle(0.78f, 0.95f, 4.2f, 1.15f, EmberOrange, 0.025f),
+            LoginEmberParticle(0.88f, 0.50f, 3.0f, 0.95f, EmberGoldBright, 0.02f),
+            LoginEmberParticle(0.94f, 0.10f, 2.6f, 0.75f, EmberFlame, 0.03f),
+            LoginEmberParticle(0.12f, 0.60f, 3.0f, 1.05f, EmberOrange, 0.025f),
+            LoginEmberParticle(0.30f, 0.05f, 4.0f, 0.8f, EmberGold, 0.03f),
+            LoginEmberParticle(0.42f, 0.65f, 2.4f, 1.25f, EmberFlame, 0.02f),
+            LoginEmberParticle(0.62f, 0.80f, 3.6f, 0.9f, EmberGoldBright, 0.035f),
+            LoginEmberParticle(0.72f, 0.25f, 2.8f, 1.1f, EmberOrange, 0.025f),
+            LoginEmberParticle(0.82f, 0.75f, 3.4f, 0.85f, EmberFlame, 0.03f),
+            LoginEmberParticle(0.22f, 0.38f, 2.2f, 1.0f, EmberGold, 0.02f),
+            LoginEmberParticle(0.52f, 0.42f, 4.8f, 0.7f, EmberOrange, 0.03f),
+            LoginEmberParticle(0.85f, 0.02f, 2.5f, 1.3f, EmberFlame, 0.025f),
+            LoginEmberParticle(0.96f, 0.68f, 3.2f, 0.95f, EmberGoldBright, 0.02f)
+        )
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "EmberTransition")
+    val emberProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "EmberProgress"
+    )
 
     fun submit(register: Boolean) {
         if (busy) return
@@ -106,7 +192,7 @@ fun LoginScreen(
             when (result) {
                 is AuthResult.SignedIn -> onSignedIn(result.session)
                 AuthResult.EmailVerificationRequired -> {
-                    message = "Akun dibuat. Cek email untuk verifikasi, lalu masuk."
+                    message = "Akun berhasil dibuat! Silakan cek email verifikasi Anda, lalu masuk."
                     messageIsError = false
                 }
                 is AuthResult.Failed -> {
@@ -122,208 +208,483 @@ fun LoginScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF090402), Color(0xFF1A0D06), Color(0xFF2A160C))
+                    colors = listOf(ForgeBgTop, ForgeBgMid, ForgeBgBottom)
                 )
             )
             .imePadding()
     ) {
+        // Efek visual latar belakang: tungku hangat & bara api mengambang
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            // Glow tungku atas (di belakang logo)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(EmberOrange.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width * 0.5f, size.height * 0.18f),
-                    radius = size.width
+                    colors = listOf(EmberOrange.copy(alpha = 0.28f), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 0.16f),
+                    radius = w * 0.85f
                 ),
-                radius = size.width,
-                center = Offset(size.width * 0.5f, size.height * 0.18f)
+                radius = w * 0.85f,
+                center = Offset(w * 0.5f, h * 0.16f)
             )
+
+            // Glow tungku bawah (di bawah form)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(EmberGold.copy(alpha = 0.10f), Color.Transparent),
-                    center = Offset(size.width * 0.5f, size.height * 0.92f),
-                    radius = size.width * 0.8f
+                    colors = listOf(EmberFlame.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 0.95f),
+                    radius = w * 0.95f
                 ),
-                radius = size.width * 0.8f,
-                center = Offset(size.width * 0.5f, size.height * 0.92f)
+                radius = w * 0.95f,
+                center = Offset(w * 0.5f, h * 0.95f)
             )
+
+            // Render partikel bara api
+            embers.forEach { ember ->
+                val currentY = ((ember.ySeed - (emberProgress * ember.speed)) % 1f + 1f) % 1f
+                val sway = sin((emberProgress * 2f * PI.toFloat()) + (ember.ySeed * 10f)) * ember.swayWidth
+                val currentX = (ember.xRatio + sway).coerceIn(0.02f, 0.98f)
+
+                val alphaFactor = when {
+                    currentY < 0.15f -> (currentY / 0.15f).coerceIn(0f, 1f)
+                    currentY > 0.85f -> ((1f - currentY) / 0.15f).coerceIn(0f, 1f)
+                    else -> 1f
+                }
+
+                drawCircle(
+                    color = ember.color.copy(alpha = 0.85f * alphaFactor),
+                    radius = ember.size,
+                    center = Offset(currentX * w, currentY * h)
+                )
+            }
         }
 
+        // Konten formulir dalam scroll view yang ramah layar kecil & virtual keyboard
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 24.dp),
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
+
+            // Logo GearWorks dengan rasio proporsional
             Image(
                 painter = painterResource(id = R.drawable.logo_gearvorks),
                 contentDescription = "GearWorks",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth(0.82f)
+                modifier = Modifier
+                    .fillMaxWidth(0.80f)
+                    .heightIn(max = 140.dp)
             )
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = "AKUN PEMAIN",
-                color = EmberGold,
-                fontFamily = LoginDisplayFont,
-                fontSize = 18.sp,
-                letterSpacing = 1.sp,
-                textAlign = TextAlign.Center
+
+            Spacer(Modifier.height(14.dp))
+
+            // Header Titel Bergaya Blacksmith RPG
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "✦",
+                    color = EmberOrange,
+                    fontFamily = LoginDisplayFont,
+                    fontSize = 11.sp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "AKUN PEMAIN",
+                    color = EmberGold,
+                    fontFamily = LoginDisplayFont,
+                    fontSize = 16.sp,
+                    letterSpacing = 1.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "✦",
+                    color = EmberOrange,
+                    fontFamily = LoginDisplayFont,
+                    fontSize = 11.sp
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // Garis ornamen bawah judul
+            Box(
+                modifier = Modifier
+                    .width(140.dp)
+                    .height(2.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, EmberOrange, Color.Transparent)
+                        )
+                    )
             )
+
             Spacer(Modifier.height(8.dp))
+
             Text(
-                text = "Masuk untuk menyimpan progres ke cloud, atau main sebagai guest.",
+                text = "Masuk untuk menyinkronkan progres ke cloud,\natau langsung main sebagai Guest.",
                 color = MutedParchment,
                 fontFamily = LoginBodyFont,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                textAlign = TextAlign.Center
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp)
             )
-            Spacer(Modifier.height(24.dp))
 
-            Column(
+            Spacer(Modifier.height(20.dp))
+
+            // Card Panel Besi Tempa (Blacksmith Slate)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(PanelBrown, RoundedCornerShape(20.dp))
-                    .border(1.dp, BorderBrown, RoundedCornerShape(20.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .shadow(elevation = 12.dp, shape = RoundedCornerShape(16.dp), spotColor = EmberOrange)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            listOf(Color(0xFF1E130D), PanelDark, Color(0xFF130906))
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .border(BorderStroke(1.5.dp, PanelBorderOuter), RoundedCornerShape(16.dp))
+                    .padding(2.dp)
             ) {
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    singleLine = true,
-                    label = { Text("EMAIL", fontFamily = LoginBodyBoldFont, fontSize = 13.sp) },
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Parchment,
-                        fontFamily = LoginBodyFont,
-                        fontSize = 17.sp
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = loginFieldColors()
-                )
+                // Bingkai dekoratif Canvas untuk aksen rivet di 4 sudut
+                Canvas(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(16.dp))
+                ) {
+                    val rivetSize = 6.dp.toPx()
+                    val offsetMargin = 8.dp.toPx()
+                    val rivetColor = PanelBorderInner
 
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    singleLine = true,
-                    label = { Text("PASSWORD", fontFamily = LoginBodyBoldFont, fontSize = 13.sp) },
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Parchment,
-                        fontFamily = LoginBodyFont,
-                        fontSize = 17.sp
-                    ),
-                    visualTransformation = if (passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { submit(register = false) }),
-                    trailingIcon = {
-                        TextButton(
-                            onClick = { passwordVisible = !passwordVisible },
-                            enabled = !busy
+                    // Rivet sudut kiri-atas
+                    drawRect(
+                        color = rivetColor,
+                        topLeft = Offset(offsetMargin, offsetMargin),
+                        size = Size(rivetSize, rivetSize)
+                    )
+                    // Rivet sudut kanan-atas
+                    drawRect(
+                        color = rivetColor,
+                        topLeft = Offset(size.width - offsetMargin - rivetSize, offsetMargin),
+                        size = Size(rivetSize, rivetSize)
+                    )
+                    // Rivet sudut kiri-bawah
+                    drawRect(
+                        color = rivetColor,
+                        topLeft = Offset(offsetMargin, size.height - offsetMargin - rivetSize),
+                        size = Size(rivetSize, rivetSize)
+                    )
+                    // Rivet sudut kanan-bawah
+                    drawRect(
+                        color = rivetColor,
+                        topLeft = Offset(size.width - offsetMargin - rivetSize, size.height - offsetMargin - rivetSize),
+                        size = Size(rivetSize, rivetSize)
+                    )
+
+                    // Garis highlight tipis pada tepi atas
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, EmberGold.copy(alpha = 0.45f), Color.Transparent)
+                        ),
+                        start = Offset(24.dp.toPx(), 2.dp.toPx()),
+                        end = Offset(size.width - 24.dp.toPx(), 2.dp.toPx()),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // FIELD EMAIL
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "EMAIL",
+                            color = EmberGold,
+                            fontFamily = LoginBodyBoldFont,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.5.sp
+                        )
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                            singleLine = true,
+                            placeholder = {
+                                Text(
+                                    text = "contoh@email.com",
+                                    color = DarkParchment,
+                                    fontFamily = LoginBodyFont,
+                                    fontSize = 14.sp
+                                )
+                            },
+                            textStyle = TextStyle(
+                                color = Parchment,
+                                fontFamily = LoginBodyFont,
+                                fontSize = 15.sp
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Next
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = loginFieldColors()
+                        )
+                    }
+
+                    // FIELD PASSWORD
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "KATA SANDI",
+                            color = EmberGold,
+                            fontFamily = LoginBodyBoldFont,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.5.sp
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                            singleLine = true,
+                            placeholder = {
+                                Text(
+                                    text = "Minimal 6 karakter",
+                                    color = DarkParchment,
+                                    fontFamily = LoginBodyFont,
+                                    fontSize = 14.sp
+                                )
+                            },
+                            textStyle = TextStyle(
+                                color = Parchment,
+                                fontFamily = LoginBodyFont,
+                                fontSize = 15.sp
+                            ),
+                            visualTransformation = if (passwordVisible) {
+                                VisualTransformation.None
+                            } else {
+                                PasswordVisualTransformation()
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { submit(register = false) }),
+                            trailingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFF24150D))
+                                        .border(1.dp, PanelBorderInner, RoundedCornerShape(6.dp))
+                                        .clickable(enabled = !busy) {
+                                            passwordVisible = !passwordVisible
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (passwordVisible) "TUTUP" else "LIHAT",
+                                        color = EmberGold,
+                                        fontFamily = LoginDisplayFont,
+                                        fontSize = 8.sp
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = loginFieldColors()
+                        )
+                    }
+
+                    // BANNER STATUS / PESAN (Error atau Verifikasi Sukses)
+                    message?.let { text ->
+                        val isErr = messageIsError
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isErr) ErrorPanelBg else SuccessPanelBg)
+                                .border(1.dp, if (isErr) ErrorPanelBorder else SuccessPanelBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (isErr) "⚠" else "✓",
+                                    color = if (isErr) ErrorText else SuccessText,
+                                    fontFamily = LoginBodyBoldFont,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    text = text,
+                                    color = if (isErr) ErrorText else SuccessText,
+                                    fontFamily = LoginBodyFont,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(2.dp))
+
+                    // TOMBOL MASUK (Primary Button - Lelehan Emas Tempa)
+                    Button(
+                        onClick = { submit(register = false) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .shadow(
+                                elevation = if (busy) 0.dp else 6.dp,
+                                shape = RoundedCornerShape(10.dp),
+                                spotColor = EmberOrange
+                            ),
+                        enabled = !busy,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmberGold,
+                            contentColor = DeepCharcoal,
+                            disabledContainerColor = EmberGold.copy(alpha = 0.45f),
+                            disabledContentColor = DeepCharcoal.copy(alpha = 0.65f)
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF8C5815))
+                    ) {
+                        if (busy) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = DeepCharcoal,
+                                    strokeWidth = 2.5.dp
+                                )
+                                Text(
+                                    text = "MEMERIKSA...",
+                                    fontFamily = LoginDisplayFont,
+                                    fontSize = 12.sp,
+                                    color = DeepCharcoal
+                                )
+                            }
+                        } else {
                             Text(
-                                text = if (passwordVisible) "SEMBUNYIKAN" else "LIHAT",
-                                color = EmberGold,
-                                fontFamily = LoginBodyBoldFont,
-                                fontSize = 11.sp
+                                text = "MASUK",
+                                fontFamily = LoginDisplayFont,
+                                fontSize = 14.sp,
+                                letterSpacing = 1.sp
                             )
                         }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = loginFieldColors()
-                )
-
-                message?.let { text ->
-                    Text(
-                        text = text,
-                        color = if (messageIsError) ErrorRed else SuccessGreen,
-                        fontFamily = LoginBodyBoldFont,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Button(
-                    onClick = { submit(register = false) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    enabled = !busy,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = EmberGold,
-                        contentColor = Ink,
-                        disabledContainerColor = EmberGold.copy(alpha = 0.45f),
-                        disabledContentColor = Ink.copy(alpha = 0.65f)
-                    )
-                ) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = Ink,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text("MASUK", fontFamily = LoginDisplayFont, fontSize = 15.sp)
                     }
-                }
 
-                OutlinedButton(
-                    onClick = { submit(register = true) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    enabled = !busy,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, EmberGold.copy(alpha = 0.8f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = EmberGold)
-                ) {
-                    Text("DAFTAR AKUN", fontFamily = LoginDisplayFont, fontSize = 13.sp)
-                }
+                    // TOMBOL DAFTAR AKUN (Secondary Button - Bingkai Emas Tempa)
+                    OutlinedButton(
+                        onClick = { submit(register = true) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        enabled = !busy,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.5.dp, EmberGold.copy(alpha = 0.85f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFF1B110B),
+                            contentColor = EmberGold
+                        )
+                    ) {
+                        Text(
+                            text = "DAFTAR AKUN",
+                            fontFamily = LoginDisplayFont,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
 
-                TextButton(
-                    onClick = onContinueAsGuest,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy
-                ) {
-                    Text(
-                        text = "MAIN SEBAGAI GUEST",
-                        color = Parchment,
-                        fontFamily = LoginBodyBoldFont,
-                        fontSize = 14.sp
-                    )
+                    // PEMBATAS ORNAMEN RETRO
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(1.dp)
+                                .background(PanelBorderOuter)
+                        )
+                        Text(
+                            text = "  ATAU  ",
+                            color = DarkParchment,
+                            fontFamily = LoginBodyBoldFont,
+                            fontSize = 11.sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(1.dp)
+                                .background(PanelBorderOuter)
+                        )
+                    }
+
+                    // TOMBOL MAIN SEBAGAI GUEST
+                    Button(
+                        onClick = onContinueAsGuest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        enabled = !busy,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF22160F),
+                            contentColor = Parchment,
+                            disabledContainerColor = Color(0xFF18100B),
+                            disabledContentColor = DarkParchment
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF4A301D))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "⚔",
+                                color = EmberGold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = "MAIN SEBAGAI GUEST",
+                                fontFamily = LoginBodyBoldFont,
+                                fontSize = 13.sp,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+
+            // Catatan info status Guest di bawah form
             Text(
-                text = "Progres guest tetap tersimpan di perangkat ini.",
-                color = MutedParchment.copy(alpha = 0.75f),
+                text = "Progres guest tetap tersimpan aman di perangkat ini.",
+                color = DarkParchment,
                 fontFamily = LoginBodyFont,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(24.dp))
+
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
@@ -331,12 +692,21 @@ fun LoginScreen(
 @Composable
 private fun loginFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = EmberGold,
-    unfocusedBorderColor = BorderBrown,
+    unfocusedBorderColor = PanelBorderOuter,
     focusedLabelColor = EmberGold,
     unfocusedLabelColor = MutedParchment,
     cursorColor = EmberGold,
     focusedTextColor = Parchment,
     unfocusedTextColor = Parchment,
-    focusedContainerColor = Color(0xFF140D09),
-    unfocusedContainerColor = Color(0xFF140D09)
+    focusedContainerColor = PanelDarker,
+    unfocusedContainerColor = PanelDarker
 )
+
+@Preview(showBackground = true, widthDp = 380, heightDp = 780)
+@Composable
+private fun LoginScreenPreview() {
+    LoginScreen(
+        onSignedIn = {},
+        onContinueAsGuest = {}
+    )
+}

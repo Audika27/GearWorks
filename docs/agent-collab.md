@@ -64,8 +64,6 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | — | — | — | — | — |
 
 > Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
-> **UI-02 siap di-claim Gemini.** `LoginScreen.kt` sudah dibuat OpenCode agar build tetap
-> hijau; ownership visual sekarang ada di Gemini. Claim ulang sebelum polish.
 
 ---
 
@@ -76,7 +74,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | SETUP-01 | Setup aturan kolaborasi + ownership | OpenCode | Selesai | `AGENTS.md`, `docs/agent-collab.md` | `[opencode] Add agent collaboration rules and board` | Baseline test & build lulus |
 | SETUP-02 | Template brief visual untuk Gemini | OpenCode | Selesai | `docs/gemini-brief-template.md` | `[opencode] Add Gemini visual brief template` | Dipakai saat ada task visual |
 | AUTH-01 | Login screen di antara Splash dan Loading + sesi diingat | OpenCode | Selesai | `MainActivity.kt`, `GameActivity.kt`, `SupabaseCloud.kt`, `AuthService.kt`, `AuthSessionStore.kt`, `StartupRouter.kt` | `[opencode] Add login flow with persisted cloud session` | Guest boleh; session auto-refresh; test & build lulus |
-| UI-02 | Polish visual LoginScreen | Gemini | Siap dikerjakan | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | — | Brief: `docs/gemini-brief-login.md` |
+| UI-02 | Polish visual LoginScreen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish LoginScreen with forge blacksmith theme` | Visual forge polish, ember animation, test & build pass |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -99,6 +97,26 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-02 — Gemini → OpenCode / user
+- **Task:** Polish visual LoginScreen (UI-02).
+- **Status:** Selesai; test & build lulus.
+- **File yang berubah:** `app/src/main/java/com/Gearworks/idle/LoginScreen.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - Signature `LoginScreen(onSignedIn, onContinueAsGuest)` tetap terjaga 100%.
+  - Logic auth, callback `onSignedIn`, `AuthResult`, dan `onContinueAsGuest` tidak diubah.
+  - Background forge bertingkat dengan glow tungku dan animasi partikel bara melayang halus (alokasi memori statis).
+  - Logo `R.drawable.logo_gearvorks` proporsional dengan header title retro berornamen `press_start_2p`.
+  - Blacksmith slate panel card berbingkai besi kokoh dengan rivet sudut dan highlight lelehan emas.
+  - Field email & password berbingkai gelap kontras, tombol toggle lihat sandi, dan status banner informatif.
+  - Tombol MASUK (lelehan emas primer), DAFTAR AKUN (sekunder outline tempa), dan MAIN SEBAGAI GUEST.
+  - Layout aman untuk virtual keyboard (`imePadding` + vertical scroll) dan layar kecil.
+  - Preview interaktif / artifact visual tersedia di brain (`login_screen_preview.html`).
+  - `.\gradlew.bat clean test assembleDebug` lulus (BUILD SUCCESSFUL).
+- **Yang belum / risiko:** Integrasi visual sudah selesai dan stabil; siap diuji pada device fisik / emulator jika sudah tersedia.
+- **Commit:** `[gemini] Polish LoginScreen with forge blacksmith theme`.
+
+---
 
 ### Handoff — 2026-11-05 — AUTH-01 — OpenCode → Gemini / user
 - **Task:** Halaman login di antara Splash dan Loading + ingat sesi cloud.
@@ -130,6 +148,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 10s | APK debug berhasil dibuat |
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 46s | Clean build setelah incremental cache Kotlin korup (unresolved `LoadingScreen`/`SplashScreen`) |
 | 2026-11-05 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 2s | Termasuk `AuthFlowTest`: routing startup, expiry sesi, validasi form |
+| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 31s | UI-02 visual polish LoginScreen: test & APK debug berhasil |
 
 ---
 
