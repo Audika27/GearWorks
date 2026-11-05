@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -53,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -119,14 +121,13 @@ private data class LoginEmberParticle(
 )
 
 /**
- * Halaman login bergaya Blacksmith Forge untuk GearWorks.
+ * Formulir login bergaya Blacksmith Forge untuk GearWorks.
  *
- * Mengikuti arahan visual:
- * - Nuansa tungku tempa gelap dengan bara api dan aksen emas.
- * - Card form berbingkai besi kokoh dengan aksen rivet sudut retro.
- * - Input email dan sandi yang jelas serta responsif terhadap keyboard.
- * - Tombol utama MASUK bernuansa lelehan emas, DAFTAR AKUN dengan outline tempa,
- *   dan MAIN SEBAGAI GUEST untuk pemain offline.
+ * Mendukung dua mode tampilan:
+ * - [embedded] = true: Tampil sebagai overlay elegan di atas scene loading tempa pedang.
+ *   Tidak menggambar background forge penuh, logo, atau partikel bara sendiri sehingga
+ *   scene animasi di latar belakang tetap terlihat. Jarak vertikal dipadatkan agar pas di layar.
+ * - [embedded] = false: Mode mandiri layar penuh dengan latar belakang tungku dan animasi bara api.
  */
 @Composable
 fun LoginScreen(
@@ -145,7 +146,7 @@ fun LoginScreen(
     val auth = remember { AuthService() }
     val scope = rememberCoroutineScope()
 
-    // 20 partikel bara melayang lembut di latar belakang (alokasi statis di memori)
+    // 20 partikel bara melayang untuk mode non-embedded
     val embers = remember {
         listOf(
             LoginEmberParticle(0.08f, 0.20f, 3.5f, 0.9f, EmberGold, 0.02f),
@@ -194,7 +195,7 @@ fun LoginScreen(
             when (result) {
                 is AuthResult.SignedIn -> onSignedIn(result.session)
                 AuthResult.EmailVerificationRequired -> {
-                    message = "Akun berhasil dibuat! Silakan cek email verifikasi Anda, lalu masuk."
+                    message = "Akun dibuat! Cek email verifikasi Anda, lalu masuk."
                     messageIsError = false
                 }
                 is AuthResult.Failed -> {
@@ -221,13 +222,12 @@ fun LoginScreen(
             )
             .imePadding()
     ) {
-        // Efek visual latar belakang hanya untuk layar login penuh.
-        // Saat embedded, scene loading tempa pedang tetap terlihat di belakang form.
+        // Efek visual latar belakang hanya untuk mode layar penuh
         if (!embedded) {
             LoginForgeBackground(embers = embers, emberProgress = emberProgress)
         }
 
-        // Konten formulir dalam scroll view yang ramah layar kecil & virtual keyboard
+        // Konten formulir scrollable, terpusat rapi di layar
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -236,12 +236,14 @@ fun LoginScreen(
                     if (embedded) {
                         Modifier
                     } else {
-                        Modifier.statusBarsPadding().navigationBarsPadding()
+                        Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
                     }
                 )
                 .padding(
-                    horizontal = if (embedded) 18.dp else 24.dp,
-                    vertical = if (embedded) 12.dp else 20.dp
+                    horizontal = if (embedded) 20.dp else 24.dp,
+                    vertical = if (embedded) 16.dp else 20.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = if (embedded) Arrangement.Center else Arrangement.Top
@@ -249,7 +251,7 @@ fun LoginScreen(
             if (!embedded) {
                 Spacer(Modifier.height(16.dp))
 
-                // Logo GearWorks dengan rasio proporsional
+                // Logo GearWorks hanya di mode layar penuh
                 Image(
                     painter = painterResource(id = R.drawable.logo_gearvorks),
                     contentDescription = "GearWorks",
@@ -260,51 +262,35 @@ fun LoginScreen(
                 )
 
                 Spacer(Modifier.height(14.dp))
+            } else {
+                Spacer(Modifier.height(8.dp))
             }
 
-            // Header Titel Bergaya Blacksmith RPG
+            // Header Titel Bergaya Blacksmith RPG (Aman dari missing glyph)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Canvas(modifier = Modifier.size(8.dp)) {
-                    val diamond = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(size.width * 0.5f, 0f)
-                        lineTo(size.width, size.height * 0.5f)
-                        lineTo(size.width * 0.5f, size.height)
-                        lineTo(0f, size.height * 0.5f)
-                        close()
-                    }
-                    drawPath(diamond, EmberOrange)
-                }
-                Spacer(Modifier.width(10.dp))
+                DiamondOrnament(color = EmberOrange)
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "AKUN PEMAIN",
                     color = EmberGold,
                     fontFamily = LoginDisplayFont,
-                    fontSize = 16.sp,
+                    fontSize = if (embedded) 15.sp else 16.sp,
                     letterSpacing = 1.sp,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.width(10.dp))
-                Canvas(modifier = Modifier.size(8.dp)) {
-                    val diamond = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(size.width * 0.5f, 0f)
-                        lineTo(size.width, size.height * 0.5f)
-                        lineTo(size.width * 0.5f, size.height)
-                        lineTo(0f, size.height * 0.5f)
-                        close()
-                    }
-                    drawPath(diamond, EmberOrange)
-                }
+                Spacer(Modifier.width(8.dp))
+                DiamondOrnament(color = EmberOrange)
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (embedded) 4.dp else 6.dp))
 
-            // Garis ornamen bawah judul
+            // Garis ornamen lelehan emas di bawah judul
             Box(
                 modifier = Modifier
-                    .width(140.dp)
+                    .width(if (embedded) 120.dp else 140.dp)
                     .height(2.dp)
                     .background(
                         Brush.horizontalGradient(
@@ -313,73 +299,63 @@ fun LoginScreen(
                     )
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (embedded) 6.dp else 8.dp))
 
             Text(
                 text = "Masuk untuk menyinkronkan progres ke cloud,\natau langsung main sebagai Guest.",
                 color = MutedParchment,
                 fontFamily = LoginBodyFont,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = if (embedded) 12.sp else 13.sp,
+                lineHeight = if (embedded) 16.sp else 18.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                modifier = Modifier.padding(horizontal = 8.dp)
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (embedded) 12.dp else 20.dp))
 
             // Card Panel Besi Tempa (Blacksmith Slate)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(elevation = 12.dp, shape = RoundedCornerShape(16.dp), spotColor = EmberOrange)
+                    .widthIn(max = 420.dp)
+                    .shadow(
+                        elevation = if (embedded) 16.dp else 12.dp,
+                        shape = RoundedCornerShape(16.dp),
+                        spotColor = EmberOrange.copy(alpha = 0.4f)
+                    )
                     .background(
                         brush = Brush.verticalGradient(
-                            listOf(Color(0xFF1E130D), PanelDark, Color(0xFF130906))
+                            listOf(
+                                Color(0xF820140D),
+                                Color(0xF8160E0A),
+                                Color(0xF8110906)
+                            )
                         ),
                         shape = RoundedCornerShape(16.dp)
                     )
                     .border(BorderStroke(1.5.dp, PanelBorderOuter), RoundedCornerShape(16.dp))
                     .padding(2.dp)
             ) {
-                // Bingkai dekoratif Canvas untuk aksen rivet di 4 sudut
+                // Bingkai dekoratif Canvas untuk aksen rivet di 4 sudut & garis highlight atas
                 Canvas(
                     modifier = Modifier
                         .matchParentSize()
                         .clip(RoundedCornerShape(16.dp))
                 ) {
-                    val rivetSize = 6.dp.toPx()
+                    val rivetSize = 5.dp.toPx()
                     val offsetMargin = 8.dp.toPx()
                     val rivetColor = PanelBorderInner
 
-                    // Rivet sudut kiri-atas
-                    drawRect(
-                        color = rivetColor,
-                        topLeft = Offset(offsetMargin, offsetMargin),
-                        size = Size(rivetSize, rivetSize)
-                    )
-                    // Rivet sudut kanan-atas
-                    drawRect(
-                        color = rivetColor,
-                        topLeft = Offset(size.width - offsetMargin - rivetSize, offsetMargin),
-                        size = Size(rivetSize, rivetSize)
-                    )
-                    // Rivet sudut kiri-bawah
-                    drawRect(
-                        color = rivetColor,
-                        topLeft = Offset(offsetMargin, size.height - offsetMargin - rivetSize),
-                        size = Size(rivetSize, rivetSize)
-                    )
-                    // Rivet sudut kanan-bawah
-                    drawRect(
-                        color = rivetColor,
-                        topLeft = Offset(size.width - offsetMargin - rivetSize, size.height - offsetMargin - rivetSize),
-                        size = Size(rivetSize, rivetSize)
-                    )
+                    // Rivet 4 sudut
+                    drawRect(rivetColor, Offset(offsetMargin, offsetMargin), Size(rivetSize, rivetSize))
+                    drawRect(rivetColor, Offset(size.width - offsetMargin - rivetSize, offsetMargin), Size(rivetSize, rivetSize))
+                    drawRect(rivetColor, Offset(offsetMargin, size.height - offsetMargin - rivetSize), Size(rivetSize, rivetSize))
+                    drawRect(rivetColor, Offset(size.width - offsetMargin - rivetSize, size.height - offsetMargin - rivetSize), Size(rivetSize, rivetSize))
 
-                    // Garis highlight tipis pada tepi atas
+                    // Garis highlight lelehan emas di tepi atas
                     drawLine(
                         brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, EmberGold.copy(alpha = 0.45f), Color.Transparent)
+                            listOf(Color.Transparent, EmberGold.copy(alpha = 0.5f), Color.Transparent)
                         ),
                         start = Offset(24.dp.toPx(), 2.dp.toPx()),
                         end = Offset(size.width - 24.dp.toPx(), 2.dp.toPx()),
@@ -390,16 +366,19 @@ fun LoginScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(
+                            horizontal = if (embedded) 18.dp else 20.dp,
+                            vertical = if (embedded) 16.dp else 22.dp
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(if (embedded) 12.dp else 16.dp)
                 ) {
                     // FIELD EMAIL
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "EMAIL",
                             color = EmberGold,
                             fontFamily = LoginBodyBoldFont,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.5.sp
                         )
                         OutlinedTextField(
@@ -413,30 +392,30 @@ fun LoginScreen(
                                     text = "contoh@email.com",
                                     color = DarkParchment,
                                     fontFamily = LoginBodyFont,
-                                    fontSize = 14.sp
+                                    fontSize = 13.sp
                                 )
                             },
                             textStyle = TextStyle(
                                 color = Parchment,
                                 fontFamily = LoginBodyFont,
-                                fontSize = 15.sp
+                                fontSize = 14.sp
                             ),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Email,
                                 imeAction = ImeAction.Next
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             colors = loginFieldColors()
                         )
                     }
 
                     // FIELD PASSWORD
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "KATA SANDI",
                             color = EmberGold,
                             fontFamily = LoginBodyBoldFont,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 0.5.sp
                         )
                         OutlinedTextField(
@@ -450,13 +429,13 @@ fun LoginScreen(
                                     text = "Minimal 6 karakter",
                                     color = DarkParchment,
                                     fontFamily = LoginBodyFont,
-                                    fontSize = 14.sp
+                                    fontSize = 13.sp
                                 )
                             },
                             textStyle = TextStyle(
                                 color = Parchment,
                                 fontFamily = LoginBodyFont,
-                                fontSize = 15.sp
+                                fontSize = 14.sp
                             ),
                             visualTransformation = if (passwordVisible) {
                                 VisualTransformation.None
@@ -488,7 +467,7 @@ fun LoginScreen(
                                     )
                                 }
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             colors = loginFieldColors()
                         )
                     }
@@ -502,7 +481,7 @@ fun LoginScreen(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (isErr) ErrorPanelBg else SuccessPanelBg)
                                 .border(1.dp, if (isErr) ErrorPanelBorder else SuccessPanelBorder, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -512,35 +491,33 @@ fun LoginScreen(
                                     text = if (isErr) "[!]" else "[OK]",
                                     color = if (isErr) ErrorText else SuccessText,
                                     fontFamily = LoginBodyBoldFont,
-                                    fontSize = 12.sp
+                                    fontSize = 11.sp
                                 )
                                 Text(
                                     text = text,
                                     color = if (isErr) ErrorText else SuccessText,
                                     fontFamily = LoginBodyFont,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(2.dp))
-
                     // TOMBOL MASUK (Primary Button - Lelehan Emas Tempa)
                     Button(
                         onClick = { submit(register = false) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(if (embedded) 48.dp else 52.dp)
                             .shadow(
                                 elevation = if (busy) 0.dp else 6.dp,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 spotColor = EmberOrange
                             ),
                         enabled = !busy,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = EmberGold,
                             contentColor = DeepCharcoal,
@@ -555,14 +532,14 @@ fun LoginScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                     color = DeepCharcoal,
                                     strokeWidth = 2.5.dp
                                 )
                                 Text(
                                     text = "MEMERIKSA...",
                                     fontFamily = LoginDisplayFont,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     color = DeepCharcoal
                                 )
                             }
@@ -570,7 +547,7 @@ fun LoginScreen(
                             Text(
                                 text = "MASUK",
                                 fontFamily = LoginDisplayFont,
-                                fontSize = 14.sp,
+                                fontSize = if (embedded) 13.sp else 14.sp,
                                 letterSpacing = 1.sp
                             )
                         }
@@ -581,10 +558,10 @@ fun LoginScreen(
                         onClick = { submit(register = true) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
+                            .height(if (embedded) 42.dp else 48.dp),
                         enabled = !busy,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.5.dp, EmberGold.copy(alpha = 0.85f)),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.2.dp, EmberGold.copy(alpha = 0.85f)),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = Color(0xFF1B110B),
                             contentColor = EmberGold
@@ -593,7 +570,7 @@ fun LoginScreen(
                         Text(
                             text = "DAFTAR AKUN",
                             fontFamily = LoginDisplayFont,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             letterSpacing = 0.5.sp
                         )
                     }
@@ -613,7 +590,7 @@ fun LoginScreen(
                             text = "  ATAU  ",
                             color = DarkParchment,
                             fontFamily = LoginBodyBoldFont,
-                            fontSize = 11.sp
+                            fontSize = 10.sp
                         )
                         Box(
                             modifier = Modifier
@@ -628,7 +605,7 @@ fun LoginScreen(
                         onClick = onContinueAsGuest,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp),
+                            .height(if (embedded) 40.dp else 44.dp),
                         enabled = !busy,
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -646,12 +623,12 @@ fun LoginScreen(
                             Image(
                                 painter = painterResource(id = R.drawable.sword),
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = "MAIN SEBAGAI GUEST",
                                 fontFamily = LoginBodyBoldFont,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 letterSpacing = 0.5.sp
                             )
                         }
@@ -659,19 +636,37 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(if (embedded) 10.dp else 14.dp))
 
             // Catatan info status Guest di bawah form
             Text(
                 text = "Progres guest tetap tersimpan aman di perangkat ini.",
                 color = DarkParchment,
                 fontFamily = LoginBodyFont,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(20.dp))
+            if (!embedded) {
+                Spacer(Modifier.height(20.dp))
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun DiamondOrnament(color: Color) {
+    Canvas(modifier = Modifier.size(7.dp)) {
+        val diamond = Path().apply {
+            moveTo(size.width * 0.5f, 0f)
+            lineTo(size.width, size.height * 0.5f)
+            lineTo(size.width * 0.5f, size.height)
+            lineTo(0f, size.height * 0.5f)
+            close()
+        }
+        drawPath(diamond, color)
     }
 }
 
@@ -743,9 +738,20 @@ private fun loginFieldColors() = OutlinedTextFieldDefaults.colors(
 
 @Preview(showBackground = true, widthDp = 380, heightDp = 780)
 @Composable
-private fun LoginScreenPreview() {
+private fun LoginScreenFullPreview() {
     LoginScreen(
         onSignedIn = {},
-        onContinueAsGuest = {}
+        onContinueAsGuest = {},
+        embedded = false
+    )
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF140A05, widthDp = 380, heightDp = 780)
+@Composable
+private fun LoginScreenEmbeddedPreview() {
+    LoginScreen(
+        onSignedIn = {},
+        onContinueAsGuest = {},
+        embedded = true
     )
 }

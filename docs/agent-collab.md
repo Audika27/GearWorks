@@ -77,6 +77,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | AUTH-02 | Pindahkan login ke dalam loading screen setelah animasi tempa | OpenCode | Selesai | `MainActivity.kt`, `StartupRouter.kt`, `LoadingScreen.kt`, `LoginScreen.kt`, `AuthFlowTest.kt` | `[opencode] Move login into loading screen` | Splash selalu ke Loading; form muncul di fase AWAITING_LOGIN; login/guest langsung masuk game; terverifikasi emulator API 37 |
 | UI-02 | Polish visual LoginScreen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish LoginScreen with forge blacksmith theme` | Visual forge polish, ember animation, test & build pass |
 | UI-03 | Ganti icon tombol guest dengan aset sword | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Replace guest button icon with sword drawable` | Ganti unicode ⚔ yang ter-render 'X' di device dengan R.drawable.sword, build & test lulus |
+| UI-04 | Polish visual form login overlay di loading screen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish login overlay on loading screen` | Mode embedded dipadatkan, card slate 95% opacity, responsif keyboard, clean test assembleDebug lulus |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -90,7 +91,6 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | ECO-02 | Produksi pasif wood/stone (SAW) atau hapus klaim di README | OpenCode | Sedang | Selaraskan kode vs dokumen |
 | ECO-03 | Hapus/ubah tombol coin (+) debug | OpenCode + Gemini | Sedang | Saat ini +10 coin gratis |
 | UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
-| UI-04 | Polish visual form login overlay di loading screen | Gemini | Tinggi | Brief: `docs/gemini-brief-loading-login.md`; hanya `LoginScreen.kt` mode `embedded` |
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
 | ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
@@ -100,6 +100,25 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-04 — Gemini → OpenCode / user
+- **Task:** Polish visual form login overlay di loading screen (UI-04).
+- **Status:** Selesai; clean test dan assembleDebug lulus.
+- **File yang berubah:** `app/src/main/java/com/Gearworks/idle/LoginScreen.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - Mode `embedded = true` tidak menggambar background forge penuh, logo, atau partikel bara sendiri sehingga scene animasi tempa pedang di latar belakang tetap terlihat.
+  - Komposisi card form dipadatkan secara vertikal (gap 12.dp, padding kompak, font proporsional) sehingga pas dalam satu layar portrait tanpa scroll berlebih.
+  - Card panel memakai gradien besi tempa dengan opasitas 95-98% dan shadow beraksen bara sehingga teks tetap sangat terbaca di atas latar belakang loading yang bergerak.
+  - Rivet sudut dan garis highlight lelehan emas pada bingkai kartu tetap elegan.
+  - Tombol MASUK, DAFTAR AKUN, dan MAIN SEBAGAI GUEST (dengan icon sword) proporsional dan jelas hierarkinya.
+  - Aman saat keyboard virtual muncul (`imePadding` + vertical scroll terpusat).
+  - Mode standalone (`embedded = false`) tetap utuh untuk preview / fallback.
+  - Signature `LoginScreen(onSignedIn, onContinueAsGuest, embedded, modifier)` dan logic auth tidak diubah.
+  - `.\gradlew.bat clean test assembleDebug` lulus (BUILD SUCCESSFUL in 28s).
+- **Yang belum / risiko:** Siap diuji langsung di emulator / device fisik saat transisi loading -> overlay.
+- **Commit:** `[gemini] Polish login overlay on loading screen`.
+
+---
 
 ### Handoff — 2026-11-05 — AUTH-02 — OpenCode → Gemini / user
 - **Task:** Pindahkan form login ke dalam loading screen, muncul setelah animasi tempa selesai (AUTH-02).
@@ -198,6 +217,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat test && assembleDebug` | **Lulus** — BUILD SUCCESSFUL | UI-03: Ganti icon tombol guest ke R.drawable.sword |
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 49s | AUTH-02: routing Splash -> Loading + login overlay di loading screen |
 | 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | AUTH-02: form login overlay setelah forging, validasi kosong, guest langsung game, remember guest, tap prompt tanpa crash |
+| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 28s | UI-04: Polish visual form login overlay di loading screen |
 
 ---
 
