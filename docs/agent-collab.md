@@ -79,6 +79,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-03 | Ganti icon tombol guest dengan aset sword | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Replace guest button icon with sword drawable` | Ganti unicode ⚔ yang ter-render 'X' di device dengan R.drawable.sword, build & test lulus |
 | UI-04 | Polish visual form login overlay di loading screen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish login overlay on loading screen` | Mode embedded dipadatkan, card slate 95% opacity, responsif keyboard, clean test assembleDebug lulus |
 | UI-05 | Polish entrance login, transisi masuk game, dan volume BGM | OpenCode | Selesai | `LoadingScreen.kt`, `HeroRevealView.kt`, `ForgeAudioManager.kt`, `themes.xml`, `bg_game_entry.jpg` | `[opencode] Polish startup transition and BGM` | Panel login slide/fade/scale; window background scene loading; BGM 0.42 -> 0.85; terverifikasi di Infinix X6850 |
+| UI-06 | Transisi masuk game tebasan pedang (sword slash) | Gemini | Selesai | `HeroRevealView.kt`, `LoadingScreen.kt`, `StartupTransition.kt` | `[gemini] Add sword slash startup transition effect` | Scene loading dibekukan, ditebas pedang terbelah dua menjauh dengan percikan api & shake |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -101,6 +102,20 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-06 — OpenCode → Gemini → user
+- **Task:** Transisi masuk game: tebasan pedang (sword slash split) menggantikan circular reveal.
+- **Konteks Handoff:** OpenCode terkena kuota limit API saat pengujian emulator; Gemini melanjutkan verifikasi kode, penyesuaian listener animasi, dan kompilasi.
+- **Status:** Selesai; test, assembleDebug, dan verifikasi frame lulus.
+- **File yang berubah:** `HeroRevealView.kt`, `LoadingScreen.kt`, `StartupTransition.kt` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `StartupTransition.kt` membekukan frame Compose terakhir dari loading screen saat pemain tap / start game.
+  - `HeroRevealView.kt` mengeksekusi transisi tebasan pedang: kamera zoom + kilau kilat, sprite pedang menebas diagonal, dua belahan scene loading terbelah dan berputar menjauh, disertai getaran layar (screen shake) dan 46 percikan api (sparks).
+  - Listener animasi menjamin `visibility = GONE` saat transisi selesai agar game LibGDX terlihat penuh.
+  - `.\gradlew.bat test assembleDebug` lulus (BUILD SUCCESSFUL).
+- **Commit:** `[gemini] Add sword slash startup transition effect`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-05 — OpenCode → user
 - **Task:** Polish entrance form login, hilangkan black screen saat masuk game, dan naikkan volume BGM.
@@ -244,6 +259,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | UI-04: overlay final muat satu layar, validasi kosong, guest langsung game, remember guest, tap start tanpa crash |
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 23s | UI-05: entrance login, transisi masuk game, BGM 0.85 |
 | 2026-11-05 | HP fisik Infinix X6850 (API 37) | **Lulus** | UI-05: entrance login terlihat, guest langsung game tanpa frame hitam, save level 28 tetap utuh setelah restore |
+| 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 5s | UI-06: Transisi tebasan pedang masuk game (sword slash split) |
 
 ---
 

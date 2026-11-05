@@ -1,7 +1,12 @@
 package com.gearworks.idle
 import com.Gearworks.game.R
+import com.Gearworks.game.StartupTransition
 import com.Gearworks.game.SupabaseCloud
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Color as AndroidColor
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -43,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
@@ -186,6 +192,7 @@ fun LoadingScreen(
     onContinueAsGuest: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val hostView = LocalView.current
     val audioManager = remember { ForgeAudioManager(context) }
     val scope = rememberCoroutineScope()
 
@@ -508,16 +515,21 @@ fun LoadingScreen(
 
     val rayPath = remember { Path() }
 
-    // Dipakai oleh tap-start maupun login/guest: fade lalu buka game tanpa tap tambahan.
+    // Dipakai oleh tap-start maupun login/guest: bersihkan overlay, simpan frame
+    // loading terakhir, lalu GameActivity membuka game lewat transisi tebasan pedang.
     fun enterGame() {
         if (phase == LoadingPhase.STARTING) return
         phase = LoadingPhase.STARTING
         scope.launch {
             audioManager.playGameStart(volume = 0.60f)
             audioManager.fadeBgm(durationMs = 320L)
-            // Jangan tutup scene dengan veil hitam: biarkan loading tetap terlihat
-            // sampai window GameActivity menggantikannya.
-            delay(180)
+            launch { tapPromptAlpha.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
+            launch { if (loginIn.value > 0.001f) loginIn.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
+            launch { if (loginPanelIn.value > 0.001f) loginPanelIn.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
+            delay(200)
+            // Pastikan frame setelah overlay memudar sudah tergambar sebelum di-snapshot.
+            withFrameNanos { }
+            StartupTransition.put(captureStartupFrame(hostView))
             onFinished()
         }
     }
@@ -1536,7 +1548,7 @@ fun LoadingScreen(
             }
         }
 
-        // 10. Dark screen transition veil
+        // 10. Fade-in awal saja; saat masuk game scene dibiarkan terlihat.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1544,4 +1556,44 @@ fun LoadingScreen(
                 .background(InkColor)
         )
     }
+}
+
+/**
+ * Menyalin frame Compose saat ini ke bitmap. Dipakai sebagai titik awal transisi
+ * di GameActivity supaya tidak ada lompatan visual dari loading ke game.
+ */
+private fun captureStartupFrame(view: View): Bitmap? {
+    if (view.width <= 0 || view.height <= 0) return null
+    return try {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(AndroidCanvas(bitmap))
+        if (bitmap.hasVisibleContent()) {
+            bitmap
+        } else {
+            bitmap.recycle()
+            null
+        }
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+private fun Bitmap.hasVisibleContent(): Boolean {
+    val stepX = maxOf(1, width / 12)
+    val stepY = maxOf(1, height / 20)
+    var visible = 0
+    var total = 0
+    var x = stepX / 2
+    while (x < width) {
+        var y = stepY / 2
+        while (y < height) {
+            val color = getPixel(x, y)
+            total++
+            val luminance = AndroidColor.red(color) + AndroidColor.green(color) + AndroidColor.blue(color)
+            if (AndroidColor.alpha(color) > 24 && luminance > 48) visible++
+            y += stepY
+        }
+        x += stepX
+    }
+    return total > 0 && visible * 5 >= total
 }
