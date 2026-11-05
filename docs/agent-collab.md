@@ -46,6 +46,17 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 
 ---
 
+## Workflow task baru (dari user)
+
+1. User memberi task di sesi OpenCode.
+2. OpenCode memecah task menjadi bagian **logic** (dikerjakan OpenCode) dan **visual** (untuk Gemini).
+3. OpenCode mengisi `docs/gemini-brief-template.md`, lalu user copy-paste brief tersebut ke Antigravity.
+4. Gemini claim file di board dan mengerjakan bagian visual.
+5. OpenCode mengerjakan bagian logic secara paralel.
+6. Kedua agent update task board + handoff, lalu commit dengan prefix masing-masing.
+
+---
+
 ## Active claims
 
 | File | Owner | Task | Mulai | Status |
@@ -61,6 +72,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ID | Task | Owner | Status | File utama | Commit | Catatan |
 |---|---|---|---|---|---|---|
 | SETUP-01 | Setup aturan kolaborasi + ownership | OpenCode | Selesai | `AGENTS.md`, `docs/agent-collab.md` | `[opencode] Add agent collaboration rules and board` | Baseline test & build lulus |
+| SETUP-02 | Template brief visual untuk Gemini | OpenCode | Selesai | `docs/gemini-brief-template.md` | `[opencode] Add Gemini visual brief template` | Dipakai saat ada task visual |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
