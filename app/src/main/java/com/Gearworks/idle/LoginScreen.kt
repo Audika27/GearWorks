@@ -289,13 +289,17 @@ fun LoginScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = "✦",
-                    color = EmberOrange,
-                    fontFamily = LoginDisplayFont,
-                    fontSize = 11.sp
-                )
-                Spacer(Modifier.width(8.dp))
+                Canvas(modifier = Modifier.size(8.dp)) {
+                    val diamond = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * 0.5f, 0f)
+                        lineTo(size.width, size.height * 0.5f)
+                        lineTo(size.width * 0.5f, size.height)
+                        lineTo(0f, size.height * 0.5f)
+                        close()
+                    }
+                    drawPath(diamond, EmberOrange)
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     text = "AKUN PEMAIN",
                     color = EmberGold,
@@ -304,13 +308,17 @@ fun LoginScreen(
                     letterSpacing = 1.sp,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "✦",
-                    color = EmberOrange,
-                    fontFamily = LoginDisplayFont,
-                    fontSize = 11.sp
-                )
+                Spacer(Modifier.width(10.dp))
+                Canvas(modifier = Modifier.size(8.dp)) {
+                    val diamond = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * 0.5f, 0f)
+                        lineTo(size.width, size.height * 0.5f)
+                        lineTo(size.width * 0.5f, size.height)
+                        lineTo(0f, size.height * 0.5f)
+                        close()
+                    }
+                    drawPath(diamond, EmberOrange)
+                }
             }
 
             Spacer(Modifier.height(6.dp))
@@ -523,10 +531,10 @@ fun LoginScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = if (isErr) "⚠" else "✓",
+                                    text = if (isErr) "[!]" else "[OK]",
                                     color = if (isErr) ErrorText else SuccessText,
                                     fontFamily = LoginBodyBoldFont,
-                                    fontSize = 14.sp
+                                    fontSize = 12.sp
                                 )
                                 Text(
                                     text = text,
@@ -657,10 +665,10 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "⚔",
-                                color = EmberGold,
-                                fontSize = 13.sp
+                            Image(
+                                painter = painterResource(id = R.drawable.sword),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "MAIN SEBAGAI GUEST",

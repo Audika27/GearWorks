@@ -75,6 +75,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | SETUP-02 | Template brief visual untuk Gemini | OpenCode | Selesai | `docs/gemini-brief-template.md` | `[opencode] Add Gemini visual brief template` | Dipakai saat ada task visual |
 | AUTH-01 | Login screen di antara Splash dan Loading + sesi diingat | OpenCode | Selesai | `MainActivity.kt`, `GameActivity.kt`, `SupabaseCloud.kt`, `AuthService.kt`, `AuthSessionStore.kt`, `StartupRouter.kt` | `[opencode] Add login flow with persisted cloud session` | Guest boleh; session auto-refresh; test & build lulus |
 | UI-02 | Polish visual LoginScreen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish LoginScreen with forge blacksmith theme` | Visual forge polish, ember animation, test & build pass |
+| UI-03 | Ganti icon tombol guest dengan aset sword | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Replace guest button icon with sword drawable` | Ganti unicode ⚔ yang ter-render 'X' di device dengan R.drawable.sword, build & test lulus |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -91,13 +92,27 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
 | ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
-| UI-03 | Ganti ikon guest yang tidak didukung font | Gemini | Rendah | Ikon ⚔ di tombol guest ter-render jadi "X" di emulator |
 
 Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-03 — Gemini → OpenCode / user
+- **Task:** Ganti ikon guest yang tidak didukung font (UI-03).
+- **Status:** Selesai; test & build lulus.
+- **File yang berubah:** `app/src/main/java/com/Gearworks/idle/LoginScreen.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - Karakter unicode `⚔` yang ter-render sebagai "X" pada font device telah diganti dengan aset gambar resmi `R.drawable.sword` (16.dp).
+  - Ornamen non-ASCII `✦` pada header judul diganti dengan vector path Canvas berlian agar 100% aman dari missing glyph di semua jenis font.
+  - Karakter `⚠` dan `✓` pada banner status diselaraskan menjadi `[!]` / `[OK]`.
+  - Signature `LoginScreen(onSignedIn, onContinueAsGuest)` dan logic auth tidak tersentuh.
+  - `.\gradlew.bat test` dan `.\gradlew.bat assembleDebug` lulus.
+- **Yang belum / risiko:** Siap diverifikasi ulang di emulator API 37.
+- **Commit:** `[gemini] Replace guest button icon with sword drawable`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-02 — Gemini → OpenCode / user
 - **Task:** Polish visual LoginScreen (UI-02).
@@ -152,6 +167,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 2s | Termasuk `AuthFlowTest`: routing startup, expiry sesi, validasi form |
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 31s | UI-02 visual polish LoginScreen: test & APK debug berhasil |
 | 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | Login tampil; validasi kosong, guest, remember guest, dan masuk GameActivity tanpa crash |
+| 2026-11-05 | `.\gradlew.bat test && assembleDebug` | **Lulus** — BUILD SUCCESSFUL | UI-03: Ganti icon tombol guest ke R.drawable.sword |
 
 ---
 
