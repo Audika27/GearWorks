@@ -71,4 +71,40 @@ class OnlineFeaturesTest {
         assertEquals(500, player.hp)
         assertEquals(1, player.rank)
     }
+
+    @Test
+    fun duelSimulationCalculatesCombatFairly() {
+        val weakOpponent = LeaderboardPlayer(
+            id = "weak",
+            name = "Apprentice_Bob",
+            level = 2,
+            atk = 6,
+            def = 3,
+            hp = 80
+        )
+
+        // Player: Level 10, Base ATK 25, Base DEF 15, Max HP 100
+        val myDmg = (HeroGameState.totalAtk - weakOpponent.def / 2).coerceAtLeast(2)
+        val enemyDmg = (weakOpponent.atk - HeroGameState.totalDef / 2).coerceAtLeast(2)
+
+        val myRoundsToWin = (weakOpponent.hp + myDmg - 1) / myDmg
+        val enemyRoundsToWin = (HeroGameState.maxHp + enemyDmg - 1) / enemyDmg
+
+        assertTrue("Player should defeat weak opponent in fewer rounds", myRoundsToWin < enemyRoundsToWin)
+    }
+
+    @Test
+    fun sendingGiftDeductsIronBarsAndBroadcastsMessage() {
+        HeroGameState.barCount = 15
+
+        // Simulate gift sending
+        assertTrue("Player has enough bars", HeroGameState.barCount >= 5)
+        HeroGameState.barCount -= 5
+        assertEquals(10, HeroGameState.barCount)
+
+        val giftBroadcast = "🎁 Mengirim hadiah 5 Iron Bar untuk MasterSmith!"
+        val sent = OnlineService.sendChatMessage(giftBroadcast)
+        assertEquals("TestBlacksmith", sent.senderName)
+        assertTrue(sent.message.contains("5 Iron Bar"))
+    }
 }

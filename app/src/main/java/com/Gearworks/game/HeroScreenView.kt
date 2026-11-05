@@ -742,7 +742,9 @@ class HeroScreenView @JvmOverloads constructor(
                 armorName = HeroGameState.equippedArmor?.name ?: "Wooden Armor",
                 rank = OnlineService.getLeaderboard().firstOrNull { it.name.equals(HeroGameState.playerName, ignoreCase = true) }?.rank ?: 1
             )
-            PlayerProfileDialog.show(context, selfPlayer)
+            PlayerProfileDialog.show(context, selfPlayer) {
+                invalidate()
+            }
         })
 
         // Right of Avatar: Level & Bars

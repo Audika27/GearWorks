@@ -85,6 +85,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ECO-02 | Produksi pasif wood (SAW) di factory | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | SAW menghasilkan kayu pasif tiap siklus saat level > 0 |
 | ECO-03 | Bersihkan debug coin (+) di HUD | Gemini | Selesai | `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt` | `[gemini] Remove debug free coin buttons and add gameplay hints` | Tombol (+) tidak lagi menambah koin gratis, melainkan memberi petunjuk gameplay & audio feedback |
 | ONLINE-01 | Leaderboard, Global Chat & Player Profile (Tahap 2 Roadmap) | Gemini | Selesai | `OnlineService.kt`, `LeaderboardDialog.kt`, `GlobalChatDialog.kt`, `PlayerProfileDialog.kt`, `HeroScreenView.kt` | `[gemini] Implement Leaderboard, Global Chat, and Player Profile system` | Papan peringkat online, live global realm chat, profil pemain lengkap bisa di-tap dari chat & leaderboard |
+| ONLINE-02 | Interaksi Online Profil: Duel Simulasi & Gift Material (Tahap 2.1) | Gemini | Selesai | `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt` | `[gemini] Add online profile interaction: duel simulation and material gift` | Fitur interaktif di kartu profil: tantang duel PvP retro simulasi, kirim hadiah 5 iron bar ke sesama blacksmith (terkirim ke chat), dan ganti nama hero |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -107,6 +108,19 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — ONLINE-02 — Gemini → user
+- **Task:** Interaksi Online Pemain (ONLINE-02): Tantang Duel Simulasi, Kirim Hadiah Material (5 Iron Bar), dan Ubah Nama dari Kartu Profil.
+- **Status:** Selesai; unit test lulus, build lulus, terverifikasi di emulator Android API 37.
+- **File yang berubah:** `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt`.
+- **Yang sudah dicek:**
+  - Tombol `⚔️ TANTANG DUEL` menghitung pertarungan turn-based retro berdasarkan HP/ATK/DEF masing-masing, memberikan EXP reward saat menang.
+  - Tombol `🎁 KIRIM GIFT (5 BESI)` memvalidasi jumlah bar besi pemain, mendiscount 5 bar besi, mem-broadcast pengumuman gift di Chat Global secara real-time, dan memberi feedback Toast.
+  - Tombol `✏️ UBAH NAMA` muncul saat melihat profil sendiri (`self`), menyimpan perubahan nama ke `AuthSessionStore`.
+- **Yang belum / risiko:** Siap dipush ke repository.
+- **Commit:** `[gemini] Add online profile interaction: duel simulation and material gift`.
+
+---
 
 ### Handoff — 2026-11-05 — ONLINE-01 — Gemini → user
 - **Task:** Implementasi Tahap 2 Roadmap: Leaderboard Papan Peringkat, Global Chat Online Realm, dan Dialog Profil Pemain yang bisa di-tap.
@@ -327,7 +341,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
 | Tanggal | Dari | Ke | File | Perubahan | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| `PlayerProfileDialog.kt`, `OnlineFeaturesTest.kt` | Gemini | Tahap 2.1: Interaksi Online Profil (Duel Simulasi & Gift Material) | 2026-11-05 20:45 | Aktif | — |
 
 ---
 
