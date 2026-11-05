@@ -80,6 +80,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-04 | Polish visual form login overlay di loading screen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish login overlay on loading screen` | Mode embedded dipadatkan, card slate 95% opacity, responsif keyboard, clean test assembleDebug lulus |
 | UI-05 | Polish entrance login, transisi masuk game, dan volume BGM | OpenCode | Selesai | `LoadingScreen.kt`, `HeroRevealView.kt`, `ForgeAudioManager.kt`, `themes.xml`, `bg_game_entry.jpg` | `[opencode] Polish startup transition and BGM` | Panel login slide/fade/scale; window background scene loading; BGM 0.42 -> 0.85; terverifikasi di Infinix X6850 |
 | UI-06 | Transisi masuk game tebasan pedang (sword slash) | Gemini | Selesai | `HeroRevealView.kt`, `LoadingScreen.kt`, `StartupTransition.kt` | `[gemini] Add sword slash startup transition effect` | Scene loading dibekukan, ditebas pedang terbelah dua menjauh dengan percikan api & shake |
+| PLAYER-01 | Sistem nama akun pemain & edit nama hero profile | Gemini | Selesai | `HeroGameState.kt`, `AuthSessionStore.kt`, `HeroScreenView.kt`, `GameActivity.kt` | `[gemini] Add player name system and hero profile rename feature` | Nama tersimpan di auth store, default Hero/email prefix, dialog rename retro di hero card, test & emulator verified |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -102,6 +103,23 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — PLAYER-01 — Gemini → user
+- **Task:** Sistem nama akun pemain & customize nama Blacksmith di Hero profile (Tahap 1 Roadmap).
+- **Status:** Selesai; unit test, build, dan verifikasi emulator API 37 lulus.
+- **File yang berubah:** `HeroGameState.kt`, `AuthSessionStore.kt`, `HeroScreenView.kt`, `GameActivity.kt`, `PlayerProfileTest.kt` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `HeroGameState.playerName` menyimpan nama aktif pemain (default "Hero").
+  - `AuthSessionStore` menyimpan `player_name` secara persisten; otomatis mengekstrak prefix email jika ada akun cloud, atau fallback "Hero".
+  - `GameActivity.onCreate` memuat nama pemain dari session store ke `HeroGameState.playerName`.
+  - `HeroScreenView` menampilkan nama pemain di kartu Hero dan di bawah avatar.
+  - Terdapat tombol/badge pensil `[✎]` di samping nama dan touch target di avatar yang memunculkan dialog retro "NAMA BLACKSMITH" untuk mengganti nama (maksimal 12 karakter).
+  - Nama baru langsung tersimpan ke SharedPreferences dan di-render ulang secara instan.
+  - Berhasil diuji ganti nama ke "Blacksmith" di emulator, tersimpan di `gearworks_auth.xml`.
+  - `PlayerProfileTest` lulus JVM unit test, `assembleDebug` lulus.
+- **Commit:** `[gemini] Add player name system and hero profile rename feature`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-06 — OpenCode → Gemini → user
 - **Task:** Transisi masuk game: tebasan pedang (sword slash split) menggantikan circular reveal.
@@ -260,6 +278,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 23s | UI-05: entrance login, transisi masuk game, BGM 0.85 |
 | 2026-11-05 | HP fisik Infinix X6850 (API 37) | **Lulus** | UI-05: entrance login terlihat, guest langsung game tanpa frame hitam, save level 28 tetap utuh setelah restore |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 5s | UI-06: Transisi tebasan pedang masuk game (sword slash split) |
+| 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 7s | PLAYER-01: Sistem nama akun pemain & rename profile |
 
 ---
 

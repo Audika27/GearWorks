@@ -61,6 +61,22 @@ class AuthSessionStore(context: Context) {
 
     fun savedEmail(): String? = prefs.getString(KEY_EMAIL, null)?.takeIf { it.isNotBlank() }
 
+    fun savedPlayerName(): String {
+        val stored = prefs.getString(KEY_PLAYER_NAME, null)?.trim()
+        if (!stored.isNullOrEmpty()) return stored
+        val email = savedEmail()
+        if (!email.isNullOrEmpty()) {
+            val prefix = email.substringBefore("@").take(12).trim()
+            if (prefix.isNotEmpty()) return prefix
+        }
+        return "Hero"
+    }
+
+    fun setPlayerName(name: String) {
+        val clean = name.trim().take(12)
+        prefs.edit().putString(KEY_PLAYER_NAME, if (clean.isEmpty()) "Hero" else clean).apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "gearworks_auth"
         const val KEY_ACCESS_TOKEN = "access_token"
@@ -69,5 +85,6 @@ class AuthSessionStore(context: Context) {
         const val KEY_EMAIL = "email"
         const val KEY_EXPIRES_AT = "expires_at_millis"
         const val KEY_GUEST_MODE = "guest_mode"
+        const val KEY_PLAYER_NAME = "player_name"
     }
 }

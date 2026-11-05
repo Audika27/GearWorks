@@ -713,7 +713,11 @@ class HeroScreenView @JvmOverloads constructor(
             drawFallbackHero(canvas, avatarX + 35f, avatarY + 30f)
         }
 
-        drawCenteredText(canvas, "HERO", avatarX + avatarW / 2f, avatarY + avatarH - 22f, 28f, cream)
+        val heroBadgeName = HeroGameState.playerName.take(8).uppercase()
+        drawCenteredText(canvas, heroBadgeName, avatarX + avatarW / 2f, avatarY + avatarH - 22f, 24f, cream)
+        touchRegions.add(TouchTarget(RectF(avatarX, avatarY, avatarX + avatarW, avatarY + avatarH)) {
+            showEditNameDialog()
+        })
 
         // Right of Avatar: Level & Bars
         val levelX = avatarX + avatarW + 35f
@@ -722,7 +726,27 @@ class HeroScreenView @JvmOverloads constructor(
         val barRadius = 18f
 
         // Level text
-        drawText(canvas, "Lv. ${HeroGameState.level}", levelX, avatarY + 55f, 64f, Color.WHITE)
+        drawText(canvas, "Lv. ${HeroGameState.level}", levelX, avatarY + 55f, 54f, Color.WHITE)
+
+        // Player Name Tag & Edit Badge
+        val pName = HeroGameState.playerName.uppercase()
+        val namePaint = Paint(textPaint).apply {
+            textSize = 36f
+            color = Color.rgb(255, 205, 105)
+            isFakeBoldText = true
+        }
+        val nameW = namePaint.measureText(pName)
+        val nameX = levelX + 220f
+        canvas.drawText(pName, nameX, avatarY + 52f, namePaint)
+
+        val editBadgeX = (nameX + nameW + 16f).coerceAtMost(levelX + barW - 65f)
+        val editBadgeY = avatarY + 12f
+        drawPanel(canvas, editBadgeX, editBadgeY, 60f, 48f, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 6f)
+        drawCenteredText(canvas, "\u270e", editBadgeX + 30f, editBadgeY + 34f, 24f, Color.WHITE)
+
+        touchRegions.add(TouchTarget(RectF(nameX - 10f, avatarY, editBadgeX + 70f, avatarY + 65f)) {
+            showEditNameDialog()
+        })
 
         // HP bar (Green)
         val hpBarY = avatarY + 80f
@@ -1785,6 +1809,39 @@ class HeroScreenView @JvmOverloads constructor(
     }
 
     // ---------- Drawing helpers ----------
+
+    fun showEditNameDialog() {
+        val input = android.widget.EditText(context).apply {
+            setText(HeroGameState.playerName)
+            setSingleLine(true)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(12))
+            setSelection(text.length)
+            setPadding(48, 36, 48, 36)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(35, 30, 28))
+        }
+
+        val container = android.widget.FrameLayout(context).apply {
+            setPadding(48, 24, 48, 24)
+            addView(input)
+        }
+
+        android.app.AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("NAMA BLACKSMITH")
+            .setMessage("Tentukan nama karaktermu (maksimal 12 karakter):")
+            .setView(container)
+            .setPositiveButton("SIMPAN") { _, _ ->
+                val newName = input.text.toString().trim()
+                if (newName.isNotEmpty()) {
+                    HeroGameState.playerName = newName
+                    AuthSessionStore(context).setPlayerName(newName)
+                    invalidate()
+                    Toast.makeText(context, "Nama disimpan: $newName", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
+    }
 
     private fun drawFallbackHero(canvas: Canvas, x: Float, y: Float) {
         fillRect(canvas, Color.rgb(240, 192, 142), x + 40f, y + 10f, 65f, 55f)

@@ -64,6 +64,7 @@ class GameActivity : AndroidApplication() {
         localStore = LocalGameStore(this)
         authStore = AuthSessionStore(this)
         cloudSession = authStore.load()
+        HeroGameState.playerName = authStore.savedPlayerName()
         refreshCloudSessionIfNeeded()
         afkLedger = localStore.restore(System.currentTimeMillis())
         saveProgress()

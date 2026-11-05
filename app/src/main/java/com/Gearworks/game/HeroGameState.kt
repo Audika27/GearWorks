@@ -19,6 +19,7 @@ data class EquipmentItem(
 )
 
 object HeroGameState {
+    @Volatile var playerName: String = "Hero"
     @Volatile var afkFocus = AfkFocus.MATERIAL
     @Volatile var collectedWood = 0
     @Volatile var collectedOre = 0
@@ -143,6 +144,7 @@ object HeroGameState {
     }
 
     fun resetToDefault() {
+        playerName = "Hero"
         afkFocus = AfkFocus.MATERIAL
         collectedWood = 0
         collectedOre = 0
