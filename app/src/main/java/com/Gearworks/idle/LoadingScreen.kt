@@ -515,21 +515,20 @@ fun LoadingScreen(
 
     val rayPath = remember { Path() }
 
-    // Dipakai oleh tap-start maupun login/guest: bersihkan overlay, simpan frame
-    // loading terakhir, lalu GameActivity membuka game lewat transisi tebasan pedang.
+    val fadeToBlack = remember { Animatable(0f) }
+
+    // Dipakai oleh tap-start maupun login/guest: fade-out ke hitam pekat seketika (zero-lag),
+    // lalu GameActivity langsung membuka transisi tebasan pedang sinematik tanpa jeda.
     fun enterGame() {
         if (phase == LoadingPhase.STARTING) return
         phase = LoadingPhase.STARTING
         scope.launch {
             audioManager.playGameStart(volume = 0.60f)
-            audioManager.fadeBgm(durationMs = 320L)
+            audioManager.fadeBgm(durationMs = 280L)
             launch { tapPromptAlpha.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
             launch { if (loginIn.value > 0.001f) loginIn.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
             launch { if (loginPanelIn.value > 0.001f) loginPanelIn.animateTo(0f, tween(160, easing = FastOutSlowInEasing)) }
-            delay(200)
-            // Pastikan frame setelah overlay memudar sudah tergambar sebelum di-snapshot.
-            withFrameNanos { }
-            StartupTransition.put(captureStartupFrame(hostView))
+            fadeToBlack.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
             onFinished()
         }
     }
@@ -1555,45 +1554,17 @@ fun LoadingScreen(
                 .graphicsLayer { alpha = veil.value }
                 .background(InkColor)
         )
+
+        // 11. Fade-out ke hitam pekat seketika saat ditekan (Zero-lag, 60fps)
+        if (fadeToBlack.value > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = fadeToBlack.value }
+                    .background(Color.Black)
+            )
+        }
     }
 }
 
-/**
- * Menyalin frame Compose saat ini ke bitmap. Dipakai sebagai titik awal transisi
- * di GameActivity supaya tidak ada lompatan visual dari loading ke game.
- */
-private fun captureStartupFrame(view: View): Bitmap? {
-    if (view.width <= 0 || view.height <= 0) return null
-    return try {
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(AndroidCanvas(bitmap))
-        if (bitmap.hasVisibleContent()) {
-            bitmap
-        } else {
-            bitmap.recycle()
-            null
-        }
-    } catch (_: Throwable) {
-        null
-    }
-}
 
-private fun Bitmap.hasVisibleContent(): Boolean {
-    val stepX = maxOf(1, width / 12)
-    val stepY = maxOf(1, height / 20)
-    var visible = 0
-    var total = 0
-    var x = stepX / 2
-    while (x < width) {
-        var y = stepY / 2
-        while (y < height) {
-            val color = getPixel(x, y)
-            total++
-            val luminance = AndroidColor.red(color) + AndroidColor.green(color) + AndroidColor.blue(color)
-            if (AndroidColor.alpha(color) > 24 && luminance > 48) visible++
-            y += stepY
-        }
-        x += stepX
-    }
-    return total > 0 && visible * 5 >= total
-}

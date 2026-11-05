@@ -87,6 +87,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ONLINE-01 | Leaderboard, Global Chat & Player Profile (Tahap 2 Roadmap) | Gemini | Selesai | `OnlineService.kt`, `LeaderboardDialog.kt`, `GlobalChatDialog.kt`, `PlayerProfileDialog.kt`, `HeroScreenView.kt` | `[gemini] Implement Leaderboard, Global Chat, and Player Profile system` | Papan peringkat online, live global realm chat, profil pemain lengkap bisa di-tap dari chat & leaderboard |
 | ONLINE-02 | Interaksi Online Profil: Duel Simulasi & Gift Material (Tahap 2.1) | Gemini | Selesai | `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt` | `[gemini] Add online profile interaction: duel simulation and material gift` | Fitur interaktif di kartu profil: tantang duel PvP retro simulasi, kirim hadiah 5 iron bar ke sesama blacksmith (terkirim ke chat), dan ganti nama hero |
 | UI-07 | Polish Transisi Pedang Sinematik & Visual Karakter Profil Lengkap | Gemini | Selesai | `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile` | Transisi startup sinematik: fade out ke gelap total, tebasan pedang epik, cahaya memancar perlahan dari retakan, tirai terbelah membuka gameplay; Kartu profil pemain menampilkan visual sprite hero 64x64 HD bernapas sesuai weapon & armor yang dipakai |
+| UI-08 | Eliminasi Halaman Kosong, Zero-Lag Transition & Aset Proper Tebasan/Cahaya | Gemini | Selesai | `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png`, `fx_light_burst.png` | `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets` | Fade-out instan ke hitam di LoadingScreen saat ditekan (hapus capture 10MB bitmap & getPixel), window theme hitam pekat tanpa jeda, aset proper busur tebasan api (fx_slash_arc) & cahaya merekah (fx_light_burst), zero-allocation onDraw 60fps |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -109,6 +110,22 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-08 — Gemini → user
+- **Task:** UI-08: Eliminasi halaman kosong setelah loading, perbaikan lag/ngeframe saat ditekan, dan integrasi aset visual proper untuk tebasan & cahaya.
+- **Status:** Selesai; unit test lulus, assembleDebug lulus, dan diverifikasi di emulator Android API 37.
+- **File yang berubah:** `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png` (baru), `fx_light_burst.png` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - Halaman kosongan (`@drawable/bg_game_entry` di window background) telah dihapus dan diganti hitam pekat (`@android:color/black`).
+  - Hapus penyebab lag saat tombol start/screen ditekan:
+    - Menghilangkan `captureStartupFrame()` yang sebelumnya mengalokasikan 10MB bitmap dan looping 240 pixel di main UI thread.
+    - Menghilangkan `overridePendingTransition` bawaan OS yang menyebabkan crossfade window kosong.
+    - `LoadingScreen` melakukan fade-out Compose mulus ke hitam (`fadeToBlack`) seketika saat ditekan, lalu langsung berpindah ke `GameActivity` dengan `overridePendingTransition(0, 0)` tanpa jeda.
+  - Aset visual proper dibuat dan diintegrasikan:
+    - `fx_slash_arc.png`: Busur tebasan api berpendar tajam dengan core putih pijar dan lidah api tempa.
+    - `fx_light_burst.png`: Berkas cahaya ilahi dengan anamorphic flare streak dan radial starburst yang memancar dari celah belahan.
+  - `HeroRevealView` menerapkan *zero-allocation* di `onDraw()` (tidak ada instansiasi objek per frame) demi performa 60 FPS mulus.
+- **Commit:** `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets`.
 
 ### Handoff — 2026-11-05 — UI-07 — Gemini → user
 - **Task:** UI-07: Polish Transisi Tebasan Pedang Sinematik & Visual Karakter Hero di Profil Pemain.

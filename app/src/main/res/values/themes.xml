@@ -7,7 +7,7 @@
     <style name="Theme.GearWorks" parent="Base.Theme.GearWorks" />
 
     <style name="Theme.GameActivity" parent="@android:style/Theme.NoTitleBar.Fullscreen">
-        <!-- Scene loading tampil sejak window pertama, bukan hitam polos. -->
-        <item name="android:windowBackground">@drawable/bg_game_entry</item>
+        <!-- Window background hitam pekat agar transisi seamless tanpa jeda/halaman kosong -->
+        <item name="android:windowBackground">@android:color/black</item>
     </style>
 </resources>
