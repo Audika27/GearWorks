@@ -91,6 +91,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-09 | Tebasan pedang broadside autentik bertumpu pada hilt (bukan nyucuk / lempar) | Gemini | Selesai | `HeroRevealView.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hilt bertumpu kokoh pada tangan (hx ~0.05-0.17w, hy ~0.80-0.72h), bilah menyapu busur sabit 110° (-86° ke +24°) sejalan dengan busur fx_slash_arc & cut line |
 | UI-10 | Pertahankan forge sparks sampai tap & difusi halus saat pendinginan | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hapus tanda silang X putih di ujung; difusi halus: spark menyebar bertahap dari ujung ke seluruh bilah selama fase quench (950ms) tanpa tiba-tiba merata |
 | DB-01 | Perapian Database Supabase: Indeks, Anti-Spam, Auto-Pruning, Auto-Sync & Docs | Gemini | Selesai | `supabase/migrations/202611050003_db_optimization_and_maintenance.sql`, `supabase/README.md` | `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation` | Indeks komposit ranking leaderboard & created_at chat; trigger anti-spam 2s; trigger auto-pruning chat 500 pesan; auto-sync cloud save -> leaderboard; tabel player_profiles; realtime publication; panduan resmi Supabase |
+| REALTIME-01 | Realtime Online Presence, Pemisahan Role Admin, Hapus Bot Mock | Gemini | Selesai | `OnlineService.kt`, `OnlineModels.kt`, `GlobalChatDialog.kt`, `LeaderboardDialog.kt`, `PlayerProfileDialog.kt`, `GameActivity.kt`, `supabase/migrations/202611050004_realtime_presence_and_admin_roles.sql` | `[gemini] Implement realtime presence, admin role separation, and remove mock bots` | Tracking pemain online realtime via tabel active_players; audika.tr5@gmail.com terdaftar resmi sebagai ADMIN dengan badge emas di chat, leaderboard & profil; hapus semua bot palsu |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -113,6 +114,21 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — REALTIME-01 — Gemini → user / OpenCode
+- **Task:** REALTIME-01: Realtime Online Presence, Pemisahan Email Admin vs Player, Hapus Mock/Bot Dummy.
+- **Status:** Selesai; migrasi 4 dieksekusi di Supabase; unit test lulus; debug APK terpasang di emulator.
+- **File yang berubah:** `OnlineService.kt`, `OnlineModels.kt`, `GlobalChatDialog.kt`, `LeaderboardDialog.kt`, `PlayerProfileDialog.kt`, `GameActivity.kt`, `OnlineFeaturesTest.kt`, `supabase/migrations/202611050004_realtime_presence_and_admin_roles.sql`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - **Hapus Bot / Mock Dummy:** Seluruh bot dummy di chat dan leaderboard telah dihapus 100%. Data leaderboard dan chat sekarang murni pemain asli dari Supabase.
+  - **Role Admin & Pemisahan:** Email `audika.tr5@gmail.com` resmi terdaftar di tabel `admin_users` dan memiliki role `admin`. Ditampilkan dengan badge emas `👑 [ADMIN]` di Global Chat, Leaderboard, Profil Pemain, dan Active Presence.
+  - **Realtime Online Presence:** Tabel `active_players` di Supabase aktif dengan heartbeat otomatis setiap 25 detik dari `GameActivity`. Dialog "Siapa yang Lagi Main" di Global Chat menampilkan pemain yang sedang aktif beserta lokasinya (Hutan, Mining, Monster, Pabrik).
+  - `.\gradlew.bat test` lulus (BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - APK debug terpasang sukses di emulator.
+- **Commit:** `[gemini] Implement realtime presence, admin role separation, and remove mock bots`.
+
+---
 
 ### Handoff — 2026-11-05 — DB-01 — Gemini → user / OpenCode
 - **Task:** DB-01: Perapian & Optimasi Database Supabase (Indeks Performa, Anti-Spam Rate Limit, Auto-Pruning Chat, Server-Authoritative Leaderboard Auto-Sync, Tabel Profil Sosial & Dokumentasi Lengkap).

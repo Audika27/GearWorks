@@ -447,6 +447,10 @@ class GameActivity : AndroidApplication() {
 
     override fun onResume() {
         super.onResume()
+        OnlineService.startPresenceHeartbeat(
+            sessionProvider = { cloudSession },
+            zoneProvider = { game.activeZone.name }
+        )
         if (::authStore.isInitialized) refreshCloudSessionIfNeeded()
         if (::afkLedger.isInitialized) {
             afkHandler.removeCallbacks(afkTick)
@@ -484,6 +488,7 @@ class GameActivity : AndroidApplication() {
     }
 
     override fun onPause() {
+        OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
         if (::afkLedger.isInitialized) {
             afkLedger.settle(System.currentTimeMillis()).apply()
@@ -494,6 +499,7 @@ class GameActivity : AndroidApplication() {
     }
 
     override fun onDestroy() {
+        OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
         cloudExecutor.shutdownNow()
         panelAnimator?.removeAllListeners()

@@ -1,6 +1,7 @@
 package com.Gearworks.game
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -36,10 +37,7 @@ class OnlineFeaturesTest {
     }
 
     @Test
-    fun chatMessagesCanBeRetrievedAndSent() {
-        val initialMessages = OnlineService.getChatMessages()
-        assertTrue("Chat should have initial community messages", initialMessages.isNotEmpty())
-
+    fun chatMessagesCanBeSentAndRetrieved() {
         val sent = OnlineService.sendChatMessage("Halo realm GearWorks!")
         assertEquals("TestBlacksmith", sent.senderName)
         assertEquals(10, sent.senderLevel)
@@ -47,6 +45,57 @@ class OnlineFeaturesTest {
 
         val updatedMessages = OnlineService.getChatMessages()
         assertTrue("Sent message should appear in chat", updatedMessages.any { it.message == "Halo realm GearWorks!" })
+    }
+
+    @Test
+    fun adminRoleSeparationRecognizesAdminEmail() {
+        assertTrue("audika.tr5@gmail.com should be admin", OnlineService.isAdminEmail("audika.tr5@gmail.com"))
+        assertTrue("Case insensitive check", OnlineService.isAdminEmail("AUDIKA.TR5@GMAIL.COM"))
+        assertFalse("Regular player should not be admin", OnlineService.isAdminEmail("player123@gmail.com"))
+        assertFalse("Null email should not be admin", OnlineService.isAdminEmail(null))
+
+        val adminPlayer = LeaderboardPlayer(
+            id = "admin_id",
+            name = "Audika",
+            level = 28,
+            atk = 59,
+            def = 29,
+            hp = 640,
+            coins = 6308L,
+            weaponName = "Stone Sword",
+            armorName = "Stone Armor",
+            role = "admin"
+        )
+        assertTrue("Admin flag should be true", adminPlayer.isAdmin)
+
+        val regularPlayer = LeaderboardPlayer(
+            id = "p_id",
+            name = "NormalPlayer",
+            level = 5,
+            atk = 15,
+            def = 8,
+            hp = 150,
+            coins = 200L,
+            weaponName = "Wooden Sword",
+            armorName = "Wooden Armor",
+            role = "player"
+        )
+        assertFalse("Regular player isAdmin should be false", regularPlayer.isAdmin)
+    }
+
+    @Test
+    fun activePlayerPresenceModelMaintainsState() {
+        val active = ActivePlayer(
+            id = "act_1",
+            name = "Audika",
+            role = "admin",
+            level = 28,
+            zone = "FOREST",
+            lastSeenMillis = System.currentTimeMillis()
+        )
+        assertEquals("Audika", active.name)
+        assertTrue(active.isAdmin)
+        assertEquals("FOREST", active.zone)
     }
 
     @Test
@@ -83,7 +132,6 @@ class OnlineFeaturesTest {
             hp = 80
         )
 
-        // Player: Level 10, Base ATK 25, Base DEF 15, Max HP 100
         val myDmg = (HeroGameState.totalAtk - weakOpponent.def / 2).coerceAtLeast(2)
         val enemyDmg = (weakOpponent.atk - HeroGameState.totalDef / 2).coerceAtLeast(2)
 
@@ -96,15 +144,19 @@ class OnlineFeaturesTest {
     @Test
     fun sendingGiftDeductsIronBarsAndBroadcastsMessage() {
         HeroGameState.barCount = 15
+        val opponent = LeaderboardPlayer(
+            id = "target",
+            name = "Brynja",
+            level = 10,
+            atk = 25,
+            def = 10,
+            hp = 200
+        )
 
-        // Simulate gift sending
-        assertTrue("Player has enough bars", HeroGameState.barCount >= 5)
         HeroGameState.barCount -= 5
-        assertEquals(10, HeroGameState.barCount)
+        val broadcast = OnlineService.sendChatMessage("🎁 Mengirim 5 Iron Bar untuk Blacksmith ${opponent.name}!")
 
-        val giftBroadcast = "🎁 Mengirim hadiah 5 Iron Bar untuk MasterSmith!"
-        val sent = OnlineService.sendChatMessage(giftBroadcast)
-        assertEquals("TestBlacksmith", sent.senderName)
-        assertTrue(sent.message.contains("5 Iron Bar"))
+        assertEquals(10, HeroGameState.barCount)
+        assertTrue(broadcast.message.contains("Mengirim 5 Iron Bar"))
     }
 }

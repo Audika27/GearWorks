@@ -55,26 +55,27 @@ object PlayerProfileDialog {
             orientation = LinearLayout.VERTICAL
         }
 
-        val rankTitle = when (player.rank) {
-            1 -> "👑 RANK #1 • MASTER OF FORGE"
-            2 -> "🥈 RANK #2 • GRAND BLACKSMITH"
-            3 -> "🥉 RANK #3 • ELITE WEAPONSMITH"
-            in 4..10 -> "⭐ TOP 10 BLACKSMITH (RANK #${player.rank})"
+        val rankTitle = when {
+            player.isAdmin -> "👑 ADMINISTRATOR & GAME CREATOR"
+            player.rank == 1 -> "👑 RANK #1 • MASTER OF FORGE"
+            player.rank == 2 -> "🥈 RANK #2 • GRAND BLACKSMITH"
+            player.rank == 3 -> "🥉 RANK #3 • ELITE WEAPONSMITH"
+            player.rank in 4..10 -> "⭐ TOP 10 BLACKSMITH (RANK #${player.rank})"
             else -> "APPRENTICE BLACKSMITH (RANK #${player.rank})"
         }
 
         val rankTv = TextView(context).apply {
             text = rankTitle
             textSize = 11f
-            setTextColor(Color.rgb(245, 194, 99))
+            setTextColor(if (player.isAdmin) Color.rgb(255, 215, 0) else Color.rgb(245, 194, 99))
             setTypeface(typeface, Typeface.BOLD)
         }
         headerInfo.addView(rankTv)
 
         val nameTv = TextView(context).apply {
-            text = player.name.uppercase()
+            text = if (player.isAdmin) "👑 ${player.name.uppercase()}" else player.name.uppercase()
             textSize = 20f
-            setTextColor(Color.WHITE)
+            setTextColor(if (player.isAdmin) Color.rgb(255, 225, 120) else Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
         }
         headerInfo.addView(nameTv)

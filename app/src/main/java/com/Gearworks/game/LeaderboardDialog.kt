@@ -20,21 +20,21 @@ object LeaderboardDialog {
 
         // Title Header
         val titleTv = TextView(context).apply {
-            text = "\ud83c\udfc6 PAPAN PERINGKAT BLACKSMITH"
+            text = "🏆 PAPAN PERINGKAT BLACKSMITH"
             textSize = 15f
             setTextColor(Color.rgb(245, 194, 99))
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 16)
+            setPadding(0, 0, 0, 10)
         }
         root.addView(titleTv)
 
         val subtitleTv = TextView(context).apply {
-            text = "Peringkat tempa dan kekuatan seluruh blacksmith realm GearWorks. Ketuk pemain untuk melihat profil lengkap."
+            text = "Peringkat tempa dan kekuatan seluruh blacksmith realm GearWorks (Pemain Asli). Ketuk pemain untuk melihat profil."
             textSize = 11f
             setTextColor(Color.rgb(170, 170, 170))
             gravity = Gravity.CENTER
-            setPadding(12, 0, 12, 20)
+            setPadding(12, 0, 12, 16)
         }
         root.addView(subtitleTv)
 
@@ -46,11 +46,17 @@ object LeaderboardDialog {
 
         players.forEach { p ->
             val isCurrentPlayer = p.name.equals(HeroGameState.playerName, ignoreCase = true)
+            val isAdmin = p.isAdmin
+
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setBackgroundColor(
-                    if (isCurrentPlayer) Color.rgb(65, 48, 25) else Color.rgb(35, 30, 28)
+                    when {
+                        isAdmin -> Color.rgb(58, 44, 18) // Gold frame for admin
+                        isCurrentPlayer -> Color.rgb(65, 48, 25)
+                        else -> Color.rgb(35, 30, 28)
+                    }
                 )
                 setPadding(24, 20, 24, 20)
                 layoutParams = LinearLayout.LayoutParams(
@@ -64,9 +70,9 @@ object LeaderboardDialog {
             }
 
             val rankBadge = when (p.rank) {
-                1 -> "\ud83e\udd47 #1"
-                2 -> "\ud83e\udd48 #2"
-                3 -> "\ud83e\udd49 #3"
+                1 -> "🥇 #1"
+                2 -> "🥈 #2"
+                3 -> "🥉 #3"
                 else -> "#${p.rank}"
             }
 
@@ -91,10 +97,23 @@ object LeaderboardDialog {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
+            val displayName = when {
+                isAdmin && isCurrentPlayer -> "👑 [ADMIN] ${p.name.uppercase()} (KAMU)"
+                isAdmin -> "👑 [ADMIN] ${p.name.uppercase()}"
+                isCurrentPlayer -> "${p.name.uppercase()} (KAMU)"
+                else -> p.name.uppercase()
+            }
+
             val nameTv = TextView(context).apply {
-                text = if (isCurrentPlayer) "${p.name.uppercase()} (KAMU)" else p.name.uppercase()
-                textSize = 14f
-                setTextColor(if (isCurrentPlayer) Color.rgb(255, 220, 120) else Color.WHITE)
+                text = displayName
+                textSize = 13f
+                setTextColor(
+                    when {
+                        isAdmin -> Color.rgb(255, 215, 0) // Radiant Gold for Admin
+                        isCurrentPlayer -> Color.rgb(255, 220, 120)
+                        else -> Color.WHITE
+                    }
+                )
                 setTypeface(typeface, Typeface.BOLD)
             }
             nameCol.addView(nameTv)
@@ -110,7 +129,7 @@ object LeaderboardDialog {
             val statsTv = TextView(context).apply {
                 text = "${p.atk} ATK • ${p.def} DEF"
                 textSize = 12f
-                setTextColor(Color.rgb(245, 194, 99))
+                setTextColor(if (isAdmin) Color.rgb(255, 225, 120) else Color.rgb(245, 194, 99))
                 setTypeface(typeface, Typeface.BOLD)
             }
             row.addView(statsTv)
