@@ -320,6 +320,7 @@ object PlayerProfileDialog {
                 if (!animRunning || frames.isEmpty()) return
                 frameIndex = (frameIndex + 1) % frames.size
                 charDisplayImg.setImageBitmap(frames[frameIndex])
+                avatarImg.setImageBitmap(frames[frameIndex])
                 animHandler.postDelayed(this, 135L)
             }
         }

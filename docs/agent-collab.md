@@ -92,6 +92,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-10 | Pertahankan forge sparks sampai tap & difusi halus saat pendinginan | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hapus tanda silang X putih di ujung; difusi halus: spark menyebar bertahap dari ujung ke seluruh bilah selama fase quench (950ms) tanpa tiba-tiba merata |
 | DB-01 | Perapian Database Supabase: Indeks, Anti-Spam, Auto-Pruning, Auto-Sync & Docs | Gemini | Selesai | `supabase/migrations/202611050003_db_optimization_and_maintenance.sql`, `supabase/README.md` | `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation` | Indeks komposit ranking leaderboard & created_at chat; trigger anti-spam 2s; trigger auto-pruning chat 500 pesan; auto-sync cloud save -> leaderboard; tabel player_profiles; realtime publication; panduan resmi Supabase |
 | REALTIME-01 | Realtime Online Presence, Pemisahan Role Admin, Hapus Bot Mock | Gemini | Selesai | `OnlineService.kt`, `OnlineModels.kt`, `GlobalChatDialog.kt`, `LeaderboardDialog.kt`, `PlayerProfileDialog.kt`, `GameActivity.kt`, `supabase/migrations/202611050004_realtime_presence_and_admin_roles.sql` | `[gemini] Implement realtime presence, admin role separation, and remove mock bots` | Tracking pemain online realtime via tabel active_players; audika.tr5@gmail.com terdaftar resmi sebagai ADMIN dengan badge emas di chat, leaderboard & profil; hapus semua bot palsu |
+| UI-11 | Pembersihan Aset Dead/Bloat, Penghalusan Animasi & Proteksi Online Internet Wajib | Gemini | Selesai | `assets/`, `NetworkUtils.kt`, `AndroidManifest.xml`, `LoadingScreen.kt`, `LoginScreen.kt`, `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Clean dead assets, smooth animations, and enforce mandatory online connection` | Hapus 1030+ file duplikat SVG/GIF/ZIP (hemat ~40MB); Animasi tebasan pedang & idle profil dihaluskan; Proteksi internet wajib game online di LoadingScreen & LoginScreen |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -116,6 +117,25 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-11 — Gemini → user / OpenCode
+- **Task:** UI-11: Pembersihan Aset Bloat/Dead, Penghalusan Animasi & Proteksi Koneksi Internet Wajib Game Online.
+- **Status:** Selesai; commit & push siap; 1.039 file dipindahkan ke backup Downloads user (`GearWorks_Aset_Mentah_Backup`).
+- **File yang berubah:**
+  - `app/src/main/assets/`: Dihapus 1.039 file dead/duplikat (889 SVG vektor duplikat, 140 GIF unreferenced, TOOLS.zip, typo JPGs, duplicate AUDIO, unreferenced coin banner), memangkas folder assets dari 89.5MB menjadi 49.2MB (hemat 40.3MB!). Seluruh file dipindahkan ke `C:\Users\VeX\Downloads\GearWorks_Aset_Mentah_Backup\`. Sprite sheet atlas PNG asli dan WAV sound 100% utuh.
+  - `app/src/main/java/com/Gearworks/game/NetworkUtils.kt`: Utility pendeteksi koneksi internet aktif.
+  - `app/src/main/AndroidManifest.xml`: Ditambahkan permission `ACCESS_NETWORK_STATE`.
+  - `app/src/main/java/com/Gearworks/idle/LoadingScreen.kt`: Proteksi online RPG sebelum masuk game (`enterGame()`) dengan modal retro `"⚠️ KONEKSI INTERNET DIBUTUHKAN"` + tombol `"🔄 COBA HUBUNGKAN LAGI"`.
+  - `app/src/main/java/com/Gearworks/idle/LoginScreen.kt`: Proteksi offline pada tombol login/register/guest dengan pesan error jelas.
+  - `app/src/main/java/com/Gearworks/game/HeroRevealView.kt`: Easing tebasan pedang startup dihaluskan dengan multi-stage whip.
+  - `app/src/main/java/com/Gearworks/game/PlayerProfileDialog.kt`: Animasi idle karakter profil hero disinkronkan mulus 135ms pada banner dan avatar.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat test` lulus (24/24 task BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - Terverifikasi langsung di Android Emulator API 37:
+    - Mode Offline: Pop-up modal peringatan internet muncul saat tap untuk memulai game atau tap login/guest.
+    - Mode Online: Game masuk mulus ke `GameActivity`.
+- **Commit:** `[gemini] Clean dead assets, smooth animations, and enforce mandatory online connection`
 
 ### Handoff — 2026-11-05 — REALTIME-01 — Gemini → user / OpenCode
 - **Task:** REALTIME-01: Realtime Online Presence, Pemisahan Email Admin vs Player, Hapus Mock/Bot Dummy.

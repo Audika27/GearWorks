@@ -372,7 +372,20 @@ class HeroRevealView(context: Context) : View(context) {
         // 4 lapis motion trail berkecepatan tinggi yang bertumpu pada tangan swordsman (bukan terbang/ngelempar)
         for (i in 3 downTo 0) {
             val trail = i * 0.055f
-            val fraction = (sweep - trail).coerceIn(0f, 1f)
+            val rawFraction = (sweep - trail).coerceIn(0f, 1f)
+
+            // Kurva dinamis combat slash super-smooth: windup tenang -> tebasan hipersonik kilat -> follow-through tegas
+            val fraction = when {
+                rawFraction <= 0.15f -> 0.08f * (rawFraction / 0.15f) * (rawFraction / 0.15f)
+                rawFraction <= 0.75f -> {
+                    val sub = (rawFraction - 0.15f) / 0.60f
+                    0.08f + 0.80f * (1f - (1f - sub) * (1f - sub) * (1f - sub))
+                }
+                else -> {
+                    val sub = (rawFraction - 0.75f) / 0.25f
+                    0.88f + 0.12f * kotlin.math.sqrt(sub.toDouble()).toFloat()
+                }
+            }
 
             // Posisi hilt (pegangan tangan swordsman): bertumpu kokoh di kiri bawah (lunge stabil)
             val hx = w * (0.05f + 0.12f * fraction)

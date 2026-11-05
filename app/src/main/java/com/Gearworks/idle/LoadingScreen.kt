@@ -2,6 +2,8 @@ package com.gearworks.idle
 import com.Gearworks.game.R
 import com.Gearworks.game.StartupTransition
 import com.Gearworks.game.SupabaseCloud
+import com.Gearworks.game.NetworkUtils
+import androidx.compose.material3.ButtonDefaults
 
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -305,6 +307,8 @@ fun LoadingScreen(
     val loginIn = remember { Animatable(0f) }
     val loginPanelIn = remember { Animatable(0f) }
     val veil = remember { Animatable(1f) }
+    var showOfflineWarning by remember { mutableStateOf(false) }
+    var offlineCheckFailedMsg by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         launch {
@@ -521,6 +525,10 @@ fun LoadingScreen(
     // lalu GameActivity langsung membuka transisi tebasan pedang sinematik tanpa jeda.
     fun enterGame() {
         if (phase == LoadingPhase.STARTING) return
+        if (!NetworkUtils.isOnline(context)) {
+            showOfflineWarning = true
+            return
+        }
         phase = LoadingPhase.STARTING
         scope.launch {
             audioManager.playGameStart(volume = 0.60f)
@@ -543,7 +551,11 @@ fun LoadingScreen(
                 enabled = phase == LoadingPhase.READY_TO_START
             ) {
                 if (phase == LoadingPhase.READY_TO_START) {
-                    enterGame()
+                    if (!NetworkUtils.isOnline(context)) {
+                        showOfflineWarning = true
+                    } else {
+                        enterGame()
+                    }
                 }
             }
     ) {
@@ -1554,6 +1566,80 @@ fun LoadingScreen(
                 .graphicsLayer { alpha = veil.value }
                 .background(InkColor)
         )
+
+        // 10.5. Modal Peringatan Offline (Game Online Wajib Internet)
+        if (showOfflineWarning) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xDD000000))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(0.86f)
+                        .background(Color(0xFF221714), RoundedCornerShape(12.dp))
+                        .border(BorderStroke(2.dp, Color(0xFFE53935)), RoundedCornerShape(12.dp))
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "⚠️",
+                        fontSize = 32.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "KONEKSI INTERNET DIBUTUHKAN",
+                        color = Color(0xFFFF5252),
+                        fontFamily = PixelDisplayFont,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "GearWorks adalah game online RPG. Anda memerlukan koneksi internet aktif (Wi-Fi atau Data Seluler) untuk masuk ke realm dan sinkronisasi petualangan.",
+                        color = Color(0xFFE0D8D0),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
+                    )
+                    if (offlineCheckFailedMsg.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = offlineCheckFailedMsg,
+                            color = Color(0xFFFFB74D),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            if (NetworkUtils.isOnline(context)) {
+                                showOfflineWarning = false
+                                offlineCheckFailedMsg = ""
+                                if (phase == LoadingPhase.READY_TO_START) {
+                                    enterGame()
+                                }
+                            } else {
+                                offlineCheckFailedMsg = "Masih belum terhubung. Pastikan Wi-Fi atau Data aktif!"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD8A548)),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "🔄 COBA HUBUNGKAN LAGI",
+                            color = Color(0xFF1A0E05),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
 
         // 11. Fade-out ke hitam pekat seketika saat ditekan (Zero-lag, 60fps)
         if (fadeToBlack.value > 0.001f) {
