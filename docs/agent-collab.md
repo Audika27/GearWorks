@@ -101,6 +101,8 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
 | ID | Task | Suggested owner | Prioritas | Catatan |
 |---|---|---|---|---|
+| STORY-01 | Tahap 3: Story & Alur Tujuan Pemain (Story Questline, Kakek Smith NPC Dialog & HUD Tracker) | Gemini | Tinggi | Rencana slide kelompok 6; spesifikasi lengkap di `docs/roadmap-tahap-3-4.md`; siap dieksekusi besok |
+| MERCHANT-01 | Tahap 4: Toko Merchant Keliling (Beli material mentah, jual batangan & gear lama, daily deals) | Gemini | Tinggi | Rencana slide kelompok 6; spesifikasi lengkap di `docs/roadmap-tahap-3-4.md`; siap dieksekusi besok |
 | ECO-01 | (Selesai di Task Board) | Gemini | Selesai | FORGE LV6+ menghasilkan gold |
 | ECO-02 | (Selesai di Task Board) | Gemini | Selesai | SAW menghasilkan wood pasif |
 | ECO-03 | (Selesai di Task Board) | Gemini | Selesai | Debug coin diganti hint gameplay |
