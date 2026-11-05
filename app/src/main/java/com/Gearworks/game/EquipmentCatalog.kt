@@ -1,10 +1,15 @@
 package com.Gearworks.game
 
-enum class EquipmentTier(val suffix: String, val power: Int, val swingDuration: Float = 0.90f) {
-    WOOD("KAYU", 1, 0.90f),
-    STONE("BATU", 2, 0.75f),
-    IRON("IRON", 3, 0.60f),
-    GOLD("GOLD", 4, 0.50f);
+enum class EquipmentTier(
+    val suffix: String,
+    val power: Int,
+    val swingDuration: Float = 0.90f,
+    val miningSwingDuration: Float = 0.75f
+) {
+    WOOD("KAYU", 1, 0.90f, 0.75f),
+    STONE("BATU", 2, 0.75f, 0.62f),
+    IRON("IRON", 3, 0.60f, 0.50f),
+    GOLD("GOLD", 4, 0.50f, 0.40f);
     companion object {
         fun of(id: String?): EquipmentTier {
             val value = id.orEmpty().lowercase()

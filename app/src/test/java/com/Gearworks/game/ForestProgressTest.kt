@@ -48,4 +48,21 @@ class ForestProgressTest {
         HeroGameState.equippedAxe = EquipmentItem("axe_gold", "Kapak Emas", 4, "Desc", "kapak_emas.png", tab = HeroTab.AXE)
         assertEquals(0.50f, HeroController.currentSwingSeconds(), 0.001f)
     }
+
+    @Test fun pickaxeSpeedVariesByEquipmentTier() {
+        HeroGameState.equippedPickaxe = null
+        assertEquals(0.75f, MiningZoneManager.currentMiningSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedPickaxe = EquipmentItem("pickaxe_kayu", "Beliung Kayu", 1, "Desc", "pickaxe_kayu.png", tab = HeroTab.PICKAXE)
+        assertEquals(0.75f, MiningZoneManager.currentMiningSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedPickaxe = EquipmentItem("pickaxe_stone", "Beliung Batu", 2, "Desc", "pickaxe_batu.png", tab = HeroTab.PICKAXE)
+        assertEquals(0.62f, MiningZoneManager.currentMiningSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedPickaxe = EquipmentItem("pickaxe_besi", "Beliung Besi", 3, "Desc", "pickaxe_besi.png", tab = HeroTab.PICKAXE)
+        assertEquals(0.50f, MiningZoneManager.currentMiningSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedPickaxe = EquipmentItem("pickaxe_gold", "Beliung Emas", 4, "Desc", "pickaxe_emas.png", tab = HeroTab.PICKAXE)
+        assertEquals(0.40f, MiningZoneManager.currentMiningSwingSeconds(), 0.001f)
+    }
 }
