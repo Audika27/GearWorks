@@ -90,6 +90,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-08 | Eliminasi Halaman Kosong, Zero-Lag Transition & Aset Proper Tebasan/Cahaya | Gemini | Selesai | `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png`, `fx_light_burst.png` | `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets` | Fade-out instan ke hitam di LoadingScreen saat ditekan (hapus capture 10MB bitmap & getPixel), window theme hitam pekat tanpa jeda, aset proper busur tebasan api (fx_slash_arc) & cahaya merekah (fx_light_burst), zero-allocation onDraw 60fps |
 | UI-09 | Tebasan pedang broadside autentik bertumpu pada hilt (bukan nyucuk / lempar) | Gemini | Selesai | `HeroRevealView.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hilt bertumpu kokoh pada tangan (hx ~0.05-0.17w, hy ~0.80-0.72h), bilah menyapu busur sabit 110° (-86° ke +24°) sejalan dengan busur fx_slash_arc & cut line |
 | UI-10 | Pertahankan forge sparks sampai tap & difusi halus saat pendinginan | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hapus tanda silang X putih di ujung; difusi halus: spark menyebar bertahap dari ujung ke seluruh bilah selama fase quench (950ms) tanpa tiba-tiba merata |
+| DB-01 | Perapian Database Supabase: Indeks, Anti-Spam, Auto-Pruning, Auto-Sync & Docs | Gemini | Selesai | `supabase/migrations/202611050003_db_optimization_and_maintenance.sql`, `supabase/README.md` | `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation` | Indeks komposit ranking leaderboard & created_at chat; trigger anti-spam 2s; trigger auto-pruning chat 500 pesan; auto-sync cloud save -> leaderboard; tabel player_profiles; realtime publication; panduan resmi Supabase |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -112,6 +113,22 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — DB-01 — Gemini → user / OpenCode
+- **Task:** DB-01: Perapian & Optimasi Database Supabase (Indeks Performa, Anti-Spam Rate Limit, Auto-Pruning Chat, Server-Authoritative Leaderboard Auto-Sync, Tabel Profil Sosial & Dokumentasi Lengkap).
+- **Status:** Selesai; migrasi PostgreSQL 15+ siap dijalankan di Supabase SQL Editor; unit test lulus; dokumentasi lengkap di `supabase/README.md`.
+- **File yang berubah:** `supabase/migrations/202611050003_db_optimization_and_maintenance.sql` (baru), `supabase/README.md` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - **Indeks Komposit B-Tree:** Menambahkan `idx_leaderboard_ranking` (`level desc, total_atk desc, total_def desc`) dan `idx_chat_messages_created_at_desc` sehingga kueri peringkat dan pesan chat instan tanpa table scan.
+  - **Chat Anti-Spam Trigger:** Trigger `trg_chat_rate_limit` pada `chat_messages` memastikan jeda minimal 2 detik per pengirim untuk mencegah flood/botting.
+  - **Auto-Pruning Anti-Bloat:** Trigger `trg_prune_chat_messages` otomatis memangkas chat lama jika total melebihi 600 baris (menyisakan 500 pesan teranyar), menjaga database gratis tetap di bawah kuota 500 MB.
+  - **Server-Authoritative Sync Save ke Leaderboard:** Trigger `trg_sync_leaderboard` otomatis mengekstrak stats dari `player_cloud_saves` snapshot dan meng-upsert ke `leaderboard` tanpa memerlukan duplicate HTTP request dari client.
+  - **Tabel `player_profiles`:** Menyimpan metrik interaksi sosial seperti duel won/total, gift material, dan gelar blacksmith.
+  - **Realtime:** Mendaftarkan `chat_messages` ke publikasi `supabase_realtime`.
+  - **Panduan Supabase:** `supabase/README.md` menyajikan instruksi langkah-demi-langkah copy-paste ke SQL Editor dashboard Supabase.
+- **Commit:** `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-09 & UI-10 Refinement — Gemini → user / OpenCode
 - **Task:** Refinement UI-09 (Tebasan pedang bertumpu pada hilt wielder / tidak "ngelempar") & UI-10 (Difusi bertahap spark saat proses pendinginan / tidak "tiba-tiba merata").
