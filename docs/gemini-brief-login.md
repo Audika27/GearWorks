@@ -106,6 +106,15 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 .\gradlew.bat assembleDebug
 ```
 
+Kalau setelah edit muncul error aneh seperti `Unresolved reference 'LoadingScreen'` atau
+`'SplashScreen'`, jalankan clean build:
+
+```powershell
+.\gradlew.bat clean test assembleDebug
+```
+
+Ini pernah terjadi karena incremental cache Kotlin korup, bukan karena file hilang.
+
 ## 7. Format laporan balik
 
 ```md
