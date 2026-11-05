@@ -356,7 +356,6 @@ class MiningZoneManager(private val game: GearWorksGame) {
                                 icon = dropIcon
                             )
                         )
-                        HeroGameState.coins += 1
                     }
                 } else if (progress > 0.76f) {
                     hasDealtDamageThisSwing = false
