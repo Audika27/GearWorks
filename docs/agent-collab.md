@@ -1,0 +1,126 @@
+# Agent Collaboration Board — GearWorks
+
+Dokumen hidup untuk koordinasi antar-agent. **Update file ini setiap mulai/selesai task.**
+
+- Repo: `C:\Users\VeX\Documents\AndroidStudioProjects\GearWorks`
+- Branch: `feature/asset-assembly`
+- OpenCode: logic / system / save / AFK / cloud / test
+- Gemini (Antigravity): visual / UI / animasi / aset
+- Aturan lengkap: lihat `AGENTS.md`
+
+---
+
+## Cara pakai
+
+1. Buka folder project yang sama di Antigravity dan OpenCode.
+2. Antigravity otomatis memuat `AGENTS.md` dari root workspace. Tetap minta Gemini membaca file ini (`docs/agent-collab.md`) sebelum mulai.
+3. Ambil satu task dari **Backlog** atau dari user. Satu task = satu owner.
+4. **Claim file** di tabel *Active claims* sebelum menulis.
+5. Kerjakan task, jalankan test/build.
+6. Update tabel task, handoff log, dan commit dengan prefix owner.
+7. Lepas claim setelah selesai.
+
+Contoh claim:
+
+```md
+| `FactoryScreenView.kt` | Gemini | Rapikan layout CRAFT | 2026-11-05 15:00 | Aktif |
+```
+
+### Prompt awal untuk Gemini (Antigravity)
+
+Salin ke sesi Antigravity sebelum mulai:
+
+> Baca `AGENTS.md` dan `docs/agent-collab.md`. Ikuti pembagian ownership: kamu fokus visual/UI/animasi/aset; logic, save, AFK, cloud, dan test milik OpenCode. Sebelum mengedit, claim file di tabel *Active claims*. Jangan menyentuh file yang sedang di-claim agent lain. Setelah selesai, update board dan commit dengan prefix `[gemini]`.
+
+### Format request lintas-lane
+
+Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di bawah ini:
+
+```md
+### Request — <tanggal> — <dari> → <ke>
+- File:
+- Perubahan yang dibutuhkan:
+- Alasan:
+- Prioritas:
+```
+
+---
+
+## Active claims
+
+| File | Owner | Task | Mulai | Status |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+> Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
+
+---
+
+## Task board
+
+| ID | Task | Owner | Status | File utama | Commit | Catatan |
+|---|---|---|---|---|---|---|
+| SETUP-01 | Setup aturan kolaborasi + ownership | OpenCode | Selesai | `AGENTS.md`, `docs/agent-collab.md` | `[opencode] Add agent collaboration rules and board` | Baseline test & build lulus |
+
+Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
+
+---
+
+## Backlog / kandidat task
+
+| ID | Task | Suggested owner | Prioritas | Catatan |
+|---|---|---|---|---|
+| ECO-01 | Implementasi sumber gold setelah FORGE LV6 | OpenCode | Tinggi | `completeCycle()` sekarang hanya ore → bar |
+| ECO-02 | Produksi pasif wood/stone (SAW) atau hapus klaim di README | OpenCode | Sedang | Selaraskan kode vs dokumen |
+| ECO-03 | Hapus/ubah tombol coin (+) debug | OpenCode + Gemini | Sedang | Saat ini +10 coin gratis |
+| UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
+| CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
+| DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
+| ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
+
+Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
+
+---
+
+## Handoff log
+
+### Handoff — 2026-11-05 — Setup awal
+- **Dari:** OpenCode
+- **Ke:** Gemini / user
+- **Task:** Menyiapkan aturan kolaborasi dan pembagian file.
+- **Status:** Selesai, menunggu review user.
+- **File yang berubah:** `AGENTS.md`, `docs/agent-collab.md` (baru).
+- **Yang sudah dicek:** Struktur project, modul utama, test yang tersedia; `.\gradlew.bat test` dan `.\gradlew.bat assembleDebug` lulus.
+- **Yang belum / risiko:** Belum ada task fitur yang dikerjakan.
+- **Commit:** `[opencode] Add agent collaboration rules and board`.
+
+---
+
+## Build baseline
+
+| Tanggal | Command | Hasil | Catatan |
+|---|---|---|---|
+| 2026-11-05 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 15s | `JAVA_HOME` di-set ke `C:\Program Files\Android\Android Studio\jbr` |
+| 2026-11-05 | `.\gradlew.bat assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 10s | APK debug berhasil dibuat |
+
+---
+
+## Requests
+
+| Tanggal | Dari | Ke | File | Perubahan | Status |
+|---|---|---|---|---|---|
+| — | — | — | — | — | — |
+
+---
+
+## Protokol konflik
+
+Kalau dua agent tidak sengaja menyentuh file yang sama:
+
+1. **Stop.** Jangan overwrite atau revert.
+2. Cek `git status` dan `git diff` untuk melihat perubahan masing-masing.
+3. Tulis di handoff log siapa mengerjakan apa.
+4. User memutuskan versi mana yang dipakai, atau minta satu agent merge manual.
+5. Setelah selesai, update *Active claims* dan *Task board*.
+
+Prinsip utama: **lebih baik menunggu daripada menimpa pekerjaan agent lain.**
