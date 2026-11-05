@@ -938,6 +938,34 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             rotation
         )
 
+        // Chopping progress / tree HP bar (Figma-polished pixel bar)
+        val isTargeted = (game.heroController.currentTarget == tree && world.hero.state == HeroState.CHOPPING)
+        val isDamaged = tree.isStanding && !tree.isFalling && tree.hp < tree.maxHp
+        if (tree.isStanding && !tree.isFalling && (isTargeted || isDamaged)) {
+            val barW = 120f
+            val barH = 14f
+            val barX = x - barW / 2f
+            val barY = y - treeH - 14f - floatOffset
+
+            // Dark border & background
+            fillRect(0.08f, 0.06f, 0.05f, 0.90f, barX - 3f, barY - 3f, barW + 6f, barH + 6f)
+            fillRect(0.18f, 0.12f, 0.10f, 0.90f, barX, barY, barW, barH)
+
+            // Health bar fill
+            val hpRatio = (tree.hp.toFloat() / tree.maxHp.toFloat()).coerceIn(0f, 1f)
+            val fillW = barW * hpRatio
+            val (fillR, fillG, fillB) = when {
+                hpRatio > 0.50f -> Triple(0.28f, 0.78f, 0.29f) // Vibrant Forest Green
+                hpRatio > 0.25f -> Triple(0.92f, 0.65f, 0.18f) // Amber
+                else -> Triple(0.88f, 0.22f, 0.20f)           // Red
+            }
+            fillRect(fillR, fillG, fillB, 1f, barX, barY, fillW, barH)
+            // Gloss highlight
+            fillRect(1f, 1f, 1f, 0.35f, barX, barY, fillW, 3f)
+
+            // Hit count indicator ("HP/MaxHP")
+            drawCenteredText("${tree.hp}/${tree.maxHp}", x, barY - 14f, 0.48f, 1f, 1f, 0.92f, 1f)
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -955,8 +983,9 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         }
 
         if (frames.size > 0) {
+            val swingSec = HeroController.currentSwingSeconds()
             val swingProgress = if (hero.state == HeroState.CHOPPING) {
-                (hero.animTime % HeroController.SWING_SECONDS) / HeroController.SWING_SECONDS
+                (hero.animTime % swingSec) / swingSec
             } else 0f
 
             val frameIndex = when (hero.state) {

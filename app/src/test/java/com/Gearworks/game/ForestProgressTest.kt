@@ -31,4 +31,21 @@ class ForestProgressTest {
         val restored = ForestWorld(); saved.restore(restored, HeroController(restored))
         assertEquals(saved.trees, ForestProgress.capture(restored, HeroController(restored)).trees)
     }
+
+    @Test fun axeSpeedVariesByEquipmentTier() {
+        HeroGameState.equippedAxe = null
+        assertEquals(0.90f, HeroController.currentSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedAxe = EquipmentItem("axe_kayu", "Kapak Kayu", 1, "Desc", "kapak_kayu.png", tab = HeroTab.AXE)
+        assertEquals(0.90f, HeroController.currentSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedAxe = EquipmentItem("axe_stone", "Kapak Batu", 2, "Desc", "kapak_batu.png", tab = HeroTab.AXE)
+        assertEquals(0.75f, HeroController.currentSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedAxe = EquipmentItem("axe_besi", "Kapak Besi", 3, "Desc", "kapak_besi.png", tab = HeroTab.AXE)
+        assertEquals(0.60f, HeroController.currentSwingSeconds(), 0.001f)
+
+        HeroGameState.equippedAxe = EquipmentItem("axe_gold", "Kapak Emas", 4, "Desc", "kapak_emas.png", tab = HeroTab.AXE)
+        assertEquals(0.50f, HeroController.currentSwingSeconds(), 0.001f)
+    }
 }
