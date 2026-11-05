@@ -657,20 +657,22 @@ fun SwordForgeIndicator(
             }
         }
 
-        // 6. Flying pixel sparks erupting from the active heat front and continuing through READY until tap
+        // 6. Flying pixel sparks: bertahap menyebar merata (smooth diffusion) saat pendinginan hingga READY
         if (!starting && p > 0.01f) {
             val clock = forgeClock.value
+            // Difusi halus: saat tempa selesai (p >= 0.98), spark menyebar mulus dari ujung ke seluruh bilah seiring quench & cooling
+            val spreadProgress = if (ready) 1f else (if (p >= 0.98f) cooled else 0f)
             val sparkBoost = if (ready) 1f else (1f + 0.45f * climax)
             sparks.forEach { spark ->
                 val life = (clock + spark.phase) % 1f
                 val fade = sin(PI * life).toFloat().coerceIn(0f, 1f)
                 if (fade > 0.02f) {
-                    val origin = if (ready) {
-                        // Emitter along the finished blade so sparks crackle organically along the entire masterwork sword
-                        val bladeT = 0.15f + 0.78f * ((spark.phase * 3.7f) % 1f)
+                    val targetBladeT = 0.12f + 0.82f * ((spark.phase * 3.7f) % 1f)
+                    val currentBladeT = 1.0f + (targetBladeT - 1.0f) * spreadProgress
+                    val origin = if (spreadProgress > 0.001f) {
                         Offset(
-                            base.x + (tip.x - base.x) * bladeT,
-                            base.y + (tip.y - base.y) * bladeT
+                            base.x + (tip.x - base.x) * currentBladeT,
+                            base.y + (tip.y - base.y) * currentBladeT
                         )
                     } else {
                         front

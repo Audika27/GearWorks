@@ -88,8 +88,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ONLINE-02 | Interaksi Online Profil: Duel Simulasi & Gift Material (Tahap 2.1) | Gemini | Selesai | `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt` | `[gemini] Add online profile interaction: duel simulation and material gift` | Fitur interaktif di kartu profil: tantang duel PvP retro simulasi, kirim hadiah 5 iron bar ke sesama blacksmith (terkirim ke chat), dan ganti nama hero |
 | UI-07 | Polish Transisi Pedang Sinematik & Visual Karakter Profil Lengkap | Gemini | Selesai | `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile` | Transisi startup sinematik: fade out ke gelap total, tebasan pedang epik, cahaya memancar perlahan dari retakan, tirai terbelah membuka gameplay; Kartu profil pemain menampilkan visual sprite hero 64x64 HD bernapas sesuai weapon & armor yang dipakai |
 | UI-08 | Eliminasi Halaman Kosong, Zero-Lag Transition & Aset Proper Tebasan/Cahaya | Gemini | Selesai | `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png`, `fx_light_burst.png` | `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets` | Fade-out instan ke hitam di LoadingScreen saat ditekan (hapus capture 10MB bitmap & getPixel), window theme hitam pekat tanpa jeda, aset proper busur tebasan api (fx_slash_arc) & cahaya merekah (fx_light_burst), zero-allocation onDraw 60fps |
-| UI-09 | Tebasan pedang broadside autentik ("layak nebas", bukan nyucuk) | Gemini | Selesai | `HeroRevealView.kt` | `[gemini] Make sword slash swing broadside and keep loading sparks until tap` | Rotasi ayunan angular 120° (dari -84° windup ke +36° follow-through), draw cut dari tengah ke ujung, 5 ghost trail, scale 0.85x |
-| UI-10 | Pertahankan forge sparks sampai tap & hapus tanda silang X putih | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Make sword slash swing broadside and keep loading sparks until tap` | Hapus star cross di ujung pedang, sparks tetap loop di READY_TO_START di sepanjang bilah sampai tap |
+| UI-09 | Tebasan pedang broadside autentik bertumpu pada hilt (bukan nyucuk / lempar) | Gemini | Selesai | `HeroRevealView.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hilt bertumpu kokoh pada tangan (hx ~0.05-0.17w, hy ~0.80-0.72h), bilah menyapu busur sabit 110° (-86° ke +24°) sejalan dengan busur fx_slash_arc & cut line |
+| UI-10 | Pertahankan forge sparks sampai tap & difusi halus saat pendinginan | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hapus tanda silang X putih di ujung; difusi halus: spark menyebar bertahap dari ujung ke seluruh bilah selama fase quench (950ms) tanpa tiba-tiba merata |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -112,6 +112,19 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-09 & UI-10 Refinement — Gemini → user / OpenCode
+- **Task:** Refinement UI-09 (Tebasan pedang bertumpu pada hilt wielder / tidak "ngelempar") & UI-10 (Difusi bertahap spark saat proses pendinginan / tidak "tiba-tiba merata").
+- **Status:** Selesai; terverifikasi di emulator, render frame-by-frame Python Canvas, test & build lulus.
+- **File yang berubah:** `HeroRevealView.kt`, `SwordForgeIndicator.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `SwordForgeIndicator.kt`: Difusi spark dihubungkan dengan progress pendinginan `cooled` (950ms). Spark tidak lagi berpindah instan saat `ready = true`, melainkan mengalir menyebar secara gradual dari ujung bilah (front `1.0`) mundur menyelimuti seluruh badan pedang (`targetBladeT = 0.12f..0.94f`) secara organik.
+  - `HeroRevealView.kt`: Menghilangkan translasi seluruh pedang melintasi layar yang membuatnya terlihat seperti proyektil/bumerang terlempar. Grip/hilt pedang kini berjangkar kokoh di tangan pesilat/swordsman di area kiri-bawah (`hx = 0.05..0.17w`, `hy = 0.80..0.72h`), sementara bilah pedang masif ($1.55\times$ lebar layar) menyapu busur sabit lethal $110^\circ$ (dari windup $-86^\circ$ ke follow-through $+24^\circ$) berkesesuaian presisi dengan busur api `fx_slash_arc` dan garis retakan `cutPath`.
+  - `.\gradlew.bat test` lulus (BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+- **Commit:** `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-09 & UI-10 — Gemini → user / OpenCode
 - **Task:** UI-09 (Tebasan pedang broadside "layak nebas") & UI-10 (Forge sparks loop sampai tap + hapus tanda X putih).

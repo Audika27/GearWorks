@@ -66,9 +66,9 @@ class HeroRevealView(context: Context) : View(context) {
     private val burstMatrix = Matrix()
     private val density = resources.displayMetrics.density
 
-    // Titik tebasan retakan logam diagonal yang natural
-    private val cutX = floatArrayOf(-0.08f, 0.10f, 0.24f, 0.40f, 0.56f, 0.72f, 0.88f, 1.08f)
-    private val cutY = floatArrayOf(0.70f, 0.66f, 0.69f, 0.60f, 0.63f, 0.53f, 0.56f, 0.47f)
+    // Titik tebasan retakan busur sabit (crescent arc) membelah kegelapan dari kiri-atas ke kanan-bawah
+    private val cutX = floatArrayOf(-0.05f, 0.12f, 0.32f, 0.54f, 0.76f, 0.94f, 1.08f)
+    private val cutY = floatArrayOf(0.38f, 0.33f, 0.36f, 0.45f, 0.58f, 0.72f, 0.86f)
     private val sparks = createSparks()
 
     private var progress = 0f
@@ -250,15 +250,15 @@ class HeroRevealView(context: Context) : View(context) {
         if (alpha <= 5) return
 
         arcPaint.alpha = alpha
-        val targetW = w * 1.15f
+        val targetW = w * 1.50f
         val scale = targetW / bitmap.width
-        val cx = w * 0.50f
-        val cy = cutYAt(0.50f) * h
+        val cx = w * 0.52f
+        val cy = h * 0.54f
 
         arcMatrix.reset()
         arcMatrix.postTranslate(-bitmap.width * 0.5f, -bitmap.height * 0.5f)
-        arcMatrix.postRotate(-22f)
-        arcMatrix.postScale(scale, scale * (0.85f + 0.35f * arcProgress))
+        arcMatrix.postRotate(24f)
+        arcMatrix.postScale(scale, scale * (0.90f + 0.30f * arcProgress))
         arcMatrix.postTranslate(cx, cy)
 
         canvas.drawBitmap(bitmap, arcMatrix, arcPaint)
@@ -363,40 +363,39 @@ class HeroRevealView(context: Context) : View(context) {
         if (sweep <= 0f || sweep >= 1f) return
 
         val alpha = (sin(PI.toFloat() * sweep).coerceAtLeast(0.18f) * 255f).toInt()
-        val scale = (w * 0.85f) / bitmap.width
+        val targetBladeLen = w * 1.55f
+        val scale = targetBladeLen / 686.0f
 
-        // 5 lapis ghost after-image motion trail yang menebas lebar (broadside sweep, bukan nyucuk/menusuk)
-        for (i in 4 downTo 0) {
-            val trail = i * 0.024f
+        val hiltU = 140f / bitmap.width.toFloat()
+        val hiltV = 520f / bitmap.height.toFloat()
+
+        // 4 lapis motion trail berkecepatan tinggi yang bertumpu pada tangan swordsman (bukan terbang/ngelempar)
+        for (i in 3 downTo 0) {
+            val trail = i * 0.055f
             val fraction = (sweep - trail).coerceIn(0f, 1f)
-            val contact = pointAt(fraction, w, h)
 
-            // Dynamic draw cut: kontak bilah bergeser dari badan tengah ke ujung saat menebas
-            val bladeT = 0.42f + 0.46f * fraction
-            val pivotU = 0.18f + 0.785f * bladeT
-            val pivotV = 0.82f - 0.775f * bladeT
+            // Posisi hilt (pegangan tangan swordsman): bertumpu kokoh di kiri bawah (lunge stabil)
+            val hx = w * (0.05f + 0.12f * fraction)
+            val hy = h * (0.80f - 0.08f * fraction)
 
-            // Rotasi ayunan tebasan autentik: dari sudut siap tebas (-84°) menyapu turun ke follow-through (+36°)
-            val swingAngle = -84f + 120f * fraction
-            val rotDeg = swingAngle + 45.0f
+            // Rotasi ayunan tebasan autentik dari sudut siap tebas (-86°) menyapu turun ke follow-through (+24°)
+            val swingAngle = -86f + 110f * fraction
+            val rotDeg = swingAngle + 45.6f
 
             val layerAlpha = when (i) {
                 0 -> alpha
-                1 -> (alpha * 0.52f).toInt()
-                2 -> (alpha * 0.28f).toInt()
-                3 -> (alpha * 0.14f).toInt()
-                else -> (alpha * 0.06f).toInt()
+                1 -> (alpha * 0.55f).toInt()
+                2 -> (alpha * 0.30f).toInt()
+                else -> (alpha * 0.14f).toInt()
             }
             if (layerAlpha <= 0) continue
 
             swordPaint.alpha = layerAlpha
             canvas.save()
-            canvas.translate(contact.first, contact.second)
+            canvas.translate(hx, hy)
             canvas.rotate(rotDeg)
-            val layerScaleX = if (i > 0) scale * (1f + i * 0.04f) else scale
-            val layerScaleY = scale
-            canvas.scale(layerScaleX, layerScaleY)
-            canvas.translate(-bitmap.width * pivotU, -bitmap.height * pivotV)
+            canvas.scale(scale, scale)
+            canvas.translate(-bitmap.width * hiltU, -bitmap.height * hiltV)
             canvas.drawBitmap(bitmap, 0f, 0f, swordPaint)
             canvas.restore()
         }
