@@ -78,6 +78,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-02 | Polish visual LoginScreen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish LoginScreen with forge blacksmith theme` | Visual forge polish, ember animation, test & build pass |
 | UI-03 | Ganti icon tombol guest dengan aset sword | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Replace guest button icon with sword drawable` | Ganti unicode ⚔ yang ter-render 'X' di device dengan R.drawable.sword, build & test lulus |
 | UI-04 | Polish visual form login overlay di loading screen | Gemini | Selesai | `app/src/main/java/com/Gearworks/idle/LoginScreen.kt` | `[gemini] Polish login overlay on loading screen` | Mode embedded dipadatkan, card slate 95% opacity, responsif keyboard, clean test assembleDebug lulus |
+| UI-05 | Polish entrance login, transisi masuk game, dan volume BGM | OpenCode | Selesai | `LoadingScreen.kt`, `HeroRevealView.kt`, `ForgeAudioManager.kt`, `themes.xml`, `bg_game_entry.jpg` | `[opencode] Polish startup transition and BGM` | Panel login slide/fade/scale; window background scene loading; BGM 0.42 -> 0.85; terverifikasi di Infinix X6850 |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -100,6 +101,26 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-05 — OpenCode → user
+- **Task:** Polish entrance form login, hilangkan black screen saat masuk game, dan naikkan volume BGM.
+- **Status:** Selesai; clean test, assembleDebug, dan verifikasi di HP fisik lulus.
+- **File yang berubah:** `LoadingScreen.kt`, `HeroRevealView.kt`, `ForgeAudioManager.kt`, `themes.xml`, `drawable-nodpi/bg_game_entry.jpg`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - Form login masuk dengan scrim fade + panel slide 72dp dari bawah + fade + scale 0.94 -> 1.0; screenshot transisi menangkap panel masih setengah jalan naik.
+  - `enterGame()` tidak lagi menutup scene dengan veil hitam; scene loading tetap terlihat sampai window `GameActivity` menggantikannya.
+  - `Theme.GameActivity` memakai `@drawable/bg_game_entry` (scene loading ringan) sebagai window background, bukan `@android:color/black`.
+  - `HeroRevealView` memakai backdrop + logo yang sama, lalu circular reveal 900ms dari posisi hero.
+  - `BGM_VOLUME` master naik dari `0.42f` ke `0.85f`; fade BGM memakai konstanta yang sama.
+  - Build `.\gradlew.bat clean test assembleDebug` lulus (BUILD SUCCESSFUL in 23s).
+- **Verifikasi HP fisik Infinix X6850 (Android API 37):**
+  - Fresh install + clear data: loading -> form login overlay; screenshot f005 menangkap animasi entrance.
+  - Tap `MAIN SEBAGAI GUEST`: langsung `GameActivity`; urutan frame login -> backdrop loading + logo -> circular reveal -> game, tanpa frame hitam.
+  - Restore save guest level 28: restart menampilkan `TAP ANYWHERE TO START`; tap membuka game dengan coin 6816 dan progres lama utuh.
+- **Yang belum / risiko:** Volume BGM belum diukur secara objektif (hanya konstanta + build); tolong cek langsung di speaker HP. Login/daftar dengan akun Supabase asli masih belum diuji.
+- **Commit:** `[opencode] Polish startup transition and BGM`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-04 — Gemini → OpenCode / user
 - **Task:** Polish visual form login overlay di loading screen (UI-04).
@@ -221,6 +242,8 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 28s | UI-04: Polish visual form login overlay di loading screen |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 1s (up-to-date) | Review OpenCode UI-04; APK diverifikasi ulang di emulator API 37 |
 | 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | UI-04: overlay final muat satu layar, validasi kosong, guest langsung game, remember guest, tap start tanpa crash |
+| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 23s | UI-05: entrance login, transisi masuk game, BGM 0.85 |
+| 2026-11-05 | HP fisik Infinix X6850 (API 37) | **Lulus** | UI-05: entrance login terlihat, guest langsung game tanpa frame hitam, save level 28 tetap utuh setelah restore |
 
 ---
 

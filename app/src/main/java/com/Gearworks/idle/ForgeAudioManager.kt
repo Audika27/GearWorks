@@ -16,6 +16,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "ForgeAudio"
 
+// Master BGM gain. 0.85 keeps the theme audible on phone speakers while SFX still cut through.
+private const val BGM_VOLUME = 0.85f
+
 class ForgeAudioManager(context: Context) {
 
     private val appContext: Context = context.applicationContext
@@ -108,8 +111,8 @@ class ForgeAudioManager(context: Context) {
                 }
 
                 mp.isLooping = true
-                // Master BGM volume: 0.42f (leaves ample headroom for SFX mix without DAC clipping)
-                mp.setVolume(0.42f, 0.42f)
+                // Master BGM volume dinaikkan supaya tema tempa terdengar jelas di speaker HP.
+                mp.setVolume(BGM_VOLUME, BGM_VOLUME)
 
                 mp.setOnErrorListener { player, what, extra ->
                     Log.w(TAG, "MediaPlayer error: what=$what extra=$extra. Resetting player.")
@@ -133,7 +136,7 @@ class ForgeAudioManager(context: Context) {
                         if (startPositionMs > 0) {
                             mp.seekTo(startPositionMs)
                         }
-                        mp.setVolume(0.42f, 0.42f)
+                        mp.setVolume(BGM_VOLUME, BGM_VOLUME)
                         mp.start()
                     }
                 }
@@ -168,7 +171,7 @@ class ForgeAudioManager(context: Context) {
         fadeJob = audioScope.launch {
             val steps = 8
             val stepTime = (durationMs / steps).coerceAtLeast(20L)
-            val initialVol = 0.42f
+            val initialVol = BGM_VOLUME
             for (i in 1..steps) {
                 delay(stepTime)
                 if (isReleased || mediaPlayer == null) break

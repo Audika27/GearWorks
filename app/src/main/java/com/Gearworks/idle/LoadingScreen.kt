@@ -296,6 +296,7 @@ fun LoadingScreen(
     val cooling = remember { Animatable(0f) }
     val forgedLift = remember { Animatable(0f) }
     val loginIn = remember { Animatable(0f) }
+    val loginPanelIn = remember { Animatable(0f) }
     val veil = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
@@ -425,9 +426,13 @@ fun LoadingScreen(
 
             // Masuk ke fase READY_TO_START (Tap Anywhere to Start)
             if (loginRequired) {
-                // Tempa selesai: form login muncul di atas scene loading yang sama.
+                // Tempa selesai: scrim memudar masuk, panel login naik dari bawah sambil fade.
                 phase = LoadingPhase.AWAITING_LOGIN
-                loginIn.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+                launch {
+                    loginIn.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                }
+                delay(70)
+                loginPanelIn.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
             } else {
                 // Sesi cloud / guest tersimpan: pemain lama cukup tap untuk mulai.
                 phase = LoadingPhase.READY_TO_START
@@ -509,8 +514,10 @@ fun LoadingScreen(
         phase = LoadingPhase.STARTING
         scope.launch {
             audioManager.playGameStart(volume = 0.60f)
-            audioManager.fadeBgm(durationMs = 550L)
-            veil.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+            audioManager.fadeBgm(durationMs = 320L)
+            // Jangan tutup scene dengan veil hitam: biarkan loading tetap terlihat
+            // sampai window GameActivity menggantikannya.
+            delay(180)
             onFinished()
         }
     }
@@ -1484,30 +1491,48 @@ fun LoadingScreen(
 
         // 9. Form login menumpang di scene loading yang sudah selesai ditempa
         if (loginIn.value > 0.001f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = loginIn.value }
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color(0xCC0B0502),
-                            0.45f to Color(0xD9110804),
-                            1f to Color(0xE60B0502)
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Scrim gelap memudar masuk lebih dulu agar panel tidak menabrak scene.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = loginIn.value }
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color(0xCC0B0502),
+                                0.45f to Color(0xD9110804),
+                                1f to Color(0xE60B0502)
+                            )
                         )
-                    )
-            ) {
-                LoginScreen(
-                    onSignedIn = { session ->
-                        onSignedIn(session)
-                        enterGame()
-                    },
-                    onContinueAsGuest = {
-                        onContinueAsGuest()
-                        enterGame()
-                    },
-                    embedded = true,
-                    modifier = Modifier.fillMaxSize()
                 )
+
+                // Panel naik dari bawah + fade + scale halus.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = loginPanelIn.value.coerceIn(0f, 1f)
+                            alpha = p
+                            translationY = (1f - p) * 72.dp.toPx()
+                            val scale = 0.94f + 0.06f * p
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = TransformOrigin(0.5f, 0.9f)
+                        }
+                ) {
+                    LoginScreen(
+                        onSignedIn = { session ->
+                            onSignedIn(session)
+                            enterGame()
+                        },
+                        onContinueAsGuest = {
+                            onContinueAsGuest()
+                            enterGame()
+                        },
+                        embedded = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
 
