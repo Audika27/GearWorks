@@ -116,6 +116,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
   - Signature `LoginScreen(onSignedIn, onContinueAsGuest, embedded, modifier)` dan logic auth tidak diubah.
   - `.\gradlew.bat clean test assembleDebug` lulus (BUILD SUCCESSFUL in 28s).
 - **Yang belum / risiko:** Siap diuji langsung di emulator / device fisik saat transisi loading -> overlay.
+- **Review OpenCode (emulator API 37):** diff hanya `LoginScreen.kt` + board; signature `LoginScreen(onSignedIn, onContinueAsGuest, embedded, modifier)` dan logic auth utuh; form final muat satu layar tanpa scroll; scene loading tetap terlihat; validasi kosong menampilkan `Email belum diisi.`; guest langsung masuk `GameActivity`; guest diingat setelah restart; tap `TAP ANYWHERE` membuka `GameActivity` tanpa crash. `.\gradlew.bat test assembleDebug` dari sisi OpenCode lulus.
 - **Commit:** `[gemini] Polish login overlay on loading screen`.
 
 ---
@@ -217,7 +218,9 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat test && assembleDebug` | **Lulus** — BUILD SUCCESSFUL | UI-03: Ganti icon tombol guest ke R.drawable.sword |
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 49s | AUTH-02: routing Splash -> Loading + login overlay di loading screen |
 | 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | AUTH-02: form login overlay setelah forging, validasi kosong, guest langsung game, remember guest, tap prompt tanpa crash |
-| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 28s | UI-04: Polish visual form login overlay di loading screen |
+| 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 28s | UI-04: Polish visual form login overlay di loading screen |
+| 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 1s (up-to-date) | Review OpenCode UI-04; APK diverifikasi ulang di emulator API 37 |
+| 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | UI-04: overlay final muat satu layar, validasi kosong, guest langsung game, remember guest, tap start tanpa crash |
 
 ---
 
