@@ -88,6 +88,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ONLINE-02 | Interaksi Online Profil: Duel Simulasi & Gift Material (Tahap 2.1) | Gemini | Selesai | `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt` | `[gemini] Add online profile interaction: duel simulation and material gift` | Fitur interaktif di kartu profil: tantang duel PvP retro simulasi, kirim hadiah 5 iron bar ke sesama blacksmith (terkirim ke chat), dan ganti nama hero |
 | UI-07 | Polish Transisi Pedang Sinematik & Visual Karakter Profil Lengkap | Gemini | Selesai | `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile` | Transisi startup sinematik: fade out ke gelap total, tebasan pedang epik, cahaya memancar perlahan dari retakan, tirai terbelah membuka gameplay; Kartu profil pemain menampilkan visual sprite hero 64x64 HD bernapas sesuai weapon & armor yang dipakai |
 | UI-08 | Eliminasi Halaman Kosong, Zero-Lag Transition & Aset Proper Tebasan/Cahaya | Gemini | Selesai | `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png`, `fx_light_burst.png` | `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets` | Fade-out instan ke hitam di LoadingScreen saat ditekan (hapus capture 10MB bitmap & getPixel), window theme hitam pekat tanpa jeda, aset proper busur tebasan api (fx_slash_arc) & cahaya merekah (fx_light_burst), zero-allocation onDraw 60fps |
+| UI-09 | Tebasan pedang broadside autentik ("layak nebas", bukan nyucuk) | Gemini | Selesai | `HeroRevealView.kt` | `[gemini] Make sword slash swing broadside and keep loading sparks until tap` | Rotasi ayunan angular 120° (dari -84° windup ke +36° follow-through), draw cut dari tengah ke ujung, 5 ghost trail, scale 0.85x |
+| UI-10 | Pertahankan forge sparks sampai tap & hapus tanda silang X putih | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Make sword slash swing broadside and keep loading sparks until tap` | Hapus star cross di ujung pedang, sparks tetap loop di READY_TO_START di sepanjang bilah sampai tap |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -110,6 +112,21 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-09 & UI-10 — Gemini → user / OpenCode
+- **Task:** UI-09 (Tebasan pedang broadside "layak nebas") & UI-10 (Forge sparks loop sampai tap + hapus tanda X putih).
+- **Status:** Selesai; terverifikasi di emulator & render simulasi; test & build lulus.
+- **File yang berubah:** `HeroRevealView.kt`, `SwordForgeIndicator.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `SwordForgeIndicator.kt`: Tanda cross / X putih di ujung bilah pedang saat selesai tempa dihapus.
+  - `SwordForgeIndicator.kt`: Efek flying sparks tetap aktif berputar dan menari organik di sepanjang bilah baja hasil tempaan selama fase `READY_TO_START` sampai pemain melakukan tap untuk mulai (`starting == true`).
+  - `HeroRevealView.kt`: Orientasi dan pivot pedang diubah total dari tusukan ujung lurus ("nyucuk-nyucuk") menjadi ayunan tebasan membelah layar autentik ("layak nebas"). Rotasi angular menyapu lebih dari 120° dari sudut siap tebas (-84°), membelah kegelapan bersama busur api `fx_slash_arc` (-24°), hingga follow-through (+36°). Ditambah 5 lapis *ghost after-image trail* dan kontak dinamis *draw cut*.
+  - `.\gradlew.bat test` lulus (BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - Visual loading screen & ready state diverifikasi di emulator `Medium_Phone_API_37.0` (ujung pedang bersih, spark tetap hidup).
+- **Commit:** `[gemini] Make sword slash swing broadside and keep loading sparks until tap`.
+
+---
 
 ### Handoff — 2026-11-05 — UI-08 — Gemini → user
 - **Task:** UI-08: Eliminasi halaman kosong setelah loading, perbaikan lag/ngeframe saat ditekan, dan integrasi aset visual proper untuk tebasan & cahaya.

@@ -359,39 +359,44 @@ class HeroRevealView(context: Context) : View(context) {
     private fun drawSword(canvas: Canvas, p: Float, w: Float, h: Float) {
         val bitmap = sword ?: return
         if (bitmap.isRecycled) return
-        val sweep = smoothstep(0.16f, 0.42f, p)
+        val sweep = smoothstep(0.14f, 0.44f, p)
         if (sweep <= 0f || sweep >= 1f) return
 
         val alpha = (sin(PI.toFloat() * sweep).coerceAtLeast(0.18f) * 255f).toInt()
-        val scale = (w * 0.62f) / bitmap.width
-        val tipU = 0.965f
-        val tipV = 0.045f
+        val scale = (w * 0.85f) / bitmap.width
 
-        // 3 lapis motion trail
-        for (i in 2 downTo 0) {
-            val trail = i * 0.032f
+        // 5 lapis ghost after-image motion trail yang menebas lebar (broadside sweep, bukan nyucuk/menusuk)
+        for (i in 4 downTo 0) {
+            val trail = i * 0.024f
             val fraction = (sweep - trail).coerceIn(0f, 1f)
-            val tip = pointAt(fraction, w, h)
-            val ahead = pointAt((fraction + 0.015f).coerceAtMost(1f), w, h)
-            val angle = Math.toDegrees(
-                atan2(
-                    (ahead.second - tip.second).toDouble(),
-                    (ahead.first - tip.first).toDouble()
-                )
-            ).toFloat()
+            val contact = pointAt(fraction, w, h)
+
+            // Dynamic draw cut: kontak bilah bergeser dari badan tengah ke ujung saat menebas
+            val bladeT = 0.42f + 0.46f * fraction
+            val pivotU = 0.18f + 0.785f * bladeT
+            val pivotV = 0.82f - 0.775f * bladeT
+
+            // Rotasi ayunan tebasan autentik: dari sudut siap tebas (-84°) menyapu turun ke follow-through (+36°)
+            val swingAngle = -84f + 120f * fraction
+            val rotDeg = swingAngle + 45.0f
+
             val layerAlpha = when (i) {
                 0 -> alpha
-                1 -> (alpha * 0.30f).toInt()
-                else -> (alpha * 0.14f).toInt()
+                1 -> (alpha * 0.52f).toInt()
+                2 -> (alpha * 0.28f).toInt()
+                3 -> (alpha * 0.14f).toInt()
+                else -> (alpha * 0.06f).toInt()
             }
             if (layerAlpha <= 0) continue
 
             swordPaint.alpha = layerAlpha
             canvas.save()
-            canvas.translate(tip.first, tip.second)
-            canvas.rotate(angle + 45.5f)
-            canvas.scale(scale, scale)
-            canvas.translate(-bitmap.width * tipU, -bitmap.height * tipV)
+            canvas.translate(contact.first, contact.second)
+            canvas.rotate(rotDeg)
+            val layerScaleX = if (i > 0) scale * (1f + i * 0.04f) else scale
+            val layerScaleY = scale
+            canvas.scale(layerScaleX, layerScaleY)
+            canvas.translate(-bitmap.width * pivotU, -bitmap.height * pivotV)
             canvas.drawBitmap(bitmap, 0f, 0f, swordPaint)
             canvas.restore()
         }
