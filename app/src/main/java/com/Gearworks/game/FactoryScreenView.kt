@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.widget.Toast
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.cos
@@ -622,7 +623,45 @@ class FactoryScreenView @JvmOverloads constructor(
                 val localY = (dy - top - 229f) * 925f / minOf(2830f - top - 229f, 961f)
                 if (dx in 55f..790f) {
                     val row = ((localY - 205f) / 128f).toInt()
-                    if (localY >= 205f && row in 0..2) onSelectDestination?.invoke(row)
+                    if (localY >= 205f && row in 0..4) {
+                        when (row) {
+                            0, 1, 2 -> onSelectDestination?.invoke(row)
+                            3 -> {
+                                if (HeroGameState.crystalCliffUnlocked) {
+                                    onSelectDestination?.invoke(3)
+                                } else {
+                                    if (HeroGameState.level < 10) {
+                                        Toast.makeText(context, "Butuh Hero Lv.10! (Kurang ${10 - HeroGameState.level} level lagi)", Toast.LENGTH_SHORT).show()
+                                    } else if (HeroGameState.coins < 250) {
+                                        Toast.makeText(context, "Koin kurang! (Kurang ${250 - HeroGameState.coins} koin lagi)", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        HeroGameState.coins -= 250
+                                        HeroGameState.crystalCliffUnlocked = true
+                                        Toast.makeText(context, "Crystal Cliff Berhasil Dibuka! (-250 Koin)", Toast.LENGTH_SHORT).show()
+                                        onSelectDestination?.invoke(3)
+                                        invalidate()
+                                    }
+                                }
+                            }
+                            4 -> {
+                                if (HeroGameState.stoneGolemUnlocked) {
+                                    onSelectDestination?.invoke(4)
+                                } else {
+                                    if (HeroGameState.level < 20) {
+                                        Toast.makeText(context, "Butuh Hero Lv.20! (Kurang ${20 - HeroGameState.level} level lagi)", Toast.LENGTH_SHORT).show()
+                                    } else if (HeroGameState.coins < 500) {
+                                        Toast.makeText(context, "Koin kurang! (Kurang ${500 - HeroGameState.coins} koin lagi)", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        HeroGameState.coins -= 500
+                                        HeroGameState.stoneGolemUnlocked = true
+                                        Toast.makeText(context, "Stone Golem Boss Berhasil Dibuka! (-500 Koin)", Toast.LENGTH_SHORT).show()
+                                        onSelectDestination?.invoke(4)
+                                        invalidate()
+                                    }
+                                }
+                            }
+                        }
+                    }
                 } else if (dx in 825f..1305f && localY in 145f..622f) {
                     val focus = when (localY) {
                         in 145f..309f -> AfkFocus.MATERIAL
@@ -1418,14 +1457,59 @@ class FactoryScreenView @JvmOverloads constructor(
             val center = (y + 54.5f) * spacing
             box(card, 55f, y, 735f, 109f, 22f)
             picture(assets[i], 76f, y + 54.5f, 100f, 95f)
-            textW(c, names[i], 202f, center + 13f, if (i == 4) 375f else 330f, Color.WHITE)
+
+            val isUnlocked = when (i) {
+                3 -> HeroGameState.crystalCliffUnlocked
+                4 -> HeroGameState.stoneGolemUnlocked
+                else -> true
+            }
+            val canUnlock = when (i) {
+                3 -> !isUnlocked && HeroGameState.level >= 10 && HeroGameState.coins >= 250
+                4 -> !isUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= 500
+                else -> false
+            }
+            val buttonText = when {
+                !isUnlocked && canUnlock -> "UNLOCK"
+                !isUnlocked && i == 3 && HeroGameState.level < 10 -> "LV.${HeroGameState.level}/10"
+                !isUnlocked && i == 3 -> "${HeroGameState.coins}/250G"
+                !isUnlocked && i == 4 && HeroGameState.level < 20 -> "LV.${HeroGameState.level}/20"
+                !isUnlocked && i == 4 -> "${HeroGameState.coins}/500G"
+                else -> "GO TO"
+            }
+            val reqText = when (i) {
+                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Koin" else "Bioma Kristal & Emas"
+                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Koin" else "Tantangan Raid Stone Golem"
+                else -> null
+            }
+            val progressRatio = when (i) {
+                3 -> ((HeroGameState.level.toFloat() / 10f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 250f).coerceIn(0f, 1f)) / 2f
+                4 -> ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 500f).coerceIn(0f, 1f)) / 2f
+                else -> 0f
+            }
+
+            if (reqText != null) {
+                text(c, names[i], 202f, center - 4f, 28f, Color.WHITE)
+                val subColor = if (canUnlock) Color.rgb(243, 208, 64) else Color.rgb(200, 165, 115)
+                text(c, reqText, 202f, center + 24f, 20f, subColor)
+                if (!isUnlocked) {
+                    fillRoundRect(c, Color.rgb(26, 20, 18), 202f, center + 32f, 280f, 6f, 3f)
+                    val fillW = 280f * progressRatio.coerceIn(0f, 1f)
+                    val barColor = if (canUnlock) Color.rgb(218, 165, 32) else Color.rgb(180, 140, 50)
+                    fillRoundRect(c, barColor, 202f, center + 32f, fillW, 6f, 3f)
+                }
+            } else {
+                textW(c, names[i], 202f, center + 13f, if (i == 4) 375f else 330f, Color.WHITE)
+            }
+
             if (i != current) {
-                val locked = i >= 3
-                // Buttons keep their original proportions inside the taller rows too.
-                fillRoundRect(c, if (locked) Color.GRAY else Color.rgb(45, 158, 76),
-                    590f, center - 25f, 177f, 50f, 24f)
-                textW(c, if (locked) "LOCKED" else "GO TO", 610f, center + 10f, 137f,
-                    if (locked) Color.BLACK else Color.WHITE)
+                val btnColor = when {
+                    !isUnlocked && canUnlock -> Color.rgb(218, 165, 32)
+                    !isUnlocked -> Color.rgb(85, 75, 70)
+                    else -> Color.rgb(45, 158, 76)
+                }
+                val textColor = if (!isUnlocked && canUnlock) Color.rgb(30, 20, 10) else Color.WHITE
+                fillRoundRect(c, btnColor, 590f, center - 25f, 177f, 50f, 24f)
+                text(c, buttonText, 678.5f, center + 9f, 22f, textColor, Paint.Align.CENTER)
             }
         }
         box(edge, 825f, 25f, 480f, 610f, 38f)
