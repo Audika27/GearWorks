@@ -91,6 +91,7 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
 | ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
+| UI-03 | Ganti ikon guest yang tidak didukung font | Gemini | Rendah | Ikon ⚔ di tombol guest ter-render jadi "X" di emulator |
 
 Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
@@ -114,6 +115,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
   - Preview interaktif / artifact visual tersedia di brain (`login_screen_preview.html`).
   - `.\gradlew.bat clean test assembleDebug` lulus (BUILD SUCCESSFUL).
 - **Yang belum / risiko:** Integrasi visual sudah selesai dan stabil; siap diuji pada device fisik / emulator jika sudah tersedia.
+- **Review OpenCode (emulator API 37):** login tampil benar; validasi kosong menampilkan "Email belum diisi."; guest masuk loading; guest diingat setelah app dibuka ulang; GameActivity terbuka tanpa crash. Catatan kecil: ikon ⚔ di tombol guest ter-render sebagai "X" di device.
 - **Commit:** `[gemini] Polish LoginScreen with forge blacksmith theme`.
 
 ---
@@ -149,6 +151,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 46s | Clean build setelah incremental cache Kotlin korup (unresolved `LoadingScreen`/`SplashScreen`) |
 | 2026-11-05 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 2s | Termasuk `AuthFlowTest`: routing startup, expiry sesi, validasi form |
 | 2026-11-05 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 31s | UI-02 visual polish LoginScreen: test & APK debug berhasil |
+| 2026-11-05 | Emulator `Medium_Phone_API_37.0` | **Lulus** | Login tampil; validasi kosong, guest, remember guest, dan masuk GameActivity tanpa crash |
 
 ---
 
