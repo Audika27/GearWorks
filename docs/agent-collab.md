@@ -86,6 +86,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ECO-03 | Bersihkan debug coin (+) di HUD | Gemini | Selesai | `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt` | `[gemini] Remove debug free coin buttons and add gameplay hints` | Tombol (+) tidak lagi menambah koin gratis, melainkan memberi petunjuk gameplay & audio feedback |
 | ONLINE-01 | Leaderboard, Global Chat & Player Profile (Tahap 2 Roadmap) | Gemini | Selesai | `OnlineService.kt`, `LeaderboardDialog.kt`, `GlobalChatDialog.kt`, `PlayerProfileDialog.kt`, `HeroScreenView.kt` | `[gemini] Implement Leaderboard, Global Chat, and Player Profile system` | Papan peringkat online, live global realm chat, profil pemain lengkap bisa di-tap dari chat & leaderboard |
 | ONLINE-02 | Interaksi Online Profil: Duel Simulasi & Gift Material (Tahap 2.1) | Gemini | Selesai | `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt` | `[gemini] Add online profile interaction: duel simulation and material gift` | Fitur interaktif di kartu profil: tantang duel PvP retro simulasi, kirim hadiah 5 iron bar ke sesama blacksmith (terkirim ke chat), dan ganti nama hero |
+| UI-07 | Polish Transisi Pedang Sinematik & Visual Karakter Profil Lengkap | Gemini | Selesai | `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile` | Transisi startup sinematik: fade out ke gelap total, tebasan pedang epik, cahaya memancar perlahan dari retakan, tirai terbelah membuka gameplay; Kartu profil pemain menampilkan visual sprite hero 64x64 HD bernapas sesuai weapon & armor yang dipakai |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -108,6 +109,24 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-07 — Gemini → user
+- **Task:** UI-07: Polish Transisi Tebasan Pedang Sinematik & Visual Karakter Hero di Profil Pemain.
+- **Status:** Selesai; unit test lulus, assembleDebug lulus, dan diverifikasi di emulator Android API 37.
+- **File yang berubah:** `HeroRevealView.kt`, `PlayerProfileDialog.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `HeroRevealView.kt`:
+    1. Transisi diawali dengan fade-out loading screen ke kegelapan total (blackout), menciptakan suasana hening dan dramatis.
+    2. Pedang raksasa menebas menembus kegelapan dengan bilah menyala, ghost motion trails, dan getaran layar (screen shake).
+    3. Cahaya keemasan & putih cerah memancar keluar secara perlahan dari celah retakan tebasan (`drawEmergingLight` dengan volumetric glow dan radial flare beam).
+    4. Tirai kegelapan terbelah dua ke atas & bawah dan memudar secara mulus memperlihatkan gameplay LibGDX di belakangnya.
+  - `PlayerProfileDialog.kt`:
+    1. Ditambahkan **Character Showcase Stage (Panggung Karakter Hero)** di dalam dialog profil pemain.
+    2. Mendeteksi tipe senjata (`PEDANG`, `AXE`, `PICKAXE`), tier gear (`GOLD`, `IRON`, `BATU`, `KAYU`), serta keberadaan armor aktif pemain.
+    3. Merender sprite 64x64 pixel art asli yang tajam (crisp scaling) di dalam pedestal tempa gelap.
+    4. Sprite memiliki animasi idle breathing loop yang hidup dan dinonaktifkan secara aman saat dialog ditutup.
+    5. Icon avatar header atas juga menampilkan wajah karakter asli sesuai gear pemain.
+- **Commit:** `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile`.
 
 ### Handoff — 2026-11-05 — ONLINE-02 — Gemini → user
 - **Task:** Interaksi Online Pemain (ONLINE-02): Tantang Duel Simulasi, Kirim Hadiah Material (5 Iron Bar), dan Ubah Nama dari Kartu Profil.

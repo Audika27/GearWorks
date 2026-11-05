@@ -2,8 +2,12 @@ package com.Gearworks.game
 
 import android.app.AlertDialog
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.text.InputFilter
 import android.view.Gravity
 import android.widget.Button
@@ -20,22 +24,30 @@ object PlayerProfileDialog {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(25, 22, 21))
-            setPadding(40, 36, 40, 36)
+            setPadding(36, 32, 36, 32)
         }
 
-        // Header Card (Avatar + Title + Name)
+        // Muat animasi karakter hero sesuai weapon dan armor yang dipakai
+        val frames = loadCharacterFrames(context, player.weaponName, player.armorName)
+
+        // 1. Header Card (Avatar + Title + Name + Level/Coins)
         val headerCard = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.rgb(42, 34, 30))
-            setPadding(30, 24, 30, 24)
+            setPadding(26, 22, 26, 22)
         }
 
         val avatarImg = ImageView(context).apply {
-            setImageResource(R.drawable.sword)
-            val size = (56 * context.resources.displayMetrics.density).toInt()
-            layoutParams = LinearLayout.LayoutParams(size, size).apply { rightMargin = 28 }
-            setColorFilter(Color.rgb(245, 194, 99))
+            val size = (58 * context.resources.displayMetrics.density).toInt()
+            layoutParams = LinearLayout.LayoutParams(size, size).apply { rightMargin = 24 }
+            if (frames.isNotEmpty()) {
+                setImageBitmap(frames[0])
+                colorFilter = null
+            } else {
+                setImageResource(R.drawable.sword)
+                setColorFilter(Color.rgb(245, 194, 99))
+            }
         }
         headerCard.addView(avatarImg)
 
@@ -77,20 +89,92 @@ object PlayerProfileDialog {
         headerCard.addView(headerInfo)
         root.addView(headerCard)
 
-        // Stats Section
+        // 2. Character Showcase Stage (Panggung Tampilan Visual Karakter Lengkap)
+        val stageCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.rgb(32, 26, 23))
+            setPadding(24, 20, 24, 20)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 16
+                bottomMargin = 14
+            }
+        }
+
+        val stageTitle = TextView(context).apply {
+            text = "🛡️ TAMPILAN HERO BLACKSMITH 🛡️"
+            textSize = 11f
+            setTextColor(Color.rgb(245, 194, 99))
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 12)
+        }
+        stageCard.addView(stageTitle)
+
+        // Bingkai Pedestal Karakter (Pixel Art Stage)
+        val charFrameBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(18, 14, 12))
+            val boxW = (160 * context.resources.displayMetrics.density).toInt()
+            val boxH = (160 * context.resources.displayMetrics.density).toInt()
+            layoutParams = LinearLayout.LayoutParams(boxW, boxH).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            setPadding(10, 10, 10, 10)
+        }
+
+        val charDisplayImg = ImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            if (frames.isNotEmpty()) {
+                setImageBitmap(frames[0])
+            }
+        }
+        charFrameBox.addView(charDisplayImg)
+        stageCard.addView(charFrameBox)
+
+        // Label status gear yang tampak
+        val gearStatusTv = TextView(context).apply {
+            text = "⚔️ ${player.weaponName}  •  🛡️ ${player.armorName}"
+            textSize = 12f
+            setTextColor(Color.rgb(235, 215, 180))
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, 14, 0, 4)
+        }
+        stageCard.addView(gearStatusTv)
+
+        val tipBreatheTv = TextView(context).apply {
+            text = "• Animasi Standby Karakter Aktif •"
+            textSize = 10f
+            setTextColor(Color.rgb(150, 140, 120))
+            gravity = Gravity.CENTER
+        }
+        stageCard.addView(tipBreatheTv)
+
+        root.addView(stageCard)
+
+        // 3. Stats Section
         val statsTitle = TextView(context).apply {
             text = "STATISTIK TEMPUR"
             textSize = 12f
             setTextColor(Color.rgb(220, 160, 80))
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, 32, 0, 12)
+            setPadding(0, 12, 0, 10)
         }
         root.addView(statsTitle)
 
         val statsBox = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.rgb(35, 30, 28))
-            setPadding(24, 20, 24, 20)
+            setPadding(24, 18, 24, 18)
             weightSum = 3f
         }
 
@@ -120,13 +204,13 @@ object PlayerProfileDialog {
         statsBox.addView(createStatCol("TOTAL DEF", "+${player.def}", Color.rgb(52, 152, 219)))
         root.addView(statsBox)
 
-        // Equipment Section
+        // 4. Equipment Section
         val equipTitle = TextView(context).apply {
             text = "PERLENGKAPAN AKTIF"
             textSize = 12f
             setTextColor(Color.rgb(220, 160, 80))
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, 28, 0, 12)
+            setPadding(0, 20, 0, 10)
         }
         root.addView(equipTitle)
 
@@ -168,12 +252,12 @@ object PlayerProfileDialog {
         root.addView(createEquipRow("SENJATA", player.weaponName, "+${player.atk - 5} ATK"))
         root.addView(createEquipRow("ARMOR", player.armorName, "+${player.def - 2} DEF"))
 
-        // Interaksi Online: Duel PvP Simulasi & Kirim Gift Material
+        // 5. Action Buttons: Duel PvP Simulasi & Kirim Gift Material / Ubah Nama
         val isSelf = player.id == "self" || player.name.equals(HeroGameState.playerName, ignoreCase = true)
         val actionRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 8)
+            setPadding(0, 20, 0, 8)
         }
 
         if (isSelf) {
@@ -226,7 +310,115 @@ object PlayerProfileDialog {
             .setPositiveButton("TUTUP", null)
             .create()
 
+        // Animasi bernapas (idle animation loop) untuk karakter
+        var animRunning = true
+        var frameIndex = 0
+        val animHandler = Handler(Looper.getMainLooper())
+        val animRunnable = object : Runnable {
+            override fun run() {
+                if (!animRunning || frames.isEmpty()) return
+                frameIndex = (frameIndex + 1) % frames.size
+                charDisplayImg.setImageBitmap(frames[frameIndex])
+                animHandler.postDelayed(this, 135L)
+            }
+        }
+        if (frames.size > 1) {
+            animHandler.postDelayed(animRunnable, 135L)
+        }
+
+        dialog.setOnDismissListener {
+            animRunning = false
+            animHandler.removeCallbacks(animRunnable)
+        }
+
         dialog.show()
+    }
+
+    /**
+     * Memuat frame animasi idle karakter 64x64 pixel art sesuai perlengkapan aktif pemain.
+     */
+    fun loadCharacterFrames(context: Context, weaponName: String?, armorName: String?): List<Bitmap> {
+        val wLower = weaponName?.lowercase().orEmpty()
+        val aLower = armorName?.lowercase().orEmpty()
+
+        val role = when {
+            "pickaxe" in wLower || "beliung" in wLower -> "PICKAXE"
+            "axe" in wLower || "kapak" in wLower -> "AXE"
+            else -> "PEDANG"
+        }
+
+        val tier = when {
+            "gold" in wLower || "emas" in wLower -> "GOLD"
+            "iron" in wLower || "besi" in wLower || "steel" in wLower || "greatsword" in wLower || "hardened" in wLower -> "IRON"
+            "stone" in wLower || "batu" in wLower -> "BATU"
+            else -> "KAYU"
+        }
+
+        val hasArmor = "armor" in aLower || "plate" in aLower || "iron" in aLower || "chestplate" in aLower || "chainmail" in aLower || "baju" in aLower
+
+        val candidateFolders = mutableListOf<String>()
+
+        when (role) {
+            "PICKAXE" -> {
+                if (hasArmor) {
+                    candidateFolders.add("VERSI ANIMASI PICKAXE $tier + ARMOR KAYU")
+                    candidateFolders.add("VERSI ANIMASI PICKAXE BESI + ARMOR KAYU")
+                    candidateFolders.add("VERSI ANIMASI PICKAXE KAYU + ARMOR KAYU")
+                } else {
+                    candidateFolders.add("VERSI ANIMASI PICKAXE $tier")
+                    candidateFolders.add("VERSI ANIMASI PICKAXE BESI")
+                    candidateFolders.add("VERSI ANIMASI PICKAXE KAYU")
+                }
+            }
+            "AXE" -> {
+                if (hasArmor) {
+                    candidateFolders.add("VERSI ANIMASI AXE $tier + ARMOR KAYU")
+                    candidateFolders.add("VERSI ANIMASI KAPAK $tier + ARMOR KAYU")
+                    candidateFolders.add("VERSI ANIMASI AXE KAYU + ARMOR KAYU")
+                } else {
+                    candidateFolders.add("VERSI ANIMASI KAPAK $tier")
+                    candidateFolders.add("VERSI ANIMASI KAPAK KAYU")
+                }
+            }
+            else -> {
+                if (hasArmor) {
+                    candidateFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG $tier")
+                    candidateFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG BESI")
+                    candidateFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG KAYU")
+                } else {
+                    candidateFolders.add("VERSI ANIMASI PEDANG $tier")
+                    candidateFolders.add("VERSI ANIMASI PEDANG BESI")
+                    candidateFolders.add("VERSI ANIMASI PEDANG KAYU")
+                }
+            }
+        }
+
+        candidateFolders.add("VERSI ARMOR KAYU")
+        candidateFolders.add("VERSI KOSONGAN")
+
+        val frames = mutableListOf<Bitmap>()
+        for (folder in candidateFolders) {
+            frames.clear()
+            for (i in 1..8) {
+                try {
+                    context.assets.open("game/object/CHAR/animate/char/$folder/idle/$i.png").use { stream ->
+                        val bmp = BitmapFactory.decodeStream(stream)
+                        if (bmp != null) frames.add(bmp)
+                    }
+                } catch (_: Exception) {}
+            }
+            if (frames.size >= 4) break
+        }
+
+        if (frames.isEmpty()) {
+            try {
+                context.assets.open("game/object/CHAR/animate/char/VERSI KOSONGAN/idle/1.png").use { stream ->
+                    BitmapFactory.decodeStream(stream)?.let { frames.add(it) }
+                }
+            } catch (_: Exception) {}
+        }
+
+        return frames
     }
 
     fun simulateDuel(context: Context, enemy: LeaderboardPlayer) {
