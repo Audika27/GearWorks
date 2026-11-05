@@ -2038,6 +2038,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val row4Y = 2543f
         val cliffUnlocked = HeroGameState.crystalCliffUnlocked
         val cliffCanUnlock = !cliffUnlocked && HeroGameState.level >= 10 && HeroGameState.coins >= 250
+        val cliffButtonText = when {
+            HeroGameState.level < 10 -> "LV.${HeroGameState.level}/10"
+            HeroGameState.coins < 250 -> "${HeroGameState.coins}/250G"
+            else -> "UNLOCK"
+        }
+        val cliffProgress = ((HeroGameState.level.toFloat() / 10f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 250f).coerceIn(0f, 1f)) / 2f
+        val cliffReqText = if (!cliffUnlocked) {
+            "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Koin"
+        } else "Bioma Kristal & Tambang Emas"
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row4Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row4Y, h = rowH,
@@ -2046,14 +2055,25 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             iconX = 74f, iconY = row4Y + 8f, iconW = 99f, iconH = 88f,
             isCurrent = (currentDestinationIndex == 3),
             isLocked = !cliffUnlocked,
-            reqText = if (!cliffUnlocked) "Req: Lv.10 + 250 Koin" else "Tambang Kristal & Emas",
-            canUnlock = cliffCanUnlock
+            reqText = cliffReqText,
+            canUnlock = cliffCanUnlock,
+            lockButtonText = cliffButtonText,
+            progressRatio = cliffProgress
         )
 
         // 6. Destination 5: "STONE GOLEM BOSS" (#101:504: y=2672, h=105)
         val row5Y = 2672f
         val golemUnlocked = HeroGameState.stoneGolemUnlocked
         val golemCanUnlock = !golemUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= 500
+        val golemButtonText = when {
+            HeroGameState.level < 20 -> "LV.${HeroGameState.level}/20"
+            HeroGameState.coins < 500 -> "${HeroGameState.coins}/500G"
+            else -> "UNLOCK"
+        }
+        val golemProgress = ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 500f).coerceIn(0f, 1f)) / 2f
+        val golemReqText = if (!golemUnlocked) {
+            "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Koin"
+        } else "Tantangan Raid Stone Golem"
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row5Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row5Y, h = rowH,
@@ -2062,8 +2082,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             iconX = 76f, iconY = row5Y + 8f, iconW = 102f, iconH = 89f,
             isCurrent = (currentDestinationIndex == 4),
             isLocked = !golemUnlocked,
-            reqText = if (!golemUnlocked) "Req: Lv.20 + 500 Koin" else "Tantangan Raid Bos",
-            canUnlock = golemCanUnlock
+            reqText = golemReqText,
+            canUnlock = golemCanUnlock,
+            lockButtonText = golemButtonText,
+            progressRatio = golemProgress
         )
     }
 
@@ -2079,7 +2101,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         isCurrent: Boolean,
         isLocked: Boolean,
         reqText: String? = null,
-        canUnlock: Boolean = false
+        canUnlock: Boolean = false,
+        lockButtonText: String = "LOCKED",
+        progressRatio: Float = 0f
     ) {
         val cardX = 55f
         val cardW = 735f
@@ -2095,16 +2119,30 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Destination Title & optional Requirement subtext
         if (reqText != null) {
-            drawLeftText(title, 221f, y + 36f, 0.65f, 1f, 1f, 1f, 1f)
-            val subColorR = if (canUnlock) 0.95f else 0.72f
-            val subColorG = if (canUnlock) 0.82f else 0.55f
+            drawLeftText(title, 221f, y + 32f, 0.65f, 1f, 1f, 1f, 1f)
+            val subColorR = if (canUnlock) 0.95f else 0.78f
+            val subColorG = if (canUnlock) 0.82f else 0.65f
             val subColorB = if (canUnlock) 0.25f else 0.45f
-            drawLeftText(reqText, 221f, y + 74f, 0.44f, subColorR, subColorG, subColorB, 1f)
+            drawLeftText(reqText, 221f, y + 66f, 0.42f, subColorR, subColorG, subColorB, 1f)
+
+            // Mini progress bar showing progress toward unlock
+            if (isLocked) {
+                val barW = 310f
+                val barH = 7f
+                val barX = 221f
+                val barY = y + 84f
+                fillRect(0.10f, 0.08f, 0.07f, 0.90f, barX, barY, barW, barH)
+                val fillW = barW * progressRatio.coerceIn(0f, 1f)
+                val fillR = if (canUnlock) 0.855f else 0.70f
+                val fillG = if (canUnlock) 0.702f else 0.55f
+                val fillB = if (canUnlock) 0.231f else 0.25f
+                fillRect(fillR, fillG, fillB, 1f, barX, barY, fillW, barH)
+            }
         } else {
             drawLeftText(title, 221f, y + h / 2f, 0.68f, 1f, 1f, 1f, 1f)
         }
 
-        // Right Pill Button (Figma: when a zone is active/current, the button is hidden! Otherwise green "GO TO", golden "UNLOCK", or grey "LOCKED")
+        // Right Pill Button (Figma: when a zone is active/current, the button is hidden! Otherwise green "GO TO", golden "UNLOCK", or grey progress pill)
         val pillX = 579f
         val pillY = y + 24.5f
         val pillW = 189f
@@ -2118,9 +2156,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 drawRoundedRect(0.855f, 0.702f, 0.231f, 1f, pillX, pillY, pillW, pillH, 28f)
                 drawCenteredText("UNLOCK", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 0.12f, 0.08f, 0.04f, 1f)
             } else {
-                // Grey pill (#55555A) with silver "LOCKED" text
-                drawRoundedRect(0.38f, 0.38f, 0.40f, 1f, pillX, pillY, pillW, pillH, 28f)
-                drawCenteredText("LOCKED", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 0.85f, 0.85f, 0.85f, 1f)
+                // Dark grey pill with clear live progress (e.g. "LV.1/10" or "50/250G")
+                drawRoundedRect(0.32f, 0.28f, 0.26f, 1f, pillX, pillY, pillW, pillH, 28f)
+                drawCenteredText(lockButtonText, pillX + pillW / 2f, pillY + pillH / 2f, 0.58f, 0.92f, 0.88f, 0.82f, 1f)
             }
         } else {
             // Green pill (#30A04A) with white "GO TO" text (#101:487 / #124:22)
@@ -2214,12 +2252,20 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             drawReg(it, 870f, 2652f, 107f, 107f)
         }
 
-        // "ZONA 2" & "COMING SOON" (#101:512 & #101:513)
-        drawLeftText("ZONA 2", 1026f, 2692f, 0.85f, 1f, 1f, 1f, 1f)
+        // "ZONA 2" & detailed progress status (#101:512 & #101:513)
         if (HeroGameState.crystalCliffUnlocked) {
-            drawLeftText("UNLOCKED", 1026f, 2734f, 0.56f, 0.35f, 0.90f, 0.40f, 1f)
+            drawLeftText("ZONA 2", 1026f, 2686f, 0.80f, 1f, 1f, 1f, 1f)
+            drawLeftText("STATUS: TERBUKA", 1026f, 2732f, 0.50f, 0.35f, 0.90f, 0.40f, 1f)
         } else {
-            drawLeftText("LV.10 REQ", 1026f, 2734f, 0.52f, 0.85f, 0.70f, 0.25f, 1f)
+            drawLeftText("ZONA 2", 1026f, 2680f, 0.76f, 1f, 1f, 1f, 1f)
+            val lvColR = if (HeroGameState.level >= 10) 0.35f else 0.88f
+            val lvColG = if (HeroGameState.level >= 10) 0.90f else 0.72f
+            val lvColB = if (HeroGameState.level >= 10) 0.40f else 0.25f
+            drawLeftText("Hero: Lv.${HeroGameState.level}/10", 1026f, 2718f, 0.46f, lvColR, lvColG, lvColB, 1f)
+            val coinColR = if (HeroGameState.coins >= 250) 0.35f else 0.88f
+            val coinColG = if (HeroGameState.coins >= 250) 0.90f else 0.72f
+            val coinColB = if (HeroGameState.coins >= 250) 0.40f else 0.25f
+            drawLeftText("Koin: ${HeroGameState.coins}/250", 1026f, 2750f, 0.46f, coinColR, coinColG, coinColB, 1f)
         }
     }
 
@@ -2349,10 +2395,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 showZoneNotification("Ekspedisi Crystal Cliff Aktif!", true)
             } else {
                 if (HeroGameState.level < 10) {
-                    showZoneNotification("Butuh Hero Level 10! (Saat ini: Lv.${HeroGameState.level})", false)
+                    showZoneNotification("Butuh Lv.10! (Kurang ${10 - HeroGameState.level} Level lagi)", false)
                     pickupSound?.play(0.45f)
                 } else if (HeroGameState.coins < 250) {
-                    showZoneNotification("Koin kurang! Butuh 250 Koin (Ada: ${HeroGameState.coins})", false)
+                    showZoneNotification("Koin kurang! (Kurang ${250 - HeroGameState.coins} Koin lagi)", false)
                     pickupSound?.play(0.45f)
                 } else {
                     HeroGameState.coins -= 250
@@ -2375,10 +2421,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 showZoneNotification("Area Raid Stone Golem Aktif!", true)
             } else {
                 if (HeroGameState.level < 20) {
-                    showZoneNotification("Butuh Hero Level 20! (Saat ini: Lv.${HeroGameState.level})", false)
+                    showZoneNotification("Butuh Lv.20! (Kurang ${20 - HeroGameState.level} Level lagi)", false)
                     pickupSound?.play(0.45f)
                 } else if (HeroGameState.coins < 500) {
-                    showZoneNotification("Koin kurang! Butuh 500 Koin (Ada: ${HeroGameState.coins})", false)
+                    showZoneNotification("Koin kurang! (Kurang ${500 - HeroGameState.coins} Koin lagi)", false)
                     pickupSound?.play(0.45f)
                 } else {
                     HeroGameState.coins -= 500
