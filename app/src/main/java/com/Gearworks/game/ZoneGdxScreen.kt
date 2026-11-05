@@ -241,6 +241,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         set(value) { HeroGameState.coins = value }
     private var coinButtonFeedbackTimer: Float = 0f
     private var focusProgressTime: Float = 0f
+    private var zoneNotificationText: String? = null
+    private var zoneNotificationTimer: Float = 0f
+    private var zoneNotificationSuccess: Boolean = true
+
+    fun showZoneNotification(text: String, success: Boolean = true) {
+        zoneNotificationText = text
+        zoneNotificationTimer = 2.4f
+        zoneNotificationSuccess = success
+    }
 
     // Live World Simulation (Shared persistent instance with ForestGdxScreen)
     private val world get() = game.world
@@ -834,6 +843,34 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // 3. Bottom Navigation Bar (Zone Tab active with orange fill)
         drawBottomMenu()
+
+        // 4. In-Game Zone Feedback / Notification Banner (Unlock & Level/Coin feedback)
+        if (zoneNotificationTimer > 0f) {
+            zoneNotificationTimer -= dt
+            val bannerAlpha = (zoneNotificationTimer * 2f).coerceIn(0f, 1f)
+            val bannerW = 960f
+            val bannerH = 92f
+            val bannerX = (DESIGN_WIDTH - bannerW) / 2f
+            val bannerY = 1750f
+
+            if (zoneNotificationSuccess) {
+                drawPanel(
+                    bannerX, bannerY, bannerW, bannerH,
+                    0.12f, 0.42f, 0.18f, bannerAlpha * 0.95f,
+                    0.30f, 0.85f, 0.38f, bannerAlpha,
+                    6f
+                )
+                drawCenteredText(zoneNotificationText.orEmpty(), DESIGN_WIDTH / 2f, bannerY + bannerH / 2f, 0.72f, 1f, 1f, 1f, bannerAlpha)
+            } else {
+                drawPanel(
+                    bannerX, bannerY, bannerW, bannerH,
+                    0.48f, 0.12f, 0.12f, bannerAlpha * 0.95f,
+                    0.88f, 0.28f, 0.24f, bannerAlpha,
+                    6f
+                )
+                drawCenteredText(zoneNotificationText.orEmpty(), DESIGN_WIDTH / 2f, bannerY + bannerH / 2f, 0.68f, 1f, 0.95f, 0.92f, bannerAlpha)
+            }
+        }
 
         game.batch.setColor(1f, 1f, 1f, 1f)
         game.batch.end()
@@ -1945,7 +1982,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             game.batch.setColor(1f, 1f, 1f, 1f)
             drawReg(it, 70f, 1973f, 132f, 146f)
         }
-        val headerTitle = if (isMiningActive) "MINING BIOME" else if (isMonsterActive) "MONSTER BIOME" else "FOREST BIOME"
+        val headerTitle = when {
+            isMiningActive -> "MINING BIOME"
+            isMonsterActive -> "MONSTER BIOME"
+            currentDestinationIndex == 3 -> "CRYSTAL BIOME"
+            currentDestinationIndex == 4 -> "GOLEM BOSS"
+            else -> "FOREST BIOME"
+        }
         drawLeftText(headerTitle, 229f, 2028f, 1.32f, 1f, 1f, 1f, 1f)
         drawLeftText("CHOOSE YOUR DESTINATION", 229f, 2082f, 0.62f, 1f, 1f, 1f, 0.78f)
 
@@ -1993,26 +2036,34 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // 5. Destination 4: "CRYSTAL CLIFF" (#101:499: y=2543, h=105)
         val row4Y = 2543f
+        val cliffUnlocked = HeroGameState.crystalCliffUnlocked
+        val cliffCanUnlock = !cliffUnlocked && HeroGameState.level >= 10 && HeroGameState.coins >= 250
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row4Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row4Y, h = rowH,
             title = "CRYSTAL CLIFF",
             icon = goldOreRegion,
             iconX = 74f, iconY = row4Y + 8f, iconW = 99f, iconH = 88f,
-            isCurrent = false,
-            isLocked = true
+            isCurrent = (currentDestinationIndex == 3),
+            isLocked = !cliffUnlocked,
+            reqText = if (!cliffUnlocked) "Req: Lv.10 + 250 Koin" else "Tambang Kristal & Emas",
+            canUnlock = cliffCanUnlock
         )
 
         // 6. Destination 5: "STONE GOLEM BOSS" (#101:504: y=2672, h=105)
         val row5Y = 2672f
+        val golemUnlocked = HeroGameState.stoneGolemUnlocked
+        val golemCanUnlock = !golemUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= 500
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row5Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row5Y, h = rowH,
             title = "STONE GOLEM BOSS",
             icon = bossSkullRegion,
             iconX = 76f, iconY = row5Y + 8f, iconW = 102f, iconH = 89f,
-            isCurrent = false,
-            isLocked = true
+            isCurrent = (currentDestinationIndex == 4),
+            isLocked = !golemUnlocked,
+            reqText = if (!golemUnlocked) "Req: Lv.20 + 500 Koin" else "Tantangan Raid Bos",
+            canUnlock = golemCanUnlock
         )
     }
 
@@ -2026,7 +2077,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         iconW: Float,
         iconH: Float,
         isCurrent: Boolean,
-        isLocked: Boolean
+        isLocked: Boolean,
+        reqText: String? = null,
+        canUnlock: Boolean = false
     ) {
         val cardX = 55f
         val cardW = 735f
@@ -2040,20 +2093,36 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             drawReg(it, iconX, iconY, iconW, iconH)
         }
 
-        // Destination Title
-        drawLeftText(title, 221f, y + h / 2f, 0.68f, 1f, 1f, 1f, 1f)
+        // Destination Title & optional Requirement subtext
+        if (reqText != null) {
+            drawLeftText(title, 221f, y + 36f, 0.65f, 1f, 1f, 1f, 1f)
+            val subColorR = if (canUnlock) 0.95f else 0.72f
+            val subColorG = if (canUnlock) 0.82f else 0.55f
+            val subColorB = if (canUnlock) 0.25f else 0.45f
+            drawLeftText(reqText, 221f, y + 74f, 0.44f, subColorR, subColorG, subColorB, 1f)
+        } else {
+            drawLeftText(title, 221f, y + h / 2f, 0.68f, 1f, 1f, 1f, 1f)
+        }
 
-        // Right Pill Button (Figma: when a zone is active/current, the button is hidden! Otherwise green "GO TO" or grey "LOCKED")
+        // Right Pill Button (Figma: when a zone is active/current, the button is hidden! Otherwise green "GO TO", golden "UNLOCK", or grey "LOCKED")
         val pillX = 579f
         val pillY = y + 24.5f
         val pillW = 189f
         val pillH = 56f
 
-        if (isLocked) {
-            // Grey pill (#8E8E93) with black "LOCKED" text (#101:500 / #101:505)
-            drawRoundedRect(0.557f, 0.557f, 0.576f, 1f, pillX, pillY, pillW, pillH, 28f)
-            drawCenteredText("LOCKED", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 0f, 0f, 0f, 1f)
-        } else if (!isCurrent) {
+        if (isCurrent) {
+            // Hidden / Active
+        } else if (isLocked) {
+            if (canUnlock) {
+                // Golden amber button (#D4A017) with black "UNLOCK" text
+                drawRoundedRect(0.855f, 0.702f, 0.231f, 1f, pillX, pillY, pillW, pillH, 28f)
+                drawCenteredText("UNLOCK", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 0.12f, 0.08f, 0.04f, 1f)
+            } else {
+                // Grey pill (#55555A) with silver "LOCKED" text
+                drawRoundedRect(0.38f, 0.38f, 0.40f, 1f, pillX, pillY, pillW, pillH, 28f)
+                drawCenteredText("LOCKED", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 0.85f, 0.85f, 0.85f, 1f)
+            }
+        } else {
             // Green pill (#30A04A) with white "GO TO" text (#101:487 / #124:22)
             drawRoundedRect(0.188f, 0.627f, 0.290f, 1f, pillX, pillY, pillW, pillH, 28f)
             drawCenteredText("GO TO", pillX + pillW / 2f, pillY + pillH / 2f, 0.66f, 1f, 1f, 1f, 1f)
@@ -2119,9 +2188,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Bottom Box inside Focus Mode (#101:465: x=827, y=2427, w=483.78, h=126.57, fill=#261109, radius=25)
         drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, colX, 2427f, colW, 127f, 25f)
-        val statusText = if (isMiningActive) "MINING: +3 ORE, +2 COINS"
-                         else if (isMonsterActive) "HUNTING: DROP TULANG DAN DAGING"
-                         else "CHOPPING: +3 WOOD, +1 COIN"
+        val statusText = when {
+            isMiningActive -> "MINING: +3 ORE, +2 COINS"
+            isMonsterActive -> "HUNTING: DROP TULANG DAN DAGING"
+            currentDestinationIndex == 3 -> "CRYSTAL: BIOMA KRISTAL & EMAS"
+            currentDestinationIndex == 4 -> "BOSS: STONE GOLEM RAID"
+            else -> "CHOPPING: +3 WOOD, +1 COIN"
+        }
         drawLeftText(statusText, 843f, 2466f, 0.54f, 1f, 1f, 1f, 1f)
 
         // 2. ZONA 2 Card (#101:472: x=827, y=2581, w=483.78, h=214.28, fill=#534949, radius=50)
@@ -2143,7 +2216,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // "ZONA 2" & "COMING SOON" (#101:512 & #101:513)
         drawLeftText("ZONA 2", 1026f, 2692f, 0.85f, 1f, 1f, 1f, 1f)
-        drawLeftText("COMING SOON", 1026f, 2734f, 0.52f, 1f, 1f, 1f, 1f)
+        if (HeroGameState.crystalCliffUnlocked) {
+            drawLeftText("UNLOCKED", 1026f, 2734f, 0.56f, 0.35f, 0.90f, 0.40f, 1f)
+        } else {
+            drawLeftText("LV.10 REQ", 1026f, 2734f, 0.52f, 0.85f, 0.70f, 0.25f, 1f)
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -2263,12 +2340,66 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             return true
         }
 
+        // Dest 4: CRYSTAL CLIFF (uiY in 2535f..2655f)
+        if (uiX in 55f..790f && uiY in 2535f..2655f) {
+            if (HeroGameState.crystalCliffUnlocked) {
+                currentDestinationIndex = 3
+                zoneTransitionFlash = 1f
+                pickupSound?.play(0.75f)
+                showZoneNotification("Ekspedisi Crystal Cliff Aktif!", true)
+            } else {
+                if (HeroGameState.level < 10) {
+                    showZoneNotification("Butuh Hero Level 10! (Saat ini: Lv.${HeroGameState.level})", false)
+                    pickupSound?.play(0.45f)
+                } else if (HeroGameState.coins < 250) {
+                    showZoneNotification("Koin kurang! Butuh 250 Koin (Ada: ${HeroGameState.coins})", false)
+                    pickupSound?.play(0.45f)
+                } else {
+                    HeroGameState.coins -= 250
+                    HeroGameState.crystalCliffUnlocked = true
+                    currentDestinationIndex = 3
+                    zoneTransitionFlash = 1f
+                    pickupSound?.play(1.0f)
+                    showZoneNotification("Crystal Cliff Terbuka! (-250 Koin)", true)
+                }
+            }
+            return true
+        }
+
+        // Dest 5: STONE GOLEM BOSS (uiY in 2665f..2785f)
+        if (uiX in 55f..790f && uiY in 2665f..2785f) {
+            if (HeroGameState.stoneGolemUnlocked) {
+                currentDestinationIndex = 4
+                zoneTransitionFlash = 1f
+                pickupSound?.play(0.75f)
+                showZoneNotification("Area Raid Stone Golem Aktif!", true)
+            } else {
+                if (HeroGameState.level < 20) {
+                    showZoneNotification("Butuh Hero Level 20! (Saat ini: Lv.${HeroGameState.level})", false)
+                    pickupSound?.play(0.45f)
+                } else if (HeroGameState.coins < 500) {
+                    showZoneNotification("Koin kurang! Butuh 500 Koin (Ada: ${HeroGameState.coins})", false)
+                    pickupSound?.play(0.45f)
+                } else {
+                    HeroGameState.coins -= 500
+                    HeroGameState.stoneGolemUnlocked = true
+                    currentDestinationIndex = 4
+                    zoneTransitionFlash = 1f
+                    pickupSound?.play(1.0f)
+                    showZoneNotification("Stone Golem Boss Terbuka! (-500 Koin)", true)
+                }
+            }
+            return true
+        }
+
         return false
     }
 
     // Native shared panel forwards selections on the GL thread.
     fun selectSharedDestination(index: Int) {
-        if (index !in 0..2) return
+        if (index !in 0..4) return
+        if (index == 3 && !HeroGameState.crystalCliffUnlocked) return
+        if (index == 4 && !HeroGameState.stoneGolemUnlocked) return
         currentDestinationIndex = index
         game.activeZone = when (index) {
             0 -> ActiveZone.MINING

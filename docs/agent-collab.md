@@ -84,6 +84,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ECO-01 | Implementasi sumber gold setelah FORGE LV6 | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | FORGE LV6+ mengonversi 2 iron bar menjadi gold bar tiap siklus |
 | ECO-02 | Produksi pasif wood (SAW) di factory | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | SAW menghasilkan kayu pasif tiap siklus saat level > 0 |
 | ECO-03 | Bersihkan debug coin (+) di HUD | Gemini | Selesai | `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt` | `[gemini] Remove debug free coin buttons and add gameplay hints` | Tombol (+) tidak lagi menambah koin gratis, melainkan memberi petunjuk gameplay & audio feedback |
+| ZONE-01 | Logika Unlock Zona Lanjutan (Crystal Cliff & Golem Boss) | Kelompok 6 / Antigravity | Selesai | `HeroGameState.kt`, `ZoneGdxScreen.kt`, `LocalGameStore.kt`, `ZoneUnlockTest.kt` | `feat: Implement progressive zone unlock requirements for Crystal Cliff and Golem Boss` | Forest, Mining, dan Monster Zone terbuka sejak awal untuk grinding. Crystal Cliff butuh Lv.10 + 250 koin, Stone Golem Boss butuh Lv.20 + 500 koin dengan sistem notifikasi visual & persistensi save. |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -99,7 +100,7 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
-| ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
+| ZONE-01 | (Selesai di Task Board) | Kelompok 6 / Antigravity | Selesai | Crystal Cliff (Lv.10 + 250G) & Golem Boss (Lv.20 + 500G) |
 
 Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
