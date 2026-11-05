@@ -110,6 +110,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
   - Signature `LoginScreen(onSignedIn, onContinueAsGuest)` dan logic auth tidak tersentuh.
   - `.\gradlew.bat test` dan `.\gradlew.bat assembleDebug` lulus.
 - **Yang belum / risiko:** Siap diverifikasi ulang di emulator API 37.
+- **Review OpenCode:** diff hanya `LoginScreen.kt` + board; signature & logic auth utuh; aset `sword.png` transparan; `test assembleDebug` lulus.
 - **Commit:** `[gemini] Replace guest button icon with sword drawable`.
 
 ---
