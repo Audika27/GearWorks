@@ -84,6 +84,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ECO-01 | Implementasi sumber gold setelah FORGE LV6 | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | FORGE LV6+ mengonversi 2 iron bar menjadi gold bar tiap siklus |
 | ECO-02 | Produksi pasif wood (SAW) di factory | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | SAW menghasilkan kayu pasif tiap siklus saat level > 0 |
 | ECO-03 | Bersihkan debug coin (+) di HUD | Gemini | Selesai | `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt` | `[gemini] Remove debug free coin buttons and add gameplay hints` | Tombol (+) tidak lagi menambah koin gratis, melainkan memberi petunjuk gameplay & audio feedback |
+| ONLINE-01 | Leaderboard, Global Chat & Player Profile (Tahap 2 Roadmap) | Gemini | Selesai | `OnlineService.kt`, `LeaderboardDialog.kt`, `GlobalChatDialog.kt`, `PlayerProfileDialog.kt`, `HeroScreenView.kt` | `[gemini] Implement Leaderboard, Global Chat, and Player Profile system` | Papan peringkat online, live global realm chat, profil pemain lengkap bisa di-tap dari chat & leaderboard |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -106,6 +107,24 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — ONLINE-01 — Gemini → user
+- **Task:** Implementasi Tahap 2 Roadmap: Leaderboard Papan Peringkat, Global Chat Online Realm, dan Dialog Profil Pemain yang bisa di-tap.
+- **Status:** Selesai; unit test, build, dan verifikasi emulator API 37 lulus.
+- **File yang berubah:** `OnlineModels.kt` (baru), `OnlineService.kt` (baru), `LeaderboardDialog.kt` (baru), `GlobalChatDialog.kt` (baru), `PlayerProfileDialog.kt` (baru), `OnlineFeaturesTest.kt` (baru), `supabase/migrations/202611050002_leaderboard_chat.sql` (baru), `HeroScreenView.kt`, `GameActivity.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `OnlineService`: Menyediakan sinkronisasi cloud Supabase (tabel `leaderboard` & `chat_messages`) serta fallback offline responsif dengan obrolan komunitas awal.
+  - Pemain lokal otomatis terintegrasi ke dalam leaderboard dengan kalkulasi peringkat dinamis (level desc, ATK desc, DEF desc).
+  - Di `HeroScreenView` header atas terdapat 3 tombol terintegrasi: `\ud83c\udfc6 RANK`, `CLOUD SAVE`, dan `\ud83d\udcac CHAT`.
+  - `LeaderboardDialog`: Menampilkan peringkat para blacksmith realm. Mengetuk nama pemain mana pun langsung membuka `PlayerProfileDialog`.
+  - `GlobalChatDialog`: Obrolan realm dengan indikator online, daftar pesan, input pesan baru, dan tombol KIRIM. Mengetuk nama pengirim langsung membuka `PlayerProfileDialog`.
+  - `PlayerProfileDialog`: Kartu profil detail berisi Avatar, Title/Rank, Level, Coins, HP, Total ATK, Total DEF, serta rincian senjata dan armor aktif.
+  - Mengetuk avatar sendiri di `HeroScreenView` juga membuka kartu profil diri sendiri.
+  - Unit test `OnlineFeaturesTest` (3 skenario) dan seluruh suite test JVM lulus (`.\gradlew.bat test`).
+  - Build APK debug berhasil dan terverifikasi di emulator API 37.
+- **Commit:** `[gemini] Implement Leaderboard, Global Chat, and Player Profile system`.
+
+---
 
 ### Handoff — 2026-11-05 — ECO-01/02/03 — Gemini → user
 - **Task:** Produksi pasif kayu (SAW), konversi emas di FORGE LV6+, dan penertiban cheat tombol coin debug di HUD.
@@ -300,6 +319,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 5s | UI-06: Transisi tebasan pedang masuk game (sword slash split) |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 7s | PLAYER-01: Sistem nama akun pemain & rename profile |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 9s | ECO-01, ECO-02, ECO-03: Produksi pasif pabrik & clean debug coins |
+| 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 17s | ONLINE-01: Leaderboard, Global Chat & Player Profile (Tahap 2) |
 
 ---
 

@@ -118,6 +118,9 @@ class GameActivity : AndroidApplication() {
         heroScreenView.onCloudAccount = { openCloudAccount() }
         heroScreenView.onNavigateHome = { goPage(false) }
         heroScreenView.onNavigateZone = { goPage(true) }
+        heroScreenView.onOpenLeaderboard = { LeaderboardDialog.show(this) }
+        heroScreenView.onOpenChat = { GlobalChatDialog.show(this, cloudSession) }
+        heroScreenView.cloudSessionProvider = { cloudSession }
 
         travelOverlay = ZoneTravelOverlay(this).apply { game = this@GameActivity.game; visibility = View.GONE }
         transitionShield = View(this).apply {

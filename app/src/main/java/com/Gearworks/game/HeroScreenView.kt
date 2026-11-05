@@ -47,6 +47,9 @@ class HeroScreenView @JvmOverloads constructor(
     var onNavigateHome: (() -> Unit)? = null
     var onNavigateZone: (() -> Unit)? = null
     var onCloudAccount: (() -> Unit)? = null
+    var onOpenLeaderboard: (() -> Unit)? = null
+    var onOpenChat: (() -> Unit)? = null
+    var cloudSessionProvider: (() -> SupabaseCloud.Session?)? = null
 
     // Palette
     private val darkHeader = Color.rgb(39, 33, 32)
@@ -563,10 +566,22 @@ class HeroScreenView @JvmOverloads constructor(
         // Title "HERO"
         drawText(canvas, "HERO", 220f, 275f, 96f, Color.WHITE)
 
-        // Cloud access is explicit so local progress is never silently overwritten.
-        drawPanel(canvas, 455f, 350f, 360f, 92f, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
-        drawCenteredText(canvas, "CLOUD SAVE", 635f, 412f, 38f, Color.WHITE)
-        touchRegions.add(TouchTarget(RectF(455f, 350f, 815f, 442f)) { onCloudAccount?.invoke() })
+        // Header Action Buttons: 1. RANK, 2. CLOUD SAVE, 3. CHAT
+        drawPanel(canvas, 65f, 350f, 340f, 92f, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
+        drawCenteredText(canvas, "\ud83c\udfc6 RANK", 235f, 410f, 36f, Color.WHITE)
+        touchRegions.add(TouchTarget(RectF(65f, 350f, 405f, 442f)) {
+            onOpenLeaderboard?.invoke() ?: LeaderboardDialog.show(context)
+        })
+
+        drawPanel(canvas, 435f, 350f, 360f, 92f, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
+        drawCenteredText(canvas, "CLOUD SAVE", 615f, 410f, 34f, Color.WHITE)
+        touchRegions.add(TouchTarget(RectF(435f, 350f, 795f, 442f)) { onCloudAccount?.invoke() })
+
+        drawPanel(canvas, 825f, 350f, 340f, 92f, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
+        drawCenteredText(canvas, "\ud83d\udcac CHAT", 995f, 410f, 36f, Color.WHITE)
+        touchRegions.add(TouchTarget(RectF(825f, 350f, 1165f, 442f)) {
+            onOpenChat?.invoke() ?: GlobalChatDialog.show(context, cloudSessionProvider?.invoke())
+        })
 
         // Coin container (Matching Forest and Zone screen layout & style)
         val coinPillX = 740f
@@ -715,7 +730,19 @@ class HeroScreenView @JvmOverloads constructor(
         val heroBadgeName = HeroGameState.playerName.take(8).uppercase()
         drawCenteredText(canvas, heroBadgeName, avatarX + avatarW / 2f, avatarY + avatarH - 22f, 24f, cream)
         touchRegions.add(TouchTarget(RectF(avatarX, avatarY, avatarX + avatarW, avatarY + avatarH)) {
-            showEditNameDialog()
+            val selfPlayer = LeaderboardPlayer(
+                id = "self",
+                name = HeroGameState.playerName,
+                level = HeroGameState.level,
+                atk = HeroGameState.totalAtk,
+                def = HeroGameState.totalDef,
+                hp = HeroGameState.maxHp,
+                coins = HeroGameState.coins.toLong(),
+                weaponName = HeroGameState.equippedWeapon?.name ?: "Wooden Sword",
+                armorName = HeroGameState.equippedArmor?.name ?: "Wooden Armor",
+                rank = OnlineService.getLeaderboard().firstOrNull { it.name.equals(HeroGameState.playerName, ignoreCase = true) }?.rank ?: 1
+            )
+            PlayerProfileDialog.show(context, selfPlayer)
         })
 
         // Right of Avatar: Level & Bars

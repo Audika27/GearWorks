@@ -1,0 +1,24 @@
+package com.Gearworks.game
+
+data class LeaderboardPlayer(
+    val id: String,
+    val name: String,
+    val level: Int,
+    val atk: Int,
+    val def: Int,
+    val hp: Int,
+    val coins: Long = 0L,
+    val weaponName: String = "Wooden Sword",
+    val armorName: String = "Wooden Armor",
+    val weaponIcon: String = "game/object/OTHER/EQUIPMENT/TOOLS/pedang kayu.png",
+    val armorIcon: String = "game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN KAYU.png",
+    var rank: Int = 1
+)
+
+data class ChatMessage(
+    val id: Long,
+    val senderName: String,
+    val senderLevel: Int,
+    val message: String,
+    val timestamp: Long = System.currentTimeMillis()
+)
