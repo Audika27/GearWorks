@@ -215,12 +215,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var orcHurtFrames = Array<TextureRegion>()
     private var orcDeathFrames = Array<TextureRegion>()
 
-    // Stone Golem Boss Multi-Frame Spritesheet Animations (256x256 per frame)
+    // Stone Golem Boss Hand-Drawn Spritesheet Animations (100x100 per cell, 67 frames total)
     private var golemIdleFrames = Array<TextureRegion>()
     private var golemWalkFrames = Array<TextureRegion>()
     private var golemAttackFrames = Array<TextureRegion>()
+    private var golemStompFrames = Array<TextureRegion>()
     private var golemHurtFrames = Array<TextureRegion>()
     private var golemDeathFrames = Array<TextureRegion>()
+    private var golemAwakenFrames = Array<TextureRegion>()
 
     // Boss Arena Curated Pixel Props & Animated Spritesheets (Zero-Allocation)
     private var runeAltarFrames = Array<TextureRegion>()
@@ -257,6 +259,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var bossAttackCooldown = 0.9f
     private var bossPatrolPhase = 0f
 
+    // Option A Boss Awakening Cinematic Sequence State (Zero-Allocation)
+    private var bossAwakenTimer = 0f
+    private var bossAwakenCinematicZoom = false
+    private var bossAwakenRoarPlayed = false
+    private val bossZoomTransform = com.badlogic.gdx.math.Matrix4()
+    private val bossIdentityTransform = com.badlogic.gdx.math.Matrix4()
+
     // Audio (SFX & Boss Battle OST)
     private var chopSound: Sound? = null
     private var treeFallSound: Sound? = null
@@ -269,6 +278,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var bossRoarSound: Sound? = null
     private var bossDeathRoarSound: Sound? = null
     private var bossVictorySound: Sound? = null
+    private var bossAwakenRumbleSound: Sound? = null
+    private var bossAwakenShakeSound: Sound? = null
     private var bossBgmMusic: Music? = null
 
     // Interactive State
@@ -322,9 +333,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         MonsterEntity(MobType.ORC, homeX = 960f, homeY = 1190f, maxHp = 5, level = 4)
     )
 
-    // Dedicated Stone Golem Boss Arena (Destination 4 / Row 5)
+    // Dedicated Stone Golem Boss Arena (Destination 4 / Row 5) — anchored on the Rune Altar
     private val bossMonsters = arrayOf(
-        MonsterEntity(MobType.STONE_GOLEM, homeX = 785f, homeY = 1105f, maxHp = 240, level = 8, isBoss = true)
+        MonsterEntity(MobType.STONE_GOLEM, homeX = 755f, homeY = 1095f, maxHp = 240, level = 8, isBoss = true)
     )
 
     private val currentMonsters: kotlin.Array<MonsterEntity>
@@ -343,17 +354,37 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
         if (currentDestinationIndex == 4) {
             val boss = bossMonsters[0]
-            if (boss.hp > 0 && boss.state != MobState.DYING) {
-                boss.x = boss.homeX
-                boss.y = boss.homeY
+            if (boss.hp <= 0 || boss.state == MobState.DYING) {
+                boss.hp = boss.maxHp
+                boss.deathTimer = 0f
+                boss.respawnTimer = 0f
             }
-            bossDisplayedHpRatio = (boss.hp.toFloat() / boss.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            boss.x = boss.homeX
+            boss.y = boss.homeY
+            boss.state = MobState.IDLE
+            boss.facingRight = false
+            boss.attackTimer = 0f
+            bossDisplayedHpRatio = 0f
             bossPhase2Triggered = boss.hp in 1..(boss.maxHp / 2)
             bossAttackCooldown = 0.85f
-            triggerBossShake(0.45f, 14f)
-            bossRoarSound?.play(0.75f)
-            spawnSpriteVfx(darkLightningFrames, boss.x, boss.y - 160f, 340f, 380f, 0.06f)
-            spawnSpriteVfx(earthDustFrames, boss.x, boss.y - 20f, 320f, 220f, 0.055f)
+
+            // Hold Hero at left ready stance while Boss awakens from the Rune Altar (Option A)
+            monsterHeroX = 455f
+            monsterHeroY = 1105f
+            monsterHeroCombatState = HeroCombatState.IDLE
+            monsterHeroFacingRight = true
+
+            bossAwakenTimer = 0.001f
+            bossAwakenCinematicZoom = true
+            bossAwakenRoarPlayed = false
+            triggerBossShake(0.55f, 10f)
+            bossAwakenRumbleSound?.play(0.88f)
+            bossAwakenShakeSound?.play(0.82f)
+            spawnSpriteVfx(darkLightningFrames, boss.x, boss.y - 140f, 320f, 360f, 0.06f)
+            spawnSpriteVfx(earthDustFrames, boss.x, boss.y - 10f, 300f, 200f, 0.055f)
+        } else {
+            bossAwakenTimer = 0f
+            bossAwakenCinematicZoom = false
         }
     }
 
@@ -558,28 +589,40 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         orcDeathFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Death.png", 4, 100, 100)
         golemRegion = loadRegion("game/object/OTHER/MOBS/golem.png")
         try {
-            val golemSheetFile = Gdx.files.internal("game/object/BOSS_FX/stone_golem_spritesheet.png")
+            val golemSheetFile = Gdx.files.internal("game/object/BOSS_FX/mecha_stone_golem_sheet.png")
             if (golemSheetFile.exists()) {
                 val golemSheetTex = Texture(golemSheetFile).apply {
                     setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
                 }
                 texturesToDispose.add(golemSheetTex)
-                val grid = TextureRegion.split(golemSheetTex, 256, 256)
-                if (grid.size >= 5) {
-                    golemIdleFrames = Array(6)
-                    for (i in 0 until 6) golemIdleFrames.add(grid[0][i])
+                val grid = TextureRegion.split(golemSheetTex, 100, 100)
+                if (grid.size >= 9) {
+                    // Row 0 (cols 0..3): Idle (4 frames)
+                    golemIdleFrames = Array(4)
+                    for (i in 0 until 4) golemIdleFrames.add(grid[0][i])
+                    // Row 1 (cols 0..7): Walk / Glowing Rune Charge (8 frames)
                     golemWalkFrames = Array(8)
                     for (i in 0 until 8) golemWalkFrames.add(grid[1][i])
-                    golemAttackFrames = Array(8)
-                    for (i in 0 until 8) golemAttackFrames.add(grid[2][i])
-                    golemHurtFrames = Array(4)
-                    for (i in 0 until 4) golemHurtFrames.add(grid[3][i])
-                    golemDeathFrames = Array(6)
-                    for (i in 0 until 6) golemDeathFrames.add(grid[4][i])
+                    // Row 3 (cols 0..7): Hurt / Armor Guard Shell (8 frames)
+                    golemHurtFrames = Array(8)
+                    for (i in 0 until 8) golemHurtFrames.add(grid[3][i])
+                    // Row 4 (cols 0..6): Melee Heavy Arm Smash (7 frames)
+                    golemAttackFrames = Array(7)
+                    for (i in 0 until 7) golemAttackFrames.add(grid[4][i])
+                    // Row 6 (cols 0..9): Ground Stomp / Roar (10 frames)
+                    golemStompFrames = Array(10)
+                    for (i in 0 until 10) golemStompFrames.add(grid[6][i])
+                    // Row 7 (cols 0..9) + Row 8 (cols 0..3): 14-Frame Crumble Death
+                    golemDeathFrames = Array(14)
+                    for (i in 0 until 10) golemDeathFrames.add(grid[7][i])
+                    for (i in 0 until 4) golemDeathFrames.add(grid[8][i])
+                    // Reverse 14-Frame Altar Awakening (Dormant Stone Pile -> Reassemble -> Stand Tall)
+                    golemAwakenFrames = Array(14)
+                    for (i in 13 downTo 0) golemAwakenFrames.add(golemDeathFrames[i])
                 }
             }
         } catch (e: Exception) {
-            Gdx.app.log("ZoneGdxScreen", "Failed to load stone_golem_spritesheet.png", e)
+            Gdx.app.log("ZoneGdxScreen", "Failed to load mecha_stone_golem_sheet.png", e)
         }
 
         // Boss Arena Props, Portals & Animated VFX Spritesheets
@@ -610,6 +653,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             bossRoarSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/boss_roar.wav"))
             bossDeathRoarSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/sfx_boss_golem_death_roar.ogg"))
             bossVictorySound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/boss_victory.wav"))
+            bossAwakenRumbleSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/sfx_boss_stone_awaken_rumble.wav"))
+            bossAwakenShakeSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/sfx_boss_awaken_shake.ogg"))
             bossBgmMusic = Gdx.audio.newMusic(Gdx.files.internal("game/object/AUDIO/bgm_boss_battle_rpg.ogg")).apply {
                 isLooping = true
                 volume = 0.72f
@@ -1086,6 +1131,41 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // -------------------------------------------------------------------------
     private fun updateMonsterZoneSimulation(dt: Float) {
         monsterHeroAnimTime += dt
+
+        // Option A Boss Awakening Sequence Update (0.0s -> 2.35s)
+        if (currentDestinationIndex == 4 && bossAwakenTimer > 0f) {
+            bossAwakenTimer += dt
+            val boss = bossMonsters[0]
+            boss.animTime += dt
+            if (bossAwakenTimer >= 1.25f && !bossAwakenRoarPlayed) {
+                bossAwakenRoarPlayed = true
+                bossRoarSound?.play(0.92f)
+                bossSlamStonesSound?.play(0.85f)
+                triggerBossShake(0.45f, 16f)
+                spawnSpriteVfx(groundShockwaveFrames, boss.x, boss.y + 15f, 440f, 155f, 0.05f)
+                spawnSpriteVfx(earthDustFrames, boss.x, boss.y + 10f, 320f, 200f, 0.055f)
+            }
+            if (bossAwakenTimer >= 1.70f) {
+                val targetRatio = (boss.hp.coerceAtLeast(0).toFloat() / boss.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+                bossDisplayedHpRatio = (bossDisplayedHpRatio + dt * 1.85f).coerceAtMost(targetRatio)
+            }
+            if (bossAwakenTimer >= 2.35f) {
+                bossAwakenTimer = 0f
+                bossAwakenCinematicZoom = false
+                bossDisplayedHpRatio = (boss.hp.coerceAtLeast(0).toFloat() / boss.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            } else {
+                // Hold Hero in ready stance on the left side until Boss Awakening finishes!
+                monsterHeroCombatState = HeroCombatState.IDLE
+                monsterHeroFacingRight = true
+                for (i in monsterPopups.indices.reversed()) {
+                    val p = monsterPopups[i]
+                    p.age += dt
+                    if (p.age >= 0.75f) monsterPopups.removeAt(i)
+                }
+                return
+            }
+        }
+
         if (HeroGameState.hp <= 0 || monsterHeroCombatState == HeroCombatState.DYING) {
             if (monsterHeroCombatState != HeroCombatState.DYING) { monsterHeroCombatState = HeroCombatState.DYING; monsterHeroAnimTime = 0f }
             heroRespawnTime += dt
@@ -1193,9 +1273,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                                 bossDisplayedHpRatio = 1f
                                 bossPhase2Triggered = false
                                 bossAttackCooldown = 0.85f
-                                bossRoarSound?.play(0.75f)
-                                triggerBossShake(0.40f, 14f)
-                                spawnSpriteVfx(darkLightningFrames, m.x, m.y - 160f, 340f, 380f, 0.06f)
+                                // Option A: Respawn in-place plays the Altar Rise animation without camera zoom or UI hide
+                                bossAwakenTimer = 0.40f
+                                bossAwakenCinematicZoom = false
+                                bossAwakenRoarPlayed = false
+                                bossAwakenRumbleSound?.play(0.75f)
+                                triggerBossShake(0.35f, 10f)
+                                spawnSpriteVfx(darkLightningFrames, m.x, m.y - 140f, 320f, 360f, 0.06f)
+                                spawnSpriteVfx(earthDustFrames, m.x, m.y - 10f, 300f, 200f, 0.055f)
                             }
                         }
                     } else if (m.isBoss) {
@@ -1218,6 +1303,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                         if (bossAttackCooldown <= 0f) {
                             m.state = MobState.ATTACKING
                             m.attackTimer = 0f
+                            m.attackVariant = (m.attackVariant + 1) % 2
                             m.landedAttack = false
                             bossAttackCooldown = if (bossPhase2Triggered) 0.85f else 1.25f
                         }
@@ -1450,11 +1536,39 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // -------------------------------------------------------------------------
     // MONSTER ZONE & BOSS ARENA SCENE RENDERING (FIGMA #101:421 + GATEKEEPER ARENA)
     // -------------------------------------------------------------------------
+    private fun computeBossZoomProgress(): Float {
+        if (currentDestinationIndex != 4 || bossAwakenTimer <= 0f || !bossAwakenCinematicZoom) return 0f
+        val t = bossAwakenTimer
+        val raw = when {
+            t < 0.48f -> (t / 0.48f).coerceIn(0f, 1f)
+            t < 1.65f -> 1f
+            t < 2.35f -> 1f - ((t - 1.65f) / 0.70f).coerceIn(0f, 1f)
+            else -> 0f
+        }
+        // Smoothstep easing for buttery-smooth camera zoom in & out
+        return raw * raw * (3f - 2f * raw)
+    }
+
     private fun drawMonsterZoneScene() {
         val isBossArena = (currentDestinationIndex == 4)
         val boss = bossMonsters[0]
         val isBossEnraged = isBossArena && boss.hp > 0 && bossPhase2Triggered
         val isGateUnlocked = isBossArena && (!boss.isAlive)
+        val zoomProgress = computeBossZoomProgress()
+
+        if (zoomProgress > 0.001f) {
+            val zoomScale = 1f + 0.48f * zoomProgress
+            val targetGlX = DESIGN_WIDTH * 0.5f
+            val targetGlY = DESIGN_HEIGHT - 980f
+            val focusX = 677f + (755f - 677f) * zoomProgress
+            val focusY = 980f + (1045f - 980f) * zoomProgress
+            val focusGlY = DESIGN_HEIGHT - focusY
+            bossZoomTransform.idt()
+                .translate(targetGlX, targetGlY, 0f)
+                .scale(zoomScale, zoomScale, 1f)
+                .translate(-focusX, -focusGlY, 0f)
+            game.batch.transformMatrix = bossZoomTransform
+        }
 
         // 1. Dark Dungeon Valley Background (tinted Crimson Eclipse in Boss Arena)
         if (isBossArena) {
@@ -1489,7 +1603,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             fillCircle(0.12f, 0.04f, 0.07f, 0.92f, 995f, 515f, 96f)
         }
 
-        game.forestScreen?.beginFlexibleWorld()
+        if (zoomProgress <= 0.001f) {
+            game.forestScreen?.beginFlexibleWorld()
+        }
 
         // Dynamic Camera Shake during Boss slams, roars, and defeat
         val shakeX = if (isBossArena && bossScreenShakeTimer > 0f) {
@@ -1509,7 +1625,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             game.batch.setColor(1f, 1f, 1f, 1f)
         }
 
-        // 2B. BOSS ARENA COLOSSEUM PROPS: Isometric Rune Pedestal, Ruin Pillars, Zone 2 Gate & Twin Fire Braziers
+        // 2B. BOSS ARENA COLOSSEUM PROPS: Isometric Rune Pedestal, Zone 2 Gate & Twin Fire Braziers
         if (isBossArena) {
             drawBossArenaEnvironmentProps(shakeX, floatOffset, boss, isBossEnraged, isGateUnlocked)
         }
@@ -1537,7 +1653,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawActiveSpriteVfx(shakeX, floatOffset)
         drawImpactParticles(floatOffset)
         drawMonsterLootPopups(floatOffset)
-        game.forestScreen?.endFlexibleWorld()
+        if (zoomProgress > 0.001f) {
+            game.batch.transformMatrix = bossIdentityTransform
+        } else {
+            game.forestScreen?.endFlexibleWorld()
+        }
     }
 
     private fun drawBossArenaEnvironmentProps(
@@ -1547,19 +1667,25 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         isBossEnraged: Boolean,
         isGateUnlocked: Boolean
     ) {
-        // A. Ancient Isometric Rune Pedestal centered cleanly on the flat stone floor tiles (zero cliff spillover)
+        // A. Ancient Isometric Rune Pedestal centered directly under the Stone Golem's Awakening spot (x=755, y=1095)
         if (runeAltarFrames.size > 0) {
-            val frameIdx = if (isGateUnlocked) {
+            val isAwakening = bossAwakenTimer > 0f
+            val frameIdx = if (isAwakening) {
+                1 + ((islandTime * 14f).toInt() % (runeAltarFrames.size - 1).coerceAtLeast(1))
+            } else if (isGateUnlocked) {
                 1 + ((islandTime * 8f).toInt() % (runeAltarFrames.size - 1).coerceAtLeast(1))
             } else if (boss.hp > 0) {
                 1 + ((islandTime * (if (isBossEnraged) 10f else 5f)).toInt() % (runeAltarFrames.size - 1).coerceAtLeast(1))
             } else 0
             val altarReg = runeAltarFrames[frameIdx.coerceIn(0, runeAltarFrames.size - 1)]
-            val altarW = 420f
-            val altarH = 210f
-            val altarX = 678f + shakeX - altarW * 0.5f
-            val altarY = 1085f + floatOffset - altarH * 0.5f
-            if (isBossEnraged) {
+            val altarW = 410f
+            val altarH = 205f
+            val altarX = 755f + shakeX - altarW * 0.5f
+            val altarY = 1095f + floatOffset - altarH * 0.5f
+            if (isAwakening) {
+                val pulse = 0.85f + 0.15f * sin(islandTime * 16f)
+                game.batch.setColor(1.0f, 0.86f * pulse, 0.45f * pulse, 0.96f)
+            } else if (isBossEnraged) {
                 game.batch.setColor(1.0f, 0.45f, 0.32f, 0.88f)
             } else if (isGateUnlocked) {
                 game.batch.setColor(0.65f, 1.0f, 0.95f, 0.92f)
@@ -1599,21 +1725,24 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             game.batch.setColor(1f, 1f, 1f, 1f)
         }
 
-        // Gate Status Badge cleanly in the sky above the North Apex Portal (never overlaps Golem or props)
-        val badgeW = 284f
-        val badgeH = 42f
-        val badgeX = gateCenterX - badgeW * 0.5f
-        val badgeY = gateCenterY - gateH * 0.5f - 50f
-        if (isGateUnlocked) {
-            drawPanel(badgeX, badgeY, badgeW, badgeH, 0.08f, 0.28f, 0.34f, 0.92f, 0.35f, 0.95f, 1.0f, 1f, 4f)
-            drawCenteredText("GATE ZONA II: OPEN!", gateCenterX, badgeY + badgeH * 0.5f, 0.46f, 0.55f, 1.0f, 0.95f, 1f)
-        } else {
-            drawPanel(badgeX, badgeY, badgeW, badgeH, 0.18f, 0.06f, 0.08f, 0.90f, 0.88f, 0.28f, 0.22f, 1f, 4f)
-            lockRegion?.let {
-                game.batch.setColor(1f, 1f, 1f, 1f)
-                drawReg(it, badgeX + 10f, badgeY + 4f, 32f, 34f)
+        // Gate Status Badge cleanly in the sky above the North Apex Portal (hidden during Clean-Layer Awakening Zoom)
+        val hideWorldUiForAwakening = bossAwakenTimer > 0f && bossAwakenCinematicZoom && bossAwakenTimer < 1.75f
+        if (!hideWorldUiForAwakening) {
+            val badgeW = 284f
+            val badgeH = 42f
+            val badgeX = gateCenterX - badgeW * 0.5f
+            val badgeY = gateCenterY - gateH * 0.5f - 50f
+            if (isGateUnlocked) {
+                drawPanel(badgeX, badgeY, badgeW, badgeH, 0.08f, 0.28f, 0.34f, 0.92f, 0.35f, 0.95f, 1.0f, 1f, 4f)
+                drawCenteredText("GATE ZONA II: OPEN!", gateCenterX, badgeY + badgeH * 0.5f, 0.46f, 0.55f, 1.0f, 0.95f, 1f)
+            } else {
+                drawPanel(badgeX, badgeY, badgeW, badgeH, 0.18f, 0.06f, 0.08f, 0.90f, 0.88f, 0.28f, 0.22f, 1f, 4f)
+                lockRegion?.let {
+                    game.batch.setColor(1f, 1f, 1f, 1f)
+                    drawReg(it, badgeX + 10f, badgeY + 4f, 32f, 34f)
+                }
+                drawCenteredText("SEGEL ZONA II", gateCenterX + 14f, badgeY + badgeH * 0.5f, 0.46f, 1.0f, 0.75f, 0.68f, 1f)
             }
-            drawCenteredText("SEGEL ZONA II", gateCenterX + 14f, badgeY + badgeH * 0.5f, 0.46f, 1.0f, 0.75f, 0.68f, 1f)
         }
 
         // C. Twin Animated Fire Braziers flanking the North Apex Portal (clear of bones, sign, Hero & Golem)
@@ -1707,16 +1836,28 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         floatOffset: Float
     ) {
         val isEnraged = bossPhase2Triggered && m.hp > 0
-        val baseW = if (isEnraged) 445f else 420f
-        val baseH = if (isEnraged) 445f else 420f
+        // Kronovi's 100x100 cell has the standing Golem at ~48% of cell width/height;
+        // 640px cell size renders a towering ~308px Boss body cleanly anchored on the Rune Altar.
+        val baseW = if (isEnraged) 680f else 640f
+        val baseH = if (isEnraged) 680f else 640f
         val originX = baseW * 0.5f
-        val originY = baseH * 0.16f
+
+        // During Awakening (stone pile at bottom of 100x100 cell -> standing Golem at y=69),
+        // smoothly interpolate originY so the stone pile sits squarely on the Rune Altar center
+        // and rises seamlessly onto its feet.
+        val awakenPileBlend = when {
+            bossAwakenTimer > 0f && bossAwakenTimer < 0.42f -> 0f
+            bossAwakenTimer >= 0.42f && bossAwakenTimer < 1.25f -> ((bossAwakenTimer - 0.42f) / 0.83f).coerceIn(0f, 1f)
+            m.state == MobState.DYING -> (1f - (m.deathTimer / 0.95f)).coerceIn(0f, 1f)
+            else -> 1f
+        }
+        val originY = baseH * (0.11f + 0.17f * awakenPileBlend)
 
         // Isometric Ground Shadow beneath the Golem's feet (never spills off cliff edge)
         if (groundShockwaveFrames.size > 0) {
-            val shadowW = baseW * 0.58f
-            val shadowH = baseH * 0.20f
-            game.batch.setColor(0.04f, 0.02f, 0.03f, 0.42f)
+            val shadowW = baseW * 0.40f
+            val shadowH = baseH * 0.14f
+            game.batch.setColor(0.04f, 0.02f, 0.03f, 0.44f)
             drawReg(groundShockwaveFrames[0], x - shadowW * 0.5f, y + 6f - shadowH * 0.5f, shadowW, shadowH)
             game.batch.setColor(1f, 1f, 1f, 1f)
         }
@@ -1729,44 +1870,64 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             game.batch.setColor(1f, 1f, 1f, 1f)
         }
 
-        // Select active multi-frame animation strip for the Stone Golem
-        val frames = when (m.state) {
-            MobState.IDLE -> golemIdleFrames
-            MobState.WALKING -> golemWalkFrames
-            MobState.ATTACKING -> golemAttackFrames
-            MobState.HURT -> golemHurtFrames
-            MobState.DYING -> golemDeathFrames
-        }
-
-        val activeRegion: TextureRegion = if (frames.size > 0) {
-            val frameDuration = when (m.state) {
-                MobState.IDLE -> if (isEnraged) 0.11f else 0.15f
-                MobState.WALKING -> if (isEnraged) 0.085f else 0.115f
-                MobState.ATTACKING -> 0.095f
-                MobState.HURT -> 0.06f
-                MobState.DYING -> 0.20f
+        // Select active hand-drawn animation frame (including Option A Altar Awakening Sequence)
+        val activeRegion: TextureRegion = if (bossAwakenTimer > 0f && golemAwakenFrames.size > 0) {
+            when {
+                bossAwakenTimer < 0.42f -> golemAwakenFrames[0] // Dormant ancient stone pile on the altar
+                bossAwakenTimer < 1.25f -> {
+                    val progress = ((bossAwakenTimer - 0.42f) / 0.83f).coerceIn(0f, 0.999f)
+                    val idx = (progress * golemAwakenFrames.size).toInt().coerceIn(0, golemAwakenFrames.size - 1)
+                    golemAwakenFrames[idx]
+                }
+                else -> {
+                    // Roar & Ground Stomp climax (1.25s..2.35s)
+                    if (golemStompFrames.size > 0) {
+                        val roarIdx = ((bossAwakenTimer - 1.25f) / 0.085f).toInt().coerceIn(0, golemStompFrames.size - 1)
+                        golemStompFrames[roarIdx]
+                    } else {
+                        golemAwakenFrames[golemAwakenFrames.size - 1]
+                    }
+                }
             }
-            val looping = (m.state == MobState.IDLE || m.state == MobState.WALKING)
-            val time = when (m.state) {
-                MobState.ATTACKING -> m.attackTimer
-                MobState.HURT -> (0.24f - m.hurtTimer).coerceAtLeast(0f)
-                MobState.DYING -> m.deathTimer
-                else -> m.animTime
-            }
-            val rawIndex = (time / frameDuration).toInt()
-            val frameIndex = if (looping) {
-                rawIndex % frames.size
-            } else {
-                rawIndex.coerceIn(0, frames.size - 1)
-            }
-            frames[frameIndex]
         } else {
-            golemRegion ?: return
+            val frames = when (m.state) {
+                MobState.IDLE -> golemIdleFrames
+                MobState.WALKING -> golemWalkFrames
+                MobState.ATTACKING -> if (m.attackVariant == 0 || golemStompFrames.size == 0) golemAttackFrames else golemStompFrames
+                MobState.HURT -> golemHurtFrames
+                MobState.DYING -> golemDeathFrames
+            }
+            if (frames.size > 0) {
+                val frameDuration = when (m.state) {
+                    MobState.IDLE -> if (isEnraged) 0.11f else 0.15f
+                    MobState.WALKING -> if (isEnraged) 0.08f else 0.105f
+                    MobState.ATTACKING -> 0.76f / frames.size.coerceAtLeast(1)
+                    MobState.HURT -> 0.04f
+                    MobState.DYING -> 1.15f / frames.size.coerceAtLeast(1)
+                }
+                val looping = (m.state == MobState.IDLE || m.state == MobState.WALKING)
+                val time = when (m.state) {
+                    MobState.ATTACKING -> m.attackTimer
+                    MobState.HURT -> (0.24f - m.hurtTimer).coerceAtLeast(0f)
+                    MobState.DYING -> m.deathTimer
+                    else -> m.animTime
+                }
+                val rawIndex = (time / frameDuration).toInt()
+                val frameIndex = if (looping) {
+                    rawIndex % frames.size
+                } else {
+                    rawIndex.coerceIn(0, frames.size - 1)
+                }
+                frames[frameIndex]
+            } else {
+                golemRegion ?: return
+            }
         }
 
-        val scaleX = if (m.facingRight) -1f else 1f
+        // Kronovi's Mecha-Stone Golem faces RIGHT in the spritesheet; flip when facing left toward the Hero
+        val scaleX = if (m.facingRight) 1f else -1f
         val alpha = if (m.state == MobState.DYING) {
-            (1f - (m.deathTimer - 0.65f) / 0.55f).coerceIn(0f, 1f)
+            (1f - (m.deathTimer - 0.85f) / 0.45f).coerceIn(0f, 1f)
         } else 1f
         var tintR = 1f
         var tintG = if (isEnraged) 0.82f + 0.12f * sin(islandTime * 8f) else 1f
@@ -1979,6 +2140,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             )
         }
 
+        // Hide Hero floating HP bar during the Clean-Layer Boss Awakening Zoom
+        if (currentDestinationIndex == 4 && bossAwakenTimer > 0f && bossAwakenCinematicZoom && bossAwakenTimer < 1.75f) {
+            return
+        }
+
         // Hero Health Bar (Figma #239:28)
         val barW = 125f
         val barH = 18f
@@ -2048,6 +2214,52 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun drawMonsterZoneTopHud() {
+        // Option A Clean-Layer Boss Awakening Cinematic: hide Top HUD & Mega Boss HP Bar while zoomed in on the Altar
+        if (currentDestinationIndex == 4 && bossAwakenTimer > 0f && bossAwakenCinematicZoom && bossAwakenTimer < 1.80f) {
+            val barAlpha = when {
+                bossAwakenTimer < 0.28f -> (bossAwakenTimer / 0.28f).coerceIn(0f, 1f)
+                bossAwakenTimer > 1.48f -> ((1.80f - bossAwakenTimer) / 0.32f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+            val topBarH = 140f * barAlpha
+            val botBarH = 148f * barAlpha
+            fillRect(0.03f, 0.02f, 0.04f, 0.94f * barAlpha, 0f, 0f, DESIGN_WIDTH, topBarH)
+            fillRect(0.88f, 0.62f, 0.24f, 0.78f * barAlpha, 0f, topBarH - 3f, DESIGN_WIDTH, 3f)
+
+            val botBarY = 1640f - botBarH
+            fillRect(0.03f, 0.02f, 0.04f, 0.94f * barAlpha, 0f, botBarY, DESIGN_WIDTH, botBarH)
+            fillRect(0.88f, 0.62f, 0.24f, 0.78f * barAlpha, 0f, botBarY, DESIGN_WIDTH, 3f)
+
+            if (bossAwakenTimer >= 0.78f) {
+                val titleAlpha = when {
+                    bossAwakenTimer < 1.02f -> ((bossAwakenTimer - 0.78f) / 0.24f).coerceIn(0f, 1f)
+                    bossAwakenTimer > 1.50f -> ((1.80f - bossAwakenTimer) / 0.30f).coerceIn(0f, 1f)
+                    else -> 1f
+                }
+                drawCenteredText(
+                    "ANCIENT STONE GOLEM",
+                    DESIGN_WIDTH * 0.5f,
+                    botBarY + 52f,
+                    0.82f,
+                    1f,
+                    0.86f,
+                    0.32f,
+                    titleAlpha
+                )
+                drawCenteredText(
+                    "BANGKIT DARI ALTAR • PENJAGA GERBANG ZONA II",
+                    DESIGN_WIDTH * 0.5f,
+                    botBarY + 102f,
+                    0.50f,
+                    0.96f,
+                    0.62f,
+                    0.42f,
+                    titleAlpha
+                )
+            }
+            return
+        }
+
         drawTopInterface(showForestBanner = false)
         drawPanel(64f, 100f, 490f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
@@ -2107,7 +2319,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             fillRect(0.04f, 0.02f, 0.03f, 1f, barX - 4f, barY - 4f, barW + 8f, barH + 8f)
             fillRect(0.28f, 0.07f, 0.08f, 1f, barX, barY, barW, barH)
 
-            val actualRatio = (boss.hp.coerceAtLeast(0).toFloat() / boss.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val rawRatio = (boss.hp.coerceAtLeast(0).toFloat() / boss.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val actualRatio = if (bossAwakenTimer > 0f && bossAwakenCinematicZoom) {
+                bossDisplayedHpRatio.coerceIn(0f, rawRatio)
+            } else {
+                rawRatio
+            }
             val trailRatio = bossDisplayedHpRatio.coerceIn(actualRatio, 1f)
 
             // White/golden hit-lag trail bar
@@ -3057,6 +3274,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         bossRoarSound?.dispose()
         bossDeathRoarSound?.dispose()
         bossVictorySound?.dispose()
+        bossAwakenRumbleSound?.dispose()
+        bossAwakenShakeSound?.dispose()
         try { bossBgmMusic?.dispose() } catch (_: Exception) {}
     }
 }

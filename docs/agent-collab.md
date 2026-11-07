@@ -101,6 +101,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | STUDIO-01 | Adaptasi 4 Studio Personas & On-Demand Skills hemat token | Gemini | Selesai | `.agents/skills/**`, `AGENTS.md` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | 4 skill on-demand (`gearworks-economy-balance`, `gearworks-visual-director`, `gearworks-zone-story-architect`, `gearworks-qa-gate`) tanpa membebani konteks awal |
 | BOSS-02 | Overhaul Stone Golem Boss Arena: Gate Zona 2, Altar Rune Isometrik, VFX Pixel Art, Phase 2 Overdrive, Raid HP Bar, Boss OST & SFX | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | Atmosfer Blood Moon, Altar Rune isometrik, Pilar Reruntuhan, Gerbang Zona 2 (Tersegel -> Terbuka), Mega Boss HP Bar atas, Phase 2 Magma Overdrive, Boss Battle OST & 8 SFX baru |
 | BOSS-03 | Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Stun-Lock Boss & Tata Letak Prop Arena Tanpa Tumpang Tindih | Gemini | Selesai | `ZoneGdxScreen.kt`, `stone_golem_spritesheet.png` | `[gemini] Animate Stone Golem multi-frame spritesheet and fix Boss Arena prop overlap` | Spritesheet artikulasi 5-baris (Idle 6f, Walk 8f, Attack Slam 8f, Hurt 4f, Death 6f); perbaiki bug stun-lock boss; rapikan posisi Portal di puncak utara pulau tanpa tumpang tindih |
+| BOSS-04 | Sinematik Awakening Stone Golem Opsi A (Clean Layer -> Zoom Altar -> Bangkit dari Altar -> Roar -> Zoom Out -> Hero Charge) & Spritesheet Golem Pixel Art Asli (Kronovi 67-frame) via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `mecha_stone_golem_sheet.png`, `sfx_boss_stone_awaken_rumble.wav`, `sfx_boss_awaken_shake.ogg` | `[gemini] Implement Boss Awakening cinematic zoom sequence with hand-drawn Golem spritesheet` | Hapus sprite rig prosedural; pakai spritesheet hand-drawn Kronovi 1000x1000 (14f Awaken Rise, 10f Stomp/Roar, 7f Heavy Smash, 8f Walk, 14f Death Crumble); sinematik Opsi A 2.35s dengan letterbox, kamera zoom 1.48x ke Altar Rune, dan pengisian Mega Boss HP Bar |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -125,6 +126,25 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — BOSS-04 — Gemini → user / OpenCode
+- **Task:** Implementasi **Opsi A Sinematik Awakening Stone Golem (*"The Awakening of Stone Golem"* — Clean UI Layer → Zoom-In ke Altar Rune → Golem Bangkit & Menyatu dari Tumpukan Batu di Altar → Mengaum & Shockwave → Zoom-Out & UI Kembali → Hero Maju Menyerang)** menggunakan aset pixel art hand-drawn murni (tanpa AI/prosedural) yang diunduh via `camofox-browser` ke `C:\Users\thisi\OneDrive\Documents\ASSET_GAME`.
+- **Status:** Selesai; unit test 100% hijau, `assembleDebug` lulus (12s), dan terpasang di Android Emulator (`emulator-5554`).
+- **Aset Eksternal Asli yang Diunduh via Camofox (`C:\Users\thisi\OneDrive\Documents\ASSET_GAME`):**
+  - `Boss_Golem_Spritesheet_Pack\kronovi_mecha_stone_golem_sheet.png` (Kronovi — *Boss: Mecha-Stone Golem*, `1000×1000` px, grid `10×10` cell `100×100` px, 67 frame pixel-art hand-drawn murni) → disalin ke `app/src/main/assets/game/object/BOSS_FX/mecha_stone_golem_sheet.png` (dan menghapus `stone_golem_spritesheet.png` hasil rig Python sebelumnya).
+  - `Boss_Golem_Spritesheet_Pack\lpc_golem_sheet.png`, `lpc_stone_golem_sheet.png`, `oga_stone_golem.png` (koleksi cadangan Golem di `ASSET_GAME`).
+  - `Boss_Battle_Audio\sfx_boss_stone_awaken_rumble.wav` & `sfx_boss_awaken_shake.ogg` (OpenGameArt CC0) → disalin ke `app/src/main/assets/game/object/AUDIO/`.
+- **Detail Implementasi (`ZoneGdxScreen.kt`):**
+  - **14-Frame Hand-Drawn Altar Awakening & 67-Frame Full Combat Set:**
+    - `golemAwakenFrames` (14 frame): Dari tumpukan batu kuno yang tertidur di tengah Altar Rune (`755f, 1095f`), batu-batu melayang terangkat oleh energi rune dan menyatu membentuk tubuh raksasa Stone Golem.
+    - `golemStompFrames` (10 frame): Auman dan hentakan kaki penghancur bumi saat puncak kebangkitan & variasi serangan *Earthquake Slam*.
+    - `golemAttackFrames` (7 frame), `golemWalkFrames` (8 frame), `golemIdleFrames` (4 frame), `golemHurtFrames` (8 frame), `golemDeathFrames` (14 frame runtuh kembali menjadi tumpukan batu).
+  - **Alur Sinematik Opsi A (`2.35s` saat masuk Zona 5, atau `0.85s` bangkit cepat tanpa zoom saat respawn AFK):**
+    1. **Clean Layer & Camera Zoom-In (`0.00s – 0.42s`):** Top HUD, Mega Boss HP Bar, floating HP bar Hero, dan badge `SEGEL ZONA II` disembunyikan sementara; bar sinematik letterbox hitam-emas muncul; kamera melakukan smooth zoom `1.0x → 1.48x` tepat ke pusat Altar Rune (`755f, 1045f`) diiringi gemuruh batu (`sfx_boss_stone_awaken_rumble.wav`).
+    2. **Altar Rise (`0.42s – 1.25s`):** Altar Rune berpendar emas cepat, kilat gelap & debu batu menyembur, dan 14 frame `golemAwakenFrames` memutar kebangkitan Golem keluar dari altar bersama banner sinematik `ANCIENT STONE GOLEM • BANGKIT DARI ALTAR • PENJAGA GERBANG ZONA II`.
+    3. **Awakening Roar (`1.25s – 1.70s`):** Golem menyelesaikan 10 frame hentakan & auman (`boss_roar.wav` + `sfx_boss_awaken_shake.ogg`) yang memancarkan gelombang kejut isometrik di lantai batu.
+    4. **Camera Zoom-Out, UI Return & Hero Charge (`1.70s – 2.35s`):** Kamera kembali mulus ke `1.0x`, layar HUD kembali normal, Mega Boss HP Bar mengisi penuh `0% → 100%`, dan barulah Hero yang menunggu siaga di sisi kiri (`x = 455f`) berlari maju menebas Stone Golem.
+- **Commit:** `[gemini] Implement Boss Awakening cinematic zoom sequence with hand-drawn Golem spritesheet`
 
 ### Handoff — 2026-11-07 — BOSS-03 — Gemini → user / OpenCode
 - **Task:** Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Bug Stun-Lock Boss & Pembersihan Tata Letak Prop Arena Tanpa Tumpang Tindih (`ZoneGdxScreen.kt`).
