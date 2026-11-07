@@ -98,6 +98,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | STORY-01-UI | Tahap 3 UI: StoryDialog Kakek Smith, Quest Button & Live Tracking | Gemini | Selesai | `StoryDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Dialog Kakek Smith, intro cerita, checklist objektif + progress bar, klaim hadiah beranimasi, auto-refresh live |
 | MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, 3 Tab (Beli/Jual/Deal) & Tombol Toko | Gemini | Selesai | `MerchantDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Modal pasar abad pertengahan, tab beli material, jual batangan & gear cadangan, penawaran diskon 50% harian, tombol gerobak di HUD |
 | PROLOGUE-01 | Prologue Pembuka Game: Sosok Bayangan Kuno, Lore Bengkel & Replay | Gemini | Selesai | PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt | [gemini] Add mysterious silhouette story prologue cutscene and replay option | Cutscene pembuka 5 langkah dengan Sosok Bayangan Kuno, rim-lighting tempa, narasi runtuhnya GearWorks, tombol hanya LANJUT (tanpa skip), trigger otomatis saat pertama main + tombol replay di StoryDialog |
+| BOSS-01 | Pemisahan Zona Stone Golem Boss Arena & Monster Zone | Gemini | Selesai | ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt | [gemini] Separate Stone Golem Boss into dedicated Boss Arena zone | Memisahkan Stone Golem dari Monster Zone kroco Orc ke Destination 5 khusus (STONE GOLEM BOSS); banner Boss Arena bertengkorak emas; tombol navigasi GO TO aktif bolak-balik; Boss HP 240 dengan visual animasi & bar HP emas megah |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -122,6 +123,21 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — BOSS-01 — Gemini → user / OpenCode
+- **Task:** Pemisahan Zona Stone Golem Boss Arena & Monster Zone (ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt).
+- **Status:** Selesai; unit test hijau (83/83 test), APK terpasang dan terverifikasi live di Android Emulator.
+- **Detail Implementasi:**
+  - **Pemisahan Entitas & Arena:** Stone Golem dihapus dari 
+egularMonsters di Monster Zone (sekarang murni 4 Orc kroco LV.1..4 untuk quest grinding Bab 3). Stone Golem dipindahkan ke arena khususnya sendiri di ossMonsters (Destination 5 / Baris 5).
+  - **Aktivasi Zona STONE GOLEM BOSS:** Baris ke-5 pada daftar destinasi diaktifkan tombol hijau [GO TO] (tidak lagi terkunci).
+  - **Banner Khusus Boss Arena:** Ketika berada di Destination 5, header atas otomatis berubah menjadi 👑 BOSS ARENA • STONE GOLEM dengan logo tengkorak emas.
+  - **Navigasi Bolak-Balik Real-Time:** Player dapat berpindah secara mulus antara MONSTER ZONE (kroco Orc) dan STONE GOLEM BOSS (arena bos) via ZoneGdxScreen, FactoryScreenView, dan GameActivity.
+  - **Statistik & Visual Boss:** Stone Golem memiliki 240 HP, Level 8, animasi serangan bantingan tanah (ground smash) dengan partikel batu magma, bar HP emas megah 👑 BOSS • ANCIENT STONE GOLEM, dan hadiah kemenangan +50 Koin & +200 EXP yang terhubung ke questline Chapter 4.
+- **Yang sudah dicek:**
+  - Build & unit test lulus (83/83 test lulus).
+  - Terverifikasi langsung di Android Emulator API 37: screenshot pertarungan 1v1 melawan Stone Golem Boss, animasi kalah crumbling into ash, reward floating text (+50 Gold, +200 XP), dan transisi bolak-balik antar zona.
+- **Commit:** [gemini] Separate Stone Golem Boss into dedicated Boss Arena zone
 
 ### Handoff — 2026-11-07 — PROLOGUE-01 — Gemini → user / OpenCode
 - **Task:** Prologue Pembuka Game & Lore Sosok Bayangan Misterius (PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt).

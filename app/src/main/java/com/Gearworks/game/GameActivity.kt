@@ -103,11 +103,13 @@ class GameActivity : AndroidApplication() {
             menuTitleMotion = { game.compactTitleMotion }
             menuBodyMotion = { game.compactBodyMotion }
             zoneVisible = { game.menuZone }
-            activeDestination = { when (game.activeZone) {
-                ActiveZone.MINING -> 0
-                ActiveZone.MONSTER -> 2
-                else -> 1
-            } }
+            activeDestination = {
+                game.zoneScreen?.currentDestinationIndex ?: when (game.activeZone) {
+                    ActiveZone.MINING -> 0
+                    ActiveZone.MONSTER -> 2
+                    else -> 1
+                }
+            }
             onSelectDestination = { index -> travelToZone(index) }
             onSelectFocus = { focus -> changeAfkFocus(focus) }
             onNavigateHome = { goPage(false) }
@@ -252,9 +254,18 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun travelToZone(index: Int, respawning: Boolean = false) {
-        if (game.navigationLocked || index !in 0..2 || (HeroGameState.hp <= 0 && !respawning)) return
-        val destination = when (index) { 0 -> ActiveZone.MINING; 2 -> ActiveZone.MONSTER; else -> ActiveZone.FOREST }
-        if (game.activeZone == destination) return
+        if (game.navigationLocked || (index !in 0..2 && index != 4) || (HeroGameState.hp <= 0 && !respawning)) return
+        val destination = when (index) {
+            0 -> ActiveZone.MINING
+            2, 4 -> ActiveZone.MONSTER
+            else -> ActiveZone.FOREST
+        }
+        val currentDest = game.zoneScreen?.currentDestinationIndex ?: when (game.activeZone) {
+            ActiveZone.MINING -> 0
+            ActiveZone.MONSTER -> 2
+            else -> 1
+        }
+        if (currentDest == index && !respawning) return
         lockNavigation()
         transitionShield.visibility = View.VISIBLE
         val begin = {

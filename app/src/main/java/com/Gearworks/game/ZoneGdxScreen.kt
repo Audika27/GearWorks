@@ -72,7 +72,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     enum class MobType {
         ORC,
         WOLF,
-        BOAR
+        BOAR,
+        STONE_GOLEM
     }
 
     enum class MobState {
@@ -155,6 +156,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var monsterNestLogoRegion: TextureRegion? = null
     private var swordRegion: TextureRegion? = null
     private var boarRegion: TextureRegion? = null
+    private var golemRegion: TextureRegion? = null
 
     // Top HUD Regions
     private var forestLogoRegion: TextureRegion? = null
@@ -219,19 +221,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     // Interactive State
     private var focusMode: FocusMode = FocusMode.MATERIAL
-    private var currentDestinationIndex: Int = 1 // 0: Mining, 1: Forest (Active), 2: Monster, 3: Crystal, 4: Golem
+    var currentDestinationIndex: Int = 1 // 0: Mining, 1: Forest (Active), 2: Monster Zone, 3: Crystal, 4: Stone Golem Boss
         fun setDestination(destIndex: Int) {
         if (currentDestinationIndex != destIndex) {
             currentDestinationIndex = destIndex
             zoneTransitionFlash = 1f
-            if (destIndex == 2) {
-                for (m in monsters) {
-                    m.knockbackTimer = 0f
-                    m.hurtTimer = 0f
-                    if (m.state == MobState.HURT) {
-                        m.state = MobState.IDLE
-                    }
-                }
+            if (destIndex == 2 || destIndex == 4) {
+                resetMonstersForZone()
             }
         }
     }
@@ -265,13 +261,34 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var heroRespawnTime = 0f
     private var respawnQueued = false
 
-    private val monsters = arrayOf(
-        MonsterEntity(MobType.ORC, homeX = 760f, homeY = 1140f, maxHp = 4),
+    // Regular Monster Zone mobs (Destination 2)
+    private val regularMonsters = arrayOf(
+        MonsterEntity(MobType.ORC, homeX = 760f, homeY = 1140f, maxHp = 4, level = 1),
         MonsterEntity(MobType.ORC, homeX = 640f, homeY = 1220f, maxHp = 3, level = 2),
         MonsterEntity(MobType.ORC, homeX = 820f, homeY = 1260f, maxHp = 4, level = 3),
-        // Placeholder boss sampai aset Stone Golem dari lane visual siap.
-        MonsterEntity(MobType.ORC, homeX = 1030f, homeY = 1320f, maxHp = 45, level = 8, isBoss = true)
+        MonsterEntity(MobType.ORC, homeX = 960f, homeY = 1190f, maxHp = 5, level = 4)
     )
+
+    // Dedicated Stone Golem Boss Arena (Destination 4 / Row 5)
+    private val bossMonsters = arrayOf(
+        MonsterEntity(MobType.STONE_GOLEM, homeX = 880f, homeY = 1230f, maxHp = 240, level = 8, isBoss = true)
+    )
+
+    private val currentMonsters: kotlin.Array<MonsterEntity>
+        get() = if (currentDestinationIndex == 4) bossMonsters else regularMonsters
+
+    private fun resetMonstersForZone() {
+        monsterTargetIndex = -1
+        monsterAttackTimer = 0f
+        monsterHasHitThisSwing = false
+        for (m in currentMonsters) {
+            m.knockbackTimer = 0f
+            m.hurtTimer = 0f
+            if (m.state == MobState.HURT) {
+                m.state = MobState.IDLE
+            }
+        }
+    }
     private val monsterPopups = ArrayList<LootPopup>(16)
 
     // Reusable sorting container (Zero Heap Allocation)
@@ -421,6 +438,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         orcAttack2Frames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Attack02.png", 6, 100, 100)
         orcHurtFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Hurt.png", 4, 100, 100)
         orcDeathFrames = loadStripFrames("game/object/OTHER/MOBS/orc/Orc_Death.png", 4, 100, 100)
+        golemRegion = loadRegion("game/object/OTHER/MOBS/golem.png")
 
         // Audio & Callbacks
         try {
@@ -428,11 +446,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             treeFallSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/tree_fall.wav"))
             pickupSound = Gdx.audio.newSound(Gdx.files.internal("game/object/AUDIO/wood_pickup.wav"))
 
-            world.onChopSound = { if (currentDestinationIndex != 2) chopSound?.play(0.85f) }
-            world.onTreeFallSound = { if (currentDestinationIndex != 2) treeFallSound?.play(0.90f) }
-            world.onWoodPickupSound = { if (currentDestinationIndex != 2) pickupSound?.play(0.75f) }
+            world.onChopSound = { if (currentDestinationIndex != 2 && currentDestinationIndex != 4) chopSound?.play(0.85f) }
+            world.onTreeFallSound = { if (currentDestinationIndex != 2 && currentDestinationIndex != 4) treeFallSound?.play(0.90f) }
+            world.onWoodPickupSound = { if (currentDestinationIndex != 2 && currentDestinationIndex != 4) pickupSound?.play(0.75f) }
             world.onImpactSparks = { col, row ->
-                if (currentDestinationIndex != 2) spawnImpactParticles(col, row)
+                if (currentDestinationIndex != 2 && currentDestinationIndex != 4) spawnImpactParticles(col, row)
             }
         } catch (_: Exception) {}
 
@@ -735,7 +753,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         )
     }
 
-    val isMonsterActive: Boolean get() = currentDestinationIndex == 2 || game.activeZone == ActiveZone.MONSTER
+    val isMonsterActive: Boolean get() = currentDestinationIndex == 2 || currentDestinationIndex == 4 || game.activeZone == ActiveZone.MONSTER
     val isMiningActive: Boolean get() = currentDestinationIndex == 0 || game.activeZone == ActiveZone.MINING
 
     fun advanceMonsterScene(dt: Float, fromHome: Boolean = false) {
@@ -859,8 +877,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
 
         // 1. Update each Orc mob's timers & states
-        for (i in monsters.indices) {
-            val m = monsters[i]
+        for (i in currentMonsters.indices) {
+            val m = currentMonsters[i]
             m.animTime += dt
             if (m.knockbackTimer > 0f) {
                 m.knockbackTimer = (m.knockbackTimer - dt).coerceAtLeast(0f)
@@ -896,6 +914,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                             }
                         )
                         if (damage > 0) { heroDamage.add(HeroDamage(damage)); heroHitFlash = 0.18f }
+                        if (m.isBoss) {
+                            treeFallSound?.play(0.85f)
+                            spawnRockSlamSparks(m.x, m.y)
+                        }
                     }
                     if (m.attackTimer >= 0.60f) {
                         m.attackTimer = 0f
@@ -908,7 +930,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                         m.deathTimer = 0f
                         m.state = MobState.IDLE
                         m.hp = 0
-                        m.respawnTimer = if (m.isBoss) 10f else 3.5f
+                        m.respawnTimer = if (m.isBoss) 5f else 3.5f
                         m.hurtTimer = 0f
                         m.knockbackTimer = 0f
                     }
@@ -950,13 +972,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
 
         // 3. Hero AI state machine in Monster Zone
-        val target = if (monsterTargetIndex in monsters.indices) monsters[monsterTargetIndex] else null
+        val target = if (monsterTargetIndex in currentMonsters.indices) currentMonsters[monsterTargetIndex] else null
         if (target == null || !target.isAlive) {
             // Find next alive monster
             var bestIdx = -1
             var bestDist = Float.MAX_VALUE
-            for (i in monsters.indices) {
-                val m = monsters[i]
+            for (i in currentMonsters.indices) {
+                val m = currentMonsters[i]
                 if (m.isAlive) {
                     val dx = m.x - monsterHeroX
                     val dy = m.y - monsterHeroY
@@ -991,9 +1013,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
         }
 
-        val activeTarget = monsters[monsterTargetIndex]
-        // Hero stands within striking range of the Orc
-        val standOffset = if (monsterHeroX <= activeTarget.x) -105f else 105f
+        val activeTarget = currentMonsters[monsterTargetIndex]
+        // Hero stands within striking range of the Orc or towering Stone Golem
+        val offsetDist = if (activeTarget.isBoss) 175f else 105f
+        val standOffset = if (monsterHeroX <= activeTarget.x) -offsetDist else offsetDist
         val standX = activeTarget.x + standOffset
         val standY = activeTarget.y
         val dx = standX - monsterHeroX
@@ -1031,18 +1054,25 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 val baseAtk = HeroGameState.totalAtk
                 val damage = ((baseAtk / 5).coerceAtLeast(1)) * if (isSpecial) 2 else 1
                 activeTarget.hp -= damage
-                activeTarget.knockbackTimer = 0.35f
+                activeTarget.knockbackTimer = if (activeTarget.isBoss) 0.20f else 0.35f
                 activeTarget.knockbackDir = if (activeTarget.x >= monsterHeroX) 1f else -1f
                 chopSound?.play(if (isSpecial) 1.0f else 0.85f)
-                spawnSwordSparks(activeTarget.x, activeTarget.y - 65f)
+                val sparkX = if (activeTarget.isBoss) {
+                    activeTarget.x + (if (monsterHeroX <= activeTarget.x) -75f else 75f)
+                } else activeTarget.x
+                val sparkY = if (activeTarget.isBoss) activeTarget.y - 85f else activeTarget.y - 65f
+                spawnSwordSparks(sparkX, sparkY)
 
                 if (activeTarget.hp <= 0) {
-                    // Orc defeated!
+                    // Mob or Ancient Stone Golem defeated!
                     activeTarget.state = MobState.DYING
                     activeTarget.deathTimer = 0f
                     activeTarget.hurtTimer = 0f
                     monsterKillCount++
                     GameStory.onMonsterDefeated(activeTarget.level, isBoss = activeTarget.isBoss)
+                    if (activeTarget.isBoss) {
+                        spawnRockSlamSparks(activeTarget.x, activeTarget.y)
+                    }
                     val reward = if (activeTarget.isBoss) 50 else 5
                     val expReward = CombatRewards.experience(
                         if (activeTarget.isBoss) 200 else 25,
@@ -1090,6 +1120,24 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
     }
 
+    private fun spawnRockSlamSparks(px: Float, py: Float) {
+        for (i in 0 until 16) {
+            val angle = (-Math.PI * 0.05 - Math.random() * Math.PI * 0.9).toFloat()
+            val speed = 280f + Math.random().toFloat() * 360f
+            val vx = cos(angle) * speed
+            val vy = sin(angle) * speed
+            val life = 0.22f + Math.random().toFloat() * 0.20f
+            val size = 6f + Math.random().toFloat() * 8f
+            val pick = (Math.random() * 3).toInt()
+            val r = if (pick == 0) 0.98f else if (pick == 1) 0.48f else 0.82f
+            val g = if (pick == 0) 0.52f else if (pick == 1) 0.50f else 0.72f
+            val b = if (pick == 0) 0.12f else if (pick == 1) 0.38f else 0.50f
+            if (particles.size < 48) {
+                particles.add(ImpactParticle(px, py - 35f, vx, vy, life, life, r, g, b, size))
+            }
+        }
+    }
+
     // -------------------------------------------------------------------------
     // MONSTER ZONE SCENE RENDERING (FIGMA #101:421 + RED-SCARF HERO VS ORCS)
     // -------------------------------------------------------------------------
@@ -1117,12 +1165,17 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Ambient mist wisps across the dungeon island
         drawWindWisps(floatOffset)
 
+        // Boss Arena fiery aura overlay
+        if (currentDestinationIndex == 4) {
+            fillRect(0.95f, 0.35f, 0.05f, 0.07f, 0f, 0f, DESIGN_WIDTH, game.visibleSceneHeight)
+        }
+
         // 3. Draw Monsters & Hero depth-sorted by Y coordinate
         val heroFootY = monsterHeroY
         var heroDrawn = false
 
-        for (i in monsters.indices) {
-            val m = monsters[i]
+        for (i in currentMonsters.indices) {
+            val m = currentMonsters[i]
             if (!heroDrawn && heroFootY < m.y) {
                 drawMonsterZoneHero(floatOffset)
                 heroDrawn = true
@@ -1172,6 +1225,131 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         game.batch.setColor(1f, 1f, 1f, 1f)
     }
 
+
+    private fun drawStoneGolem(
+        m: MonsterEntity,
+        x: Float,
+        y: Float,
+        floatOffset: Float
+    ) {
+        val golem = golemRegion ?: return
+        val baseW = 380f
+        val baseH = 380f
+        val originX = baseW * 0.5f
+        val originY = baseH * 0.25f
+
+        var scaleX = if (m.facingRight) -1f else 1f
+        var scaleY = 1f
+        var rot = 0f
+        var animOffsetY = 0f
+        var animOffsetX = 0f
+        var alpha = 1f
+        var tintR = 1f
+        var tintG = 1f
+        var tintB = 1f
+
+        when (m.state) {
+            MobState.IDLE -> {
+                val breath = sin(m.animTime * 2.8f) * 0.035f
+                scaleY = 1f + breath
+                scaleX *= (1f - breath * 0.4f)
+                animOffsetY = breath * 12f
+            }
+            MobState.WALKING -> {
+                val stride = sin(m.animTime * 5.5f)
+                rot = stride * 4.5f * (if (m.facingRight) -1f else 1f)
+                animOffsetY = abs(stride) * 14f
+                scaleY = 1f - abs(stride) * 0.04f
+            }
+            MobState.ATTACKING -> {
+                val t = m.attackTimer
+                if (t < 0.30f) {
+                    val progress = (t / 0.30f).coerceIn(0f, 1f)
+                    val windup = progress * progress
+                    rot = -windup * 12f * (if (m.facingRight) -1f else 1f)
+                    scaleY = 1f + windup * 0.12f
+                    animOffsetY = windup * 16f
+                    animOffsetX = -windup * 15f * (if (m.facingRight) -1f else 1f)
+                } else if (t < 0.48f) {
+                    val progress = ((t - 0.30f) / 0.18f).coerceIn(0f, 1f)
+                    val slam = 1f - progress
+                    rot = slam * 14f * (if (m.facingRight) -1f else 1f)
+                    scaleY = 0.86f + progress * 0.14f
+                    animOffsetY = -slam * 12f
+                    animOffsetX = slam * 20f * (if (m.facingRight) -1f else 1f)
+                    tintG = 0.85f + progress * 0.15f
+                    tintB = 0.50f + progress * 0.50f
+                } else {
+                    val progress = ((t - 0.48f) / 0.12f).coerceIn(0f, 1f)
+                    scaleY = 0.95f + progress * 0.05f
+                }
+            }
+            MobState.HURT -> {
+                val progress = (m.hurtTimer / 0.35f).coerceIn(0f, 1f)
+                rot = -progress * 8f * (if (m.facingRight) -1f else 1f)
+                scaleX *= (1f - progress * 0.08f)
+                scaleY = 1f + progress * 0.06f
+                animOffsetY = progress * 8f
+            }
+            MobState.DYING -> {
+                val progress = (m.deathTimer / 1.2f).coerceIn(0f, 1f)
+                alpha = (1f - progress).coerceIn(0f, 1f)
+                scaleY = (1f - progress * 0.55f).coerceAtLeast(0.1f)
+                scaleX *= (1f + progress * 0.20f)
+                animOffsetY = -progress * 90f
+                val dark = 1f - progress * 0.65f
+                tintR = dark
+                tintG = dark * 0.9f
+                tintB = dark * 0.8f
+            }
+        }
+
+        if (m.knockbackTimer > 0f) {
+            val flash = (m.knockbackTimer / 0.35f).coerceIn(0f, 1f)
+            tintG = (tintG - flash * 0.85f).coerceAtLeast(0.15f)
+            tintB = (tintB - flash * 0.85f).coerceAtLeast(0.15f)
+        }
+
+        val glX = (x + animOffsetX) - originX
+        val glY = DESIGN_HEIGHT - (y + floatOffset - animOffsetY) - originY
+
+        game.batch.setColor(tintR, tintG, tintB, alpha)
+        game.batch.draw(
+            golem,
+            glX,
+            glY,
+            originX,
+            originY,
+            baseW,
+            baseH,
+            scaleX,
+            scaleY,
+            rot
+        )
+        game.batch.setColor(1f, 1f, 1f, 1f)
+
+        if (m.state != MobState.DYING && m.hp > 0) {
+            val label = "BOSS LV.${m.level} - STONE GOLEM"
+            drawCenteredText(label, x, y - 245f, 0.70f, 1f, 0.85f, 0.30f, 1f)
+
+            val barW = 250f
+            val barH = 26f
+            val barX = x - barW / 2f
+            val barY = y - 210f
+
+            // Ornate gold border
+            fillRect(0.85f, 0.65f, 0.18f, 1f, barX - 4f, barY - 4f, barW + 8f, barH + 8f)
+            fillRect(0.12f, 0.08f, 0.08f, 1f, barX - 2f, barY - 2f, barW + 4f, barH + 4f)
+            // Damaged red background
+            fillRect(0.72f, 0.15f, 0.15f, 1f, barX, barY, barW, barH)
+            // Glowing fiery amber HP
+            val hpRatio = (m.hp.toFloat() / m.maxHp.toFloat()).coerceIn(0f, 1f)
+            val fillW = barW * hpRatio
+            fillRect(0.98f, 0.55f, 0.12f, 1f, barX + (barW - fillW), barY, fillW, barH)
+            fillRect(1f, 0.82f, 0.35f, 0.8f, barX + (barW - fillW), barY, fillW, 4f)
+        }
+    }
+
     private fun drawOrcCharacter(
         region: TextureRegion,
         x: Float,
@@ -1211,12 +1389,19 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // Knockback displacement when hurt ("temundur ketika diserang")
         val knockbackX = if (m.knockbackTimer > 0f) {
             val progress = (m.knockbackTimer / 0.35f).coerceIn(0f, 1f)
-            val knockDist = 45f * sin(progress * Math.PI.toFloat())
+            val knockDist = if (m.isBoss) 18f else 45f
             m.knockbackDir * knockDist
         } else 0f
 
         val x = m.x + knockbackX
         val y = m.y + floatOffset
+
+        if (m.type == MobType.STONE_GOLEM || m.isBoss) {
+            if (golemRegion != null) {
+                drawStoneGolem(m, x, y, floatOffset)
+                return
+            }
+        }
 
         val frames = when (m.state) {
             MobState.IDLE -> orcIdleFrames
@@ -1413,11 +1598,20 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawTopInterface(showForestBanner = false)
         drawPanel(64f, 100f, 490f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         game.batch.setColor(1f, 1f, 1f, 1f)
-        monsterNestLogoRegion?.let {
-            val scale = minOf(460f / it.regionWidth, 108f / it.regionHeight)
-            val width = it.regionWidth * scale
-            val height = it.regionHeight * scale
-            drawReg(it, 309f - width / 2f, 166f - height / 2f, width, height)
+        if (currentDestinationIndex == 4) {
+            // Boss Arena Header with Skull Icon
+            bossSkullRegion?.let {
+                drawReg(it, 85f, 122f, 88f, 88f)
+            }
+            drawLeftText("BOSS ARENA", 188f, 148f, 0.72f, 1f, 0.82f, 0.25f, 1f)
+            drawLeftText("STONE GOLEM", 188f, 188f, 0.62f, 0.95f, 0.45f, 0.20f, 1f)
+        } else {
+            monsterNestLogoRegion?.let {
+                val scale = minOf(460f / it.regionWidth, 108f / it.regionHeight)
+                val width = it.regionWidth * scale
+                val height = it.regionHeight * scale
+                drawReg(it, 309f - width / 2f, 166f - height / 2f, width, height)
+            }
         }
     }
 
@@ -2002,8 +2196,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             title = "STONE GOLEM BOSS",
             icon = bossSkullRegion,
             iconX = 76f, iconY = row5Y + 8f, iconW = 102f, iconH = 89f,
-            isCurrent = false,
-            isLocked = true
+            isCurrent = (currentDestinationIndex == 4),
+            isLocked = false
         )
     }
 
@@ -2244,13 +2438,17 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             game.activeZone = ActiveZone.MONSTER
             zoneTransitionFlash = 1f
             pickupSound?.play(0.75f)
-            for (m in monsters) {
-                m.knockbackTimer = 0f
-                m.hurtTimer = 0f
-                if (m.state == MobState.HURT) {
-                    m.state = MobState.IDLE
-                }
-            }
+            resetMonstersForZone()
+            return true
+        }
+
+        // Dest 5: STONE GOLEM BOSS (uiY in 2672f..2777f)
+        if (uiX in 55f..790f && uiY in 2665f..2780f) {
+            currentDestinationIndex = 4
+            game.activeZone = ActiveZone.MONSTER
+            zoneTransitionFlash = 1f
+            pickupSound?.play(0.75f)
+            resetMonstersForZone()
             return true
         }
 
@@ -2259,11 +2457,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     // Native shared panel forwards selections on the GL thread.
     fun selectSharedDestination(index: Int) {
-        if (index !in 0..2) return
+        if (index !in 0..4) return
         currentDestinationIndex = index
         game.activeZone = when (index) {
             0 -> ActiveZone.MINING
-            2 -> ActiveZone.MONSTER
+            2, 4 -> ActiveZone.MONSTER
             else -> ActiveZone.FOREST
         }
         if (index == 1) focusMode = FocusMode.MATERIAL

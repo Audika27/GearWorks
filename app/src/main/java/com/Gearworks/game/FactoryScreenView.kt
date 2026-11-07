@@ -629,7 +629,7 @@ class FactoryScreenView @JvmOverloads constructor(
                 val localY = (dy - top - 229f) * 925f / minOf(2830f - top - 229f, 961f)
                 if (dx in 55f..790f) {
                     val row = ((localY - 205f) / 128f).toInt()
-                    if (localY >= 205f && row in 0..2) onSelectDestination?.invoke(row)
+                    if (localY >= 205f && (row in 0..2 || row == 4)) onSelectDestination?.invoke(row)
                 } else if (dx in 825f..1305f && localY in 145f..622f) {
                     val focus = when (localY) {
                         in 145f..309f -> AfkFocus.MATERIAL
@@ -1464,7 +1464,7 @@ class FactoryScreenView @JvmOverloads constructor(
             picture(assets[i], 76f, y + 54.5f, 100f, 95f)
             textW(c, names[i], 202f, center + 13f, if (i == 4) 375f else 330f, Color.WHITE)
             if (i != current) {
-                val locked = i >= 3
+                val locked = (i == 3)
                 // Buttons keep their original proportions inside the taller rows too.
                 fillRoundRect(c, if (locked) Color.GRAY else Color.rgb(45, 158, 76),
                     590f, center - 25f, 177f, 50f, 24f)
