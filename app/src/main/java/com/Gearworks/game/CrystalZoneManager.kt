@@ -19,8 +19,8 @@ data class CrystalOreNode(
     val id: Int,
     val relX: Float,
     val relY: Float,
-    val w: Float = 143f,
-    val h: Float = 177f,
+    val w: Float = 176f,
+    val h: Float = 156f,
     val maxHp: Float = 300f,
     var hp: Float = 300f,
     var isDepleted: Boolean = false,
@@ -49,8 +49,8 @@ class CrystalZoneManager(private val game: GearWorksGame) {
         const val CRYSTAL_LAND_H = 1052f
 
         const val HERO_DRAW_SIZE = 175f
-        const val ORE_DRAW_W = 143f
-        const val ORE_DRAW_H = 177f
+        const val ORE_DRAW_W = 176f
+        const val ORE_DRAW_H = 156f
 
         fun currentCrystalSwingSeconds(): Float {
             val tier = EquipmentTier.of(HeroGameState.equippedPickaxe?.id)
@@ -79,13 +79,13 @@ class CrystalZoneManager(private val game: GearWorksGame) {
 
     // 7 Crystal Ore Nodes distributed across Crystal Cliff island
     val oreNodes = listOf(
-        CrystalOreNode(id = 1, relX = 539f, relY = 56f),
-        CrystalOreNode(id = 2, relX = 660f, relY = 200f),
-        CrystalOreNode(id = 3, relX = 85f,  relY = 267f),
-        CrystalOreNode(id = 4, relX = 960f, relY = 300f),
-        CrystalOreNode(id = 5, relX = 320f, relY = 336f),
-        CrystalOreNode(id = 6, relX = 550f, relY = 466f),
-        CrystalOreNode(id = 7, relX = 760f, relY = 466f)
+        CrystalOreNode(id = 1, relX = 530f, relY = 70f),
+        CrystalOreNode(id = 2, relX = 670f, relY = 190f),
+        CrystalOreNode(id = 3, relX = 160f, relY = 270f),
+        CrystalOreNode(id = 4, relX = 860f, relY = 290f),
+        CrystalOreNode(id = 5, relX = 330f, relY = 340f),
+        CrystalOreNode(id = 6, relX = 530f, relY = 440f),
+        CrystalOreNode(id = 7, relX = 730f, relY = 440f)
     )
 
     var heroRelX: Float = 538f
@@ -228,9 +228,9 @@ class CrystalZoneManager(private val game: GearWorksGame) {
 
         val target = currentTargetNode
         if (target != null) {
-            val standOffsetX = target.w * 0.5f + if (heroRelX <= target.relX + target.w * 0.5f) -95f else 95f
+            val standOffsetX = target.w * 0.5f + if (heroRelX <= target.relX + target.w * 0.5f) -85f else 85f
             val targetStanceX = target.relX + standOffsetX
-            val targetStanceY = target.relY + target.h * 0.70f
+            val targetStanceY = target.relY + target.h * 0.60f
 
             val dx = targetStanceX - heroRelX
             val dy = targetStanceY - heroRelY
@@ -263,7 +263,7 @@ class CrystalZoneManager(private val game: GearWorksGame) {
                     mineStrikeSound?.play(0.95f, 1.05f + (Math.random() * 0.12f).toFloat(), 0f)
 
                     val oreAbsX = CRYSTAL_LAND_X + target.relX + target.w * 0.5f
-                    val oreAbsY = CRYSTAL_LAND_Y + target.relY + target.h * 0.70f
+                    val oreAbsY = CRYSTAL_LAND_Y + target.relY + target.h * 0.60f
                     spawnCrystalParticles(oreAbsX, oreAbsY)
 
                     if (target.hp <= 0f) {
@@ -414,7 +414,7 @@ class CrystalZoneManager(private val game: GearWorksGame) {
             val isTargeted = (currentTargetNode == node && heroState == HeroMiningState.MINING)
             val isDamaged = node.hp < node.maxHp
             if (isDamaged || isTargeted) {
-                val barW = 110f
+                val barW = 125f
                 val barH = 14f
                 val barX = oreX + (node.w - barW) / 2f
                 val barY = oreY - 18f
@@ -443,10 +443,10 @@ class CrystalZoneManager(private val game: GearWorksGame) {
             }
         } else {
             rockRegion?.let { rock ->
-                val rubbleW = 105f
-                val rubbleH = 88f
+                val rubbleW = 120f
+                val rubbleH = 75f
                 val glX = oreX + (node.w - rubbleW) / 2f
-                val glY = DESIGN_HEIGHT - (oreY + node.h * 0.80f + rubbleH / 2f)
+                val glY = DESIGN_HEIGHT - (oreY + node.h * 0.85f + rubbleH / 2f)
                 batch.setColor(0.85f, 0.75f, 0.50f, 0.65f)
                 batch.draw(rock, glX, glY, rubbleW, rubbleH)
             }
@@ -551,7 +551,7 @@ class CrystalZoneManager(private val game: GearWorksGame) {
             batch.draw(icon, 92f, glPy, pSize, pSize)
         }
         font.color = Color(1f, 0.92f, 0.40f, 1f)
-        font.data.setScale(1.10f)
+        font.data.setScale(0.96f)
         glyphLayout.setText(font, "CRYSTAL CLIFF")
         val glTextY = DESIGN_HEIGHT - (hudY + 66f - glyphLayout.height / 2f)
         font.draw(batch, "CRYSTAL CLIFF", 185f, glTextY)
@@ -595,18 +595,31 @@ class CrystalZoneManager(private val game: GearWorksGame) {
 
         // 3. Notifikasi jika hero belum memegang Pickaxe Batu ke atas
         if (!canHeroMineCrystal()) {
-            val bannerW = 1000f
-            val bannerH = 76f
-            val bannerX = (DESIGN_WIDTH - bannerW) / 2f
-            val bannerY = 320f
-            drawPanel(batch, bannerX, bannerY, bannerW, bannerH, 0.40f, 0.10f, 0.10f, 0.92f, 0.85f, 0.35f, 0.20f, 1f, 6f)
-
-            font.color = Color(1f, 0.95f, 0.80f, 1f)
-            font.data.setScale(0.68f)
-            val warnText = "PASANG PICKAXE BATU ATAU LEBIH TINGGI UNTUK MENAMBANG!"
+            val warnText = "BUTUH MINIMAL PICKAXE BATU!"
+            font.color = Color(1f, 0.96f, 0.82f, 1f)
+            font.data.setScale(0.54f)
             glyphLayout.setText(font, warnText)
+
+            val textW = glyphLayout.width
+            val iconSize = 36f
+            val spacing = 16f
+            val contentW = iconSize + spacing + textW
+            val bannerW = contentW + 72f
+            val bannerH = 68f
+            val bannerX = (DESIGN_WIDTH - bannerW) / 2f
+            val bannerY = 312f
+
+            drawPanel(batch, bannerX, bannerY, bannerW, bannerH, 0.38f, 0.10f, 0.08f, 0.95f, 0.90f, 0.40f, 0.18f, 1f, 5f)
+
+            val contentStartX = bannerX + (bannerW - contentW) / 2f
+            pickaxeRegion?.let { pick ->
+                batch.setColor(1f, 0.88f, 0.35f, 1f)
+                val glPy = DESIGN_HEIGHT - (bannerY + (bannerH - iconSize) / 2f + iconSize)
+                batch.draw(pick, contentStartX, glPy, iconSize, iconSize)
+            }
+
             val glWarnY = DESIGN_HEIGHT - (bannerY + bannerH / 2f - glyphLayout.height / 2f)
-            font.draw(batch, warnText, bannerX + (bannerW - glyphLayout.width) / 2f, glWarnY)
+            font.draw(batch, warnText, contentStartX + iconSize + spacing, glWarnY)
         }
     }
 
