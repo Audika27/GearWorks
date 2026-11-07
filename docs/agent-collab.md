@@ -61,7 +61,6 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 
 | File | Owner | Task | Mulai | Status |
 |---|---|---|---|---|
-| — | — | — | — | — |
 
 > Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
 
@@ -99,6 +98,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, 3 Tab (Beli/Jual/Deal) & Tombol Toko | Gemini | Selesai | `MerchantDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Modal pasar abad pertengahan, tab beli material, jual batangan & gear cadangan, penawaran diskon 50% harian, tombol gerobak di HUD |
 | PROLOGUE-01 | Prologue Pembuka Game: Sosok Bayangan Kuno, Lore Bengkel & Replay | Gemini | Selesai | PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt | [gemini] Add mysterious silhouette story prologue cutscene and replay option | Cutscene pembuka 5 langkah dengan Sosok Bayangan Kuno, rim-lighting tempa, narasi runtuhnya GearWorks, tombol hanya LANJUT (tanpa skip), trigger otomatis saat pertama main + tombol replay di StoryDialog |
 | BOSS-01 | Pemisahan Zona Stone Golem Boss Arena & Monster Zone | Gemini | Selesai | ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt | [gemini] Separate Stone Golem Boss into dedicated Boss Arena zone | Memisahkan Stone Golem dari Monster Zone kroco Orc ke Destination 5 khusus (STONE GOLEM BOSS); banner Boss Arena bertengkorak emas; tombol navigasi GO TO aktif bolak-balik; Boss HP 240 dengan visual animasi & bar HP emas megah |
+| STUDIO-01 | Adaptasi 4 Studio Personas & On-Demand Skills hemat token | Gemini | Selesai | `.agents/skills/**`, `AGENTS.md` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | 4 skill on-demand (`gearworks-economy-balance`, `gearworks-visual-director`, `gearworks-zone-story-architect`, `gearworks-qa-gate`) tanpa membebani konteks awal |
+| BOSS-02 | Overhaul Stone Golem Boss Arena: Gate Zona 2, Altar Rune Isometrik, VFX Pixel Art, Phase 2 Overdrive, Raid HP Bar, Boss OST & SFX | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | Atmosfer Blood Moon, Altar Rune isometrik, Pilar Reruntuhan, Gerbang Zona 2 (Tersegel -> Terbuka), Mega Boss HP Bar atas, Phase 2 Magma Overdrive, Boss Battle OST & 8 SFX baru |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -123,6 +124,23 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — STUDIO-01 & BOSS-02 — Gemini → user / OpenCode
+- **Task:** Adaptasi 4 Studio Personas On-Demand (`.agents/skills/**`) + Overhaul Total Stone Golem Boss Arena (`ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**`).
+- **Status:** Selesai; unit test 100% hijau, `assembleDebug` lulus (16s), diaudit oleh subagent `Studio Asset & QA Supervisor`, dan terpasang di Android Emulator (`emulator-5554`).
+- **File yang berubah:**
+  - `.agents/skills/gearworks-economy-balance/SKILL.md`, `.agents/skills/gearworks-visual-director/SKILL.md`, `.agents/skills/gearworks-zone-story-architect/SKILL.md`, `.agents/skills/gearworks-qa-gate/SKILL.md`, `AGENTS.md`: Sistem 4 persona & workflow studio on-demand (*progressive disclosure*) hemat token.
+  - `app/src/main/java/com/Gearworks/game/ZoneGdxScreen.kt`:
+    - **Atmosfer & Lingkungan:** Langit *Crimson Blood Moon / Magma Eclipse*, Altar Rune Isometrik 5-frame (`teleporter_circle_256.png`) di bawah kaki Golem, Pilar Reruntuhan Kuno (`prop_ruin_pillars_vines_48x64.png`, `prop_ruin_pillars_broken_88x64.png`), dan sepasang *Fire Pillar Braziers* (`fx_fire_pillar.png`).
+    - **Gerbang Menuju Zona 2 (Apex Sudut Utara):** Menampilkan gerbang batu kuno dengan pusaran segel merah (`fx_portal_sealed.png` + label `🔒 ZONA 2 GATE • SEALED BY GOLEM`) saat Golem masih hidup, dan otomatis meledak terbuka menjadi pusaran biru-emas (`portal_rings_sheet.png` + `fx_portal_open.png` + `fx_lightning_strike.png` + label `✨ ZONA 2 GATE UNLOCKED! ✨`) saat Golem tumbang.
+    - **Skala Kolosal & Phase 2 (`MAGMA OVERDRIVE`):** Skala Golem diperbesar menjadi `475f` (`505f` saat Phase 2), dilengkapi telegraph lingkaran merah (`⚠️ DANGER: EARTHQUAKE SLAM!`) + `vfx_ground_shockwave_140x50_7f.png` + `fx_boss_explosion.png` + kamera *screen shake*. Saat HP < 50%, memicu Phase 2 `🔥 PHASE 2: MAGMA OVERDRIVE!` dengan aura kilat (`fx_boss_enrage.png`), tint magma membara, dan serangan 35% lebih cepat.
+    - **Raid-Style Mega Boss Health Bar:** Dipasang di bagian atas layar (`y = 250f`) dengan bar lebar penuh, persentase HP real-time, indikator Phase 1 / Phase 2 Enrage, dan mahkota emas (menggantikan HP bar kecil yang sebelumnya menutupi kepala hero).
+    - **Audio Boss Battle Lengkap (OST + 8 SFX):** Musik latar khusus pertarungan bos (`bgm_boss_battle_rpg.ogg`) yang otomatis berputar saat berada di Boss Arena dan berhenti saat keluar zona atau boss tumbang, ditambah 8 SFX asli (`sfx_boss_earth_slam_stones.ogg`, `boss_slam.wav`, `sfx_boss_magma_burst.ogg`, `sfx_boss_golem_grunt.ogg`, `boss_roar.wav`, `sfx_boss_golem_death_roar.ogg`, `boss_victory.wav`, `sword_clash.wav`).
+  - Seluruh aset mentah hasil kurasi dan unduhan via `camofox-browser` juga telah disimpan rapi di `C:\Users\thisi\OneDrive\Documents\ASSET_GAME\Boss_Arena_Pixel_Assets` dan `C:\Users\thisi\OneDrive\Documents\ASSET_GAME\Boss_Battle_Audio`.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat test assembleDebug` lulus (`BUILD SUCCESSFUL in 16s`).
+  - Audit subagent `Studio Asset & QA Supervisor`: PASS (Zero-allocation `activeSpriteVfx` pool 16 slot, `TextureFilter.Nearest`, dan disposal lengkap).
+- **Commit:** `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills`
 
 ### Handoff — 2026-11-07 — BOSS-01 — Gemini → user / OpenCode
 - **Task:** Pemisahan Zona Stone Golem Boss Arena & Monster Zone (ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt).

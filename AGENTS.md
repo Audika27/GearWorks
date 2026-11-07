@@ -198,7 +198,16 @@ Format handoff:
 
 Kalau mau mengerjakan salah satu gap di atas, buat task di collab doc dulu.
 
-## 8. Definition of done
+## 8. Studio Personas & On-Demand Skills (`.agents/skills/`)
+
+Untuk menjaga efisiensi token (hanya dimuat *on-demand* saat dibutuhkan), sistem persona dan workflow studio diadaptasi ke dalam `.agents/skills/`:
+
+- **`gearworks-economy-balance`** (*Economy & Systems Designer*): Aktif saat mengatur harga upgrade mesin, rumus AFK, harga toko Barnaby, atau keseimbangan stat monster/boss.
+- **`gearworks-visual-director`** (*Pixel Art & UI/UX Lead*): Aktif saat membuat/memoles Canvas View, dialog, animasi, palet warna blacksmith, dan aturan *zero-allocation* 60 FPS di `onDraw()`/`render()`.
+- **`gearworks-zone-story-architect`** (*Creative & Narrative Lead*): Aktif saat merancang Zona baru (mis. Zona 2), Boss Arena baru, chapter cerita Kakek Smith, atau prolog.
+- **`gearworks-qa-gate`** (*Technical Director & QA Gatekeeper*): Aktif saat menjalankan verifikasi satu pintu (`test assembleDebug`), cek kompatibilitas save v3, dan smoke test emulator.
+
+## 9. Definition of done
 
 Sebuah task dianggap selesai jika:
 
