@@ -14,9 +14,13 @@ class HeroController(private val world: ForestWorld) {
 
     companion object {
         private const val WALK_SPEED = 2.4f      // Tiles per second.
-        const val SWING_SECONDS = 0.90f          // A complete wooden-tool swing.
+        const val SWING_SECONDS = 0.90f          // Default wooden-tool swing duration.
         const val CHOP_REACH = 0.44f
         const val CHOP_IMPACT_PROGRESS = 0.64f
+
+        /** Dynamic swing duration based on equipped axe tier */
+        fun currentSwingSeconds(): Float =
+            EquipmentTier.of(HeroGameState.equippedAxe?.id).swingDuration
 
         fun chopFrameIndex(progress: Float): Int = when {
             progress < 0.20f -> 0 // ready
@@ -38,6 +42,10 @@ class HeroController(private val world: ForestWorld) {
     private val size = ForestWorld.GRID
     private val path = ArrayDeque<Int>()   // tile ids (row * size + col) still to walk
     private var target: Tree? = null
+
+    /** Current targeted tree for external progress/health rendering */
+    val currentTarget: Tree? get() = target
+
     private var swingTime = 0f
     private var retryTimer = 0f
     private var hasHitThisSwing = false
@@ -50,7 +58,7 @@ class HeroController(private val world: ForestWorld) {
         target = world.trees.getOrNull(saved.target)
         path.clear()
         saved.path.filter { it in 0 until size * size }.forEach { path.addLast(it) }
-        swingTime = saved.swing.coerceIn(0f, SWING_SECONDS)
+        swingTime = saved.swing.coerceIn(0f, currentSwingSeconds())
         retryTimer = saved.retry.coerceAtLeast(0f)
         hasHitThisSwing = saved.hit
         targetFelled = saved.felled
@@ -229,9 +237,10 @@ class HeroController(private val world: ForestWorld) {
         }
 
         swingTime += dt
+        val swingDuration = currentSwingSeconds()
 
         // Sound, damage, tree shake and chips all start on the forward-strike frame.
-        if (swingTime >= SWING_SECONDS * CHOP_IMPACT_PROGRESS && !hasHitThisSwing) {
+        if (swingTime >= swingDuration * CHOP_IMPACT_PROGRESS && !hasHitThisSwing) {
             hasHitThisSwing = true
             if (world.hitTree(tree, EquipmentTier.of(HeroGameState.equippedAxe?.id).power)) {
                 targetFelled = true
@@ -239,7 +248,7 @@ class HeroController(private val world: ForestWorld) {
         }
 
         // Full swing cycle completes (follow-through + return to ready stance)
-        if (swingTime >= SWING_SECONDS) {
+        if (swingTime >= swingDuration) {
             swingTime = 0f
             world.hero.animTime = 0f
             hasHitThisSwing = false

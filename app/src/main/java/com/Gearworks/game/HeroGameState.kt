@@ -59,6 +59,10 @@ object HeroGameState {
     var coins: Int = 50
     var autoSellWeakGear: Boolean = false
 
+    // Zone Unlock Progression
+    @Volatile var crystalCliffUnlocked: Boolean = false  // Req: Level 10 + 250 Coins
+    @Volatile var stoneGolemUnlocked: Boolean = false    // Req: Level 20 + 500 Coins
+
     // Material Inventory (shared across Home Factory, Forest Zone, and Mining Zone)
     var oreCount: Int = 12    // Pure Iron Ore ("PURE IRON ORE MINED BY FREEPORT")
     var woodCount: Int = 12   // Tree Trunk ("A TREE TRUNK. LOOKS REALLY THICK.")
@@ -161,6 +165,8 @@ object HeroGameState {
         baseDef = 2
         coins = 50
         autoSellWeakGear = false
+        crystalCliffUnlocked = false
+        stoneGolemUnlocked = false
 
         oreCount = 12
         woodCount = 12

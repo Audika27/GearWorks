@@ -99,6 +99,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, 3 Tab (Beli/Jual/Deal) & Tombol Toko | Gemini | Selesai | `MerchantDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Modal pasar abad pertengahan, tab beli material, jual batangan & gear cadangan, penawaran diskon 50% harian, tombol gerobak di HUD |
 | PROLOGUE-01 | Prologue Pembuka Game: Sosok Bayangan Kuno, Lore Bengkel & Replay | Gemini | Selesai | PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt | [gemini] Add mysterious silhouette story prologue cutscene and replay option | Cutscene pembuka 5 langkah dengan Sosok Bayangan Kuno, rim-lighting tempa, narasi runtuhnya GearWorks, tombol hanya LANJUT (tanpa skip), trigger otomatis saat pertama main + tombol replay di StoryDialog |
 | BOSS-01 | Pemisahan Zona Stone Golem Boss Arena & Monster Zone | Gemini | Selesai | ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt | [gemini] Separate Stone Golem Boss into dedicated Boss Arena zone | Memisahkan Stone Golem dari Monster Zone kroco Orc ke Destination 5 khusus (STONE GOLEM BOSS); banner Boss Arena bertengkorak emas; tombol navigasi GO TO aktif bolak-balik; Boss HP 240 dengan visual animasi & bar HP emas megah |
+| ZONE-01 | Logika Unlock Zona Lanjutan (Crystal Cliff & Golem Boss) | Kelompok 6 / Antigravity | Selesai | `HeroGameState.kt`, `ZoneGdxScreen.kt`, `LocalGameStore.kt`, `ZoneUnlockTest.kt` | `feat: Implement progressive zone unlock requirements for Crystal Cliff and Golem Boss` | Forest, Mining, dan Monster Zone terbuka sejak awal untuk grinding. Crystal Cliff butuh Lv.10 + 250 koin, Stone Golem Boss butuh Lv.20 + 500 koin dengan sistem notifikasi visual & persistensi save. |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -116,7 +117,7 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
-| ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
+| ZONE-01 | (Selesai di Task Board) | Kelompok 6 / Antigravity | Selesai | Crystal Cliff (Lv.10 + 250G) & Golem Boss (Lv.20 + 500G) |
 
 Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 

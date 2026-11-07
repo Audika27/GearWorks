@@ -51,6 +51,8 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             HeroGameState.goldCount = stats.getInt("gold")
             HeroGameState.playerTitle = stats.optString("title", "")
             HeroGameState.autoSellWeakGear = data.optBoolean("autoSell", false)
+            HeroGameState.crystalCliffUnlocked = data.optBoolean("crystalCliffUnlocked", false)
+            HeroGameState.stoneGolemUnlocked = data.optBoolean("stoneGolemUnlocked", false)
             for (tab in HeroTab.values()) {
                 val saved = data.getJSONObject("equipment").getJSONArray(tab.name)
                 val inventory = EquipmentCatalog.inventory(tab)
@@ -107,7 +109,10 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         val factory = JSONObject()
         factoryProgress.snapshot().forEach { (key, level) -> factory.put(key, level) }
         val data = JSONObject().put("version", 3).put("stats", stats).put("equipment", equipment).put("afk", job)
-            .put("autoSell", HeroGameState.autoSellWeakGear).put("zone", visibleZone.name).put("factory", factory)
+            .put("autoSell", HeroGameState.autoSellWeakGear)
+            .put("crystalCliffUnlocked", HeroGameState.crystalCliffUnlocked)
+            .put("stoneGolemUnlocked", HeroGameState.stoneGolemUnlocked)
+            .put("zone", visibleZone.name).put("factory", factory)
         storyState?.let { data.put("story", encodeStory(it)) }
         merchantState?.let { data.put("merchant", encodeMerchant(it)) }
         data.put("prologue", hasSeenPrologue)
