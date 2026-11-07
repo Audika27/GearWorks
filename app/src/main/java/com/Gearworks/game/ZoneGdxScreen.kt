@@ -2282,7 +2282,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val cliffProgress = ((HeroGameState.level.toFloat() / 10f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 250f).coerceIn(0f, 1f)) / 2f
         val cliffReqText = if (!cliffUnlocked) {
             "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Koin"
-        } else "Bioma Kristal & Tambang Emas"
+        } else "Bioma Kristal & Emas"
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row4Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row4Y, h = rowH,

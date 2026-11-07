@@ -173,12 +173,14 @@ class FactoryScreenView @JvmOverloads constructor(
         )
     )
 
-    private val materialRows = listOf(Res.ORE, Res.WOOD, Res.BAR, Res.STONE)
+    private val materialRows = listOf(Res.ORE, Res.WOOD, Res.BAR, Res.STONE, Res.CRYSTAL, Res.GOLD)
     private val materialDesc = mapOf(
         Res.ORE to "PURE IRON ORE MINED BY FREEPORT",
         Res.WOOD to "A TREE TRUNK. LOOKS REALLY THICK.",
         Res.BAR to "IRON INGOT. I WONDER IF THEY'LL SELL FOR A|HIGH PRICE?",
-        Res.STONE to "A VERY ORDINARY PEBBLE"
+        Res.STONE to "A VERY ORDINARY PEBBLE",
+        Res.CRYSTAL to "RAW CRYSTAL ORE. GLEAMS WITH A RADIANT|GOLDEN LIGHT FROM THE CLIFFS.",
+        Res.GOLD to "SOLID GOLD BAR. SMELTED FROM CRYSTAL ORE,|SELLS FOR A FORTUNE AT THE MERCHANT."
     )
 
     // ----------------------------------------------------------------- state
@@ -1338,25 +1340,26 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     private fun drawMaterialScreen(c: Canvas) {
-        val tops = floatArrayOf(1447f, 1666f, 1894f, 2107f)
-        val hs = floatArrayOf(132f, 146f, 134f, 132f)
-        val xs = floatArrayOf(103f, 111f, 106f, 103f)
+        val count = materialRows.size
+        val rowH = 142f
+        val gap = 40f
+        val startY = 1420f
+        val x = 103f
         val ds = descSize()
-        for (i in 0..3) {
+        for (i in 0 until count) {
             val r = materialRows[i]
-            val x = xs[i]
-            val y = tops[i]
-            val h = hs[i]
+            val y = startY + i * (rowH + gap)
+            val h = rowH
             drawPanel(c, x, y, 1155f, h, rowIn, rowEdge, 6f, 3f)
             icon(r.path)?.let { drawFit(c, it, x + 30f, y + 10f, 134f, h - 20f) }
-            text(c, "${have(r)}", x + 212f, y + h / 2f + ds * 0.3f, ds, textLight)
+            text(c, "${have(r)}", x + 212f, y + h / 2f + ds * 0.35f, ds, textLight)
 
             val lines = (materialDesc[r] ?: "").split("|")
             if (lines.size == 1) {
-                text(c, lines[0], 416f, y + h / 2f + ds * 0.3f, ds, textLight)
+                text(c, lines[0], 420f, y + h / 2f + ds * 0.35f, ds, textLight, Paint.Align.LEFT, 810f)
             } else {
-                text(c, lines[0], 420f, y + h / 2f - 3f, ds, textLight)
-                text(c, lines[1], 420f, y + h / 2f + 30f, ds, textLight)
+                text(c, lines[0], 420f, y + h / 2f - 12f, ds * 0.92f, textLight, Paint.Align.LEFT, 810f)
+                text(c, lines[1], 420f, y + h / 2f + 26f, ds * 0.92f, textLight, Paint.Align.LEFT, 810f)
             }
         }
     }

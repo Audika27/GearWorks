@@ -551,10 +551,17 @@ class CrystalZoneManager(private val game: GearWorksGame) {
             batch.draw(icon, 92f, glPy, pSize, pSize)
         }
         font.color = Color(1f, 0.92f, 0.40f, 1f)
-        font.data.setScale(0.96f)
+        val maxBadgeTextW = 390f
+        var badgeScale = 0.72f
+        font.data.setScale(badgeScale)
         glyphLayout.setText(font, "CRYSTAL CLIFF")
+        if (glyphLayout.width > maxBadgeTextW) {
+            badgeScale *= (maxBadgeTextW / glyphLayout.width)
+            font.data.setScale(badgeScale)
+            glyphLayout.setText(font, "CRYSTAL CLIFF")
+        }
         val glTextY = DESIGN_HEIGHT - (hudY + 66f - glyphLayout.height / 2f)
-        font.draw(batch, "CRYSTAL CLIFF", 185f, glTextY)
+        font.draw(batch, "CRYSTAL CLIFF", 182f, glTextY)
 
         // 2. Coin HUD Pill
         val coinX = 730f
