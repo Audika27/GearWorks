@@ -125,6 +125,21 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
 ## Handoff log
 
+### Handoff — 2026-11-07 — MERGE-ZONE-01 — Gemini → user / Kelompok 6
+- **Task:** Merge branch `feature/hero-screen` ke `feature/asset-assembly` (integrasi progressive unlock Crystal Cliff & Golem Boss dengan Stage 3/4 Story, Merchant, Prologue, dan Boss Arena).
+- **Status:** Selesai; unit test hijau, `assembleDebug` sukses.
+- **Detail Integrasi:**
+  - `HeroGameState.kt`: Menggabungkan state `crystalCliffUnlocked` dan `stoneGolemUnlocked` dengan `playerTitle`, `autoSellWeakGear`, dll.
+  - `LocalGameStore.kt`: Snapshot save v3 menyimpan dan memulihkan flag `crystalCliffUnlocked` dan `stoneGolemUnlocked` bersama dengan data `story`, `merchant`, dan `prologue`.
+  - `FactoryScreenView.kt`: Mengadopsi sistem progressive unlock row 3 (Crystal Cliff: Lv.10 + 250G) dan row 4 (Stone Golem Boss: Lv.20 + 500G) dengan visual mini progress bar, dynamic status button (UNLOCK / requirement / GO TO), dan feedback Toast informatif.
+  - `ZoneGdxScreen.kt`: Menggabungkan progressive unlock Stone Golem Boss dengan tampilan banner 👑 BOSS ARENA • STONE GOLEM, tengkorak emas, serta penjagaan navigasi `selectSharedDestination`.
+  - Unit test baru `ZoneUnlockTest.kt` dan perbaikan `ForestProgressTest.kt` terintegrasi penuh.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat test` lulus (semua unit test suite hijau).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+- **Commit:** `[gemini] Merge branch 'origin/feature/hero-screen' into feature/asset-assembly`
+
+
 ### Handoff — 2026-11-07 — BOSS-01 — Gemini → user / OpenCode
 - **Task:** Pemisahan Zona Stone Golem Boss Arena & Monster Zone (ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt).
 - **Status:** Selesai; unit test hijau (83/83 test), APK terpasang dan terverifikasi live di Android Emulator.
@@ -535,6 +550,8 @@ egularMonsters di Monster Zone (sekarang murni 4 Orc kroco LV.1..4 untuk quest g
 | 2026-11-07 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 1m 4s | STORY-01/MERCHANT-01 logic final; 83 unit test hijau (Story 12, Merchant 16) |
 | 2026-11-07 | `.\gradlew.bat test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 5s | Setelah sync world state + boss placeholder + daily deal qty guard + restore sanitization; total 83 unit test hijau |
 | 2026-11-07 | Emulator `Medium_Phone_API_37.0` | **Lulus** | APK debug terpasang; guest session masuk Factory; tidak ada FATAL/ANR di logcat |
+| 2026-11-07 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 28s | Merge `feature/hero-screen` (ZONE-01) ke `feature/asset-assembly`; semua unit test lulus |
+| 2026-11-07 | `.\gradlew.bat assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 30s | APK debug sukses ter-compile setelah merge resolusi 4 file |
 
 ---
 
