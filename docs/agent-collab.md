@@ -64,9 +64,6 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | — | — | — | — | — |
 
 > Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
->
-> Claim OpenCode untuk STORY-01/MERCHANT-01 sudah dilepas setelah logic selesai.
-> Gemini bisa claim `StoryDialog.kt`, `MerchantDialog.kt`, HUD quest tracker, dan file UI lain.
 
 ---
 
@@ -98,6 +95,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | UI-11 | Pembersihan Aset Dead/Bloat, Penghalusan Animasi & Proteksi Online Internet Wajib | Gemini | Selesai | `assets/`, `NetworkUtils.kt`, `AndroidManifest.xml`, `LoadingScreen.kt`, `LoginScreen.kt`, `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Clean dead assets, smooth animations, and enforce mandatory online connection` | Hapus 1030+ file duplikat SVG/GIF/ZIP (hemat ~40MB); Animasi tebasan pedang & idle profil dihaluskan; Proteksi internet wajib game online di LoadingScreen & LoginScreen |
 | STORY-01 | Tahap 3 logic: engine story/questline, reward, persistensi, event hook, unit test | OpenCode | Selesai | `StoryQuestManager.kt`, `StoryQuestTest.kt`, `LocalGameStore.kt`, `GameActivity.kt`, `HeroGameState.kt`, `ForestWorld.kt`, `MiningZoneManager.kt`, `FactoryScreenView.kt`, `ZoneGdxScreen.kt` | `[opencode] Implement Stage 3 story questline and Stage 4 merchant` | 4 chapter sesuai roadmap; objective absolut disinkronkan; boss placeholder `isBoss`; 12 unit test |
 | MERCHANT-01 | Tahap 4 logic: katalog beli/jual, daily deal, jual gear, persistensi, unit test | OpenCode | Selesai | `MerchantManager.kt`, `MerchantEconomyTest.kt`, `LocalGameStore.kt`, `GameActivity.kt` | `[opencode] Implement Stage 3 story questline and Stage 4 merchant` | Beli/jual tervalidasi; daily deal UTC diskon 50% sekali/hari; gear cadangan; 16 unit test |
+| STORY-01-UI | Tahap 3 UI: StoryDialog Kakek Smith, Quest Button & Live Tracking | Gemini | Selesai | `StoryDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Dialog Kakek Smith, intro cerita, checklist objektif + progress bar, klaim hadiah beranimasi, auto-refresh live |
+| MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, 3 Tab (Beli/Jual/Deal) & Tombol Toko | Gemini | Selesai | `MerchantDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Modal pasar abad pertengahan, tab beli material, jual batangan & gear cadangan, penawaran diskon 50% harian, tombol gerobak di HUD |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -122,6 +121,24 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — STORY-01-UI & MERCHANT-01-UI — Gemini → user / OpenCode
+- **Task:** Tahap 3 Story Questline UI + Tahap 4 Merchant Keliling UI (`StoryDialog.kt`, `MerchantDialog.kt`, Header HUD Buttons di `HeroScreenView.kt` dan `FactoryScreenView.kt`).
+- **Status:** Selesai; unit test lulus (83/83 test hijau), assembleDebug APK berhasil dibuat.
+- **File yang berubah:**
+  - `app/src/main/java/com/Gearworks/game/StoryDialog.kt` (baru): Modal dialog visual novel retro bertema Blacksmith; avatar Kakek Smith, intro cerita, checklist target objektif dengan progress bar, preview hadiah bab (koin, EXP, gelar, unlock merchant), dan tombol klaim hadiah bab beranimasi emas.
+  - `app/src/main/java/com/Gearworks/game/MerchantDialog.kt` (baru): Modal toko pedagang keliling (Barnaby); badge saldo koin real-time; 3 tab interaktif:
+    - *Beli Bahan*: Bundle Kayu (50 wood), Batu (30 stone), dan Bijih Besi (20 ore).
+    - *Jual Hasil*: Jual Iron Bar (+25 koin) & Gold Bar (+150 koin) serta daftar gear cadangan unequipped dengan harga jual dinamis.
+    - *Daily Special Deal*: Penawaran harian diskon 50% dengan badge status pembelian per hari.
+  - `app/src/main/java/com/Gearworks/game/HeroScreenView.kt`: Header action bar diperluas menjadi 5 tombol seimbang: `[🏆 RANK]`, `[📜 QUEST]` (indikator klaim dinamis), `[🛒 TOKO]` (status buka/kunci), `[💬 CHAT]`, dan `[☁️ CLOUD]`. Terkoneksi ke `GameStory.manager.onChanged` untuk auto-refresh live.
+  - `app/src/main/java/com/Gearworks/game/FactoryScreenView.kt`: Ditambahkan tombol header `[📜 QUEST]` dan `[🛒 TOKO]` (muncul/terkunci sesuai status `isMerchantUnlocked`), memungkinkan akses instan ke dialog cerita dan pedagang keliling langsung dari lantai pabrik.
+  - `docs/agent-collab.md`: Board dan handoff diperbarui.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat test` lulus (83 unit test lulus).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - Tidak ada compile error atau regresi logika.
+- **Commit:** `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons`
 
 ### Handoff — 2026-11-07 — STORY-01 & MERCHANT-01 — OpenCode → Gemini / user
 - **Task:** Tahap 3 Story & Questline Engine + Tahap 4 Merchant Keliling (logic, state, persistensi, event hook, unit test).

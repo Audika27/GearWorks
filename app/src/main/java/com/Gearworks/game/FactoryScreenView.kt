@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.widget.Toast
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.cos
@@ -763,12 +764,49 @@ class FactoryScreenView @JvmOverloads constructor(
         fillRoundRect(c, frameBrown, 0f, 0f, DW, 224f, 38f)
         fillRoundRect(c, darkIn, 24f, 24f, DW - 48f, 176f, 28f)
         c.save()
-        c.clipRect(24f, 24f, 1135f, 200f)
+        c.clipRect(24f, 24f, 720f, 200f)
         c.translate(-DW * (menuTitleMotion?.invoke() ?: 0f), 0f)
         icon("LOGO/LOGO KASTIL.png")?.let { drawFit(c, it, 38f, 35f, 160f, 153f) }
         textW(c, if (showingZone) "ZONE MAP" else "FACTORY", 221f, 147f,
             if (showingZone) 580f else 505f, Color.WHITE)
         c.restore()
+
+        // Stage 3 & 4 Action Buttons in Header
+        val qX = 735f
+        val qY = 66f
+        val qW = 180f
+        val qH = 92f
+        val readyToClaim = GameStory.manager.readyToClaim
+        val activeChapter = GameStory.manager.activeChapter
+        val qBg = if (readyToClaim) Color.rgb(155, 95, 20) else Color.rgb(78, 54, 41)
+        val qBorder = if (readyToClaim) Color.rgb(255, 215, 0) else Color.rgb(154, 115, 65)
+        val qLabel = when {
+            readyToClaim -> "\ud83d\udcdc KLAIM!"
+            activeChapter != null -> "\ud83d\udcdc BAB ${activeChapter.chapterNumber}"
+            else -> "\ud83d\udcdc QUEST"
+        }
+        drawPanel(c, qX, qY, qW, qH, qBg, qBorder, 8f, 3f)
+        text(c, qLabel, qX + qW / 2f, qY + 58f, 26f, if (readyToClaim) Color.rgb(255, 240, 140) else Color.WHITE, Paint.Align.CENTER)
+        if (interactive) hits.add(Hit("story_quest", RectF(qX, qY, qX + qW, qY + qH)) {
+            StoryDialog.show(context) { invalidate() }
+        })
+
+        val mX = 925f
+        val mW = 180f
+        val isMerchantUnlocked = GameStory.isMerchantUnlocked
+        val mBg = if (isMerchantUnlocked) Color.rgb(95, 65, 38) else Color.rgb(48, 40, 36)
+        val mBorder = if (isMerchantUnlocked) Color.rgb(220, 165, 55) else Color.rgb(85, 75, 70)
+        val mLabel = if (isMerchantUnlocked) "\ud83d\uded2 TOKO" else "\ud83d\uded2 KUNCI"
+        drawPanel(c, mX, qY, mW, qH, mBg, mBorder, 8f, 3f)
+        text(c, mLabel, mX + mW / 2f, qY + 58f, 26f, if (isMerchantUnlocked) Color.rgb(255, 230, 120) else Color.rgb(165, 155, 150), Paint.Align.CENTER)
+        if (interactive) hits.add(Hit("merchant", RectF(mX, qY, mX + mW, qY + qH)) {
+            if (isMerchantUnlocked) {
+                MerchantDialog.show(context) { invalidate() }
+            } else {
+                Toast.makeText(context, "Selesaikan Bab 2 untuk membuka Toko Merchant Barnaby!", Toast.LENGTH_SHORT).show()
+            }
+        })
+
         expandIcon?.let { c.drawBitmap(it, null, RectF(1190f, 60f, 1282f, 152f), expandPaint) }
         if (interactive) hits.add(Hit("menu", RectF(1125f, 24f, 1300f, 200f)) { onClose?.invoke() })
     }
