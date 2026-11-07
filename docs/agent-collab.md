@@ -100,6 +100,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | BOSS-01 | Pemisahan Zona Stone Golem Boss Arena & Monster Zone | Gemini | Selesai | ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt | [gemini] Separate Stone Golem Boss into dedicated Boss Arena zone | Memisahkan Stone Golem dari Monster Zone kroco Orc ke Destination 5 khusus (STONE GOLEM BOSS); banner Boss Arena bertengkorak emas; tombol navigasi GO TO aktif bolak-balik; Boss HP 240 dengan visual animasi & bar HP emas megah |
 | STUDIO-01 | Adaptasi 4 Studio Personas & On-Demand Skills hemat token | Gemini | Selesai | `.agents/skills/**`, `AGENTS.md` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | 4 skill on-demand (`gearworks-economy-balance`, `gearworks-visual-director`, `gearworks-zone-story-architect`, `gearworks-qa-gate`) tanpa membebani konteks awal |
 | BOSS-02 | Overhaul Stone Golem Boss Arena: Gate Zona 2, Altar Rune Isometrik, VFX Pixel Art, Phase 2 Overdrive, Raid HP Bar, Boss OST & SFX | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | Atmosfer Blood Moon, Altar Rune isometrik, Pilar Reruntuhan, Gerbang Zona 2 (Tersegel -> Terbuka), Mega Boss HP Bar atas, Phase 2 Magma Overdrive, Boss Battle OST & 8 SFX baru |
+| BOSS-03 | Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Stun-Lock Boss & Tata Letak Prop Arena Tanpa Tumpang Tindih | Gemini | Selesai | `ZoneGdxScreen.kt`, `stone_golem_spritesheet.png` | `[gemini] Animate Stone Golem multi-frame spritesheet and fix Boss Arena prop overlap` | Spritesheet artikulasi 5-baris (Idle 6f, Walk 8f, Attack Slam 8f, Hurt 4f, Death 6f); perbaiki bug stun-lock boss; rapikan posisi Portal di puncak utara pulau tanpa tumpang tindih |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -124,6 +125,26 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — BOSS-03 — Gemini → user / OpenCode
+- **Task:** Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Bug Stun-Lock Boss & Pembersihan Tata Letak Prop Arena Tanpa Tumpang Tindih (`ZoneGdxScreen.kt`).
+- **Status:** Selesai; unit test 100% hijau, `assembleDebug` lulus (8s), dan terpasang di Android Emulator (`emulator-5554`).
+- **Detail Perbaikan:**
+  - **Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`, `2048×1280`, 5 baris × 8 kolom tile `256×256`):**
+    - Memisahkan bagian anatomi `golem.png` (Lengan Kiri, Lengan Kanan + Lengan Bawah/Tinju Batu, Rahang Bawah Berengsel dengan Mulut Magma Menyala, Kaki Kiri, Kaki Kanan, dan Torso Berlumut) menjadi spritesheet multi-frame sejati:
+      - **Row 0 (`IDLE`, 6 frame):** Napas berat, rahang membuka/menutup memancarkan pijar magma di mulut & dada, kedua lengan batu mengayun.
+      - **Row 1 (`WALK`, 8 frame):** Kaki kiri & kanan bergantian mengangkat dan mengentak tanah (*heavy stomp*) dengan ayunan tangan berlawanan.
+      - **Row 2 (`ATTACK SLAM`, 8 frame):** Mengangkat kedua lengan batu tinggi ke atas sambil mengaum (frame 0–2), lalu menghantamkan kedua kepalan batu ke tanah di depan Hero (frame 3–5) dan kembali ke posisi siaga (frame 6–7).
+      - **Row 3 (`HURT`, 4 frame):** Tubuh dan rahang terdorong ke belakang saat terkena serangan spesial.
+      - **Row 4 (`DEATH CRUMBLE`, 6 frame):** Lengan, kaki, dan tubuh Golem runtuh berkeping-keping ke lantai batu.
+  - **Perbaikan Bug Stun-Lock & Footwork Aktif Boss:**
+    - Sebelumnya, serangan Hero setiap `0.60s` selalu memaksa `activeTarget.state = MobState.HURT` dan me-reset `activeTarget.animTime = 0f`, sehingga Golem ter-*stun-lock* dan tidak pernah menyelesaikan animasi serangannya. Kini Stone Golem memiliki *Super-Armor* saat menyerang, aktif melangkah (`MobState.WALKING`) di sekitar altar, dan melancarkan *Earthquake Slam* penuh secara berkala.
+  - **Pembersihan Tumpang Tindih Prop Arena (`drawBossArenaEnvironmentProps`):**
+    - Menghapus pilar reruntuhan 2D side-view (`prop_ruin_pillars_vines_48x64.png`, `prop_ruin_pillars_broken_88x64.png`) yang sebelumnya menabrak papan tengkorak dan tebing depan pulau.
+    - Memindahkan **Portal Gerbang Zona II (`SEGEL ZONA II`)** ke puncak utara pulau isometrik (`x = 678f, y = 700f`) dengan sepasang api brazier di kiri-kanannya (`x = 476f` & `x = 794f`) — bebas 100% dari tubuh Golem, Hero, papan tengkorak, maupun tulang.
+    - Memusatkan **Altar Rune Isometrik** tepat di tengah lantai batu (`x = 678f, y = 1085f`) dan memindahkan posisi Golem ke `(785f, 1105f)` dengan jarak serang `210f` agar tidak keluar dari batas tebing maupun saling menutupi dengan Hero.
+    - Mengganti lingkaran merah bulat (`fillCircle`) dan teks melayang `! EARTHQUAKE SLAM !` yang sebelumnya menabrak badge portal dengan cincin shockwave isometrik di lantai batu serta indikator peringatan di dalam panel Mega Boss HP Bar atas.
+- **Commit:** `[gemini] Animate Stone Golem multi-frame spritesheet and fix Boss Arena prop overlap`
 
 ### Handoff — 2026-11-07 — STUDIO-01 & BOSS-02 — Gemini → user / OpenCode
 - **Task:** Adaptasi 4 Studio Personas On-Demand (`.agents/skills/**`) + Overhaul Total Stone Golem Boss Arena (`ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**`).
