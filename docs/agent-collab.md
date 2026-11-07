@@ -98,6 +98,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, 3 Tab (Beli/Jual/Deal) & Tombol Toko | Gemini | Selesai | `MerchantDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Modal pasar abad pertengahan, tab beli material, jual batangan & gear cadangan, penawaran diskon 50% harian, tombol gerobak di HUD |
 | PROLOGUE-01 | Prologue Pembuka Game: Sosok Bayangan Kuno, Lore Bengkel & Replay | Gemini | Selesai | PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt | [gemini] Add mysterious silhouette story prologue cutscene and replay option | Cutscene pembuka 5 langkah dengan Sosok Bayangan Kuno, rim-lighting tempa, narasi runtuhnya GearWorks, tombol hanya LANJUT (tanpa skip), trigger otomatis saat pertama main + tombol replay di StoryDialog |
 | BOSS-01 | Pemisahan Zona Stone Golem Boss Arena & Monster Zone | Gemini | Selesai | ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt | [gemini] Separate Stone Golem Boss into dedicated Boss Arena zone | Memisahkan Stone Golem dari Monster Zone kroco Orc ke Destination 5 khusus (STONE GOLEM BOSS); banner Boss Arena bertengkorak emas; tombol navigasi GO TO aktif bolak-balik; Boss HP 240 dengan visual animasi & bar HP emas megah |
+| ZONE-01 | Logika Unlock Zona Lanjutan (Crystal Cliff & Golem Boss) | Kelompok 6 / Antigravity | Selesai | `HeroGameState.kt`, `ZoneGdxScreen.kt`, `LocalGameStore.kt`, `ZoneUnlockTest.kt` | `feat: Implement progressive zone unlock requirements for Crystal Cliff and Golem Boss` | Forest, Mining, dan Monster Zone terbuka sejak awal untuk grinding. Crystal Cliff butuh Lv.10 + 250 koin, Stone Golem Boss butuh Lv.20 + 500 koin dengan sistem notifikasi visual & persistensi save. |
 | STUDIO-01 | Adaptasi 4 Studio Personas & On-Demand Skills hemat token | Gemini | Selesai | `.agents/skills/**`, `AGENTS.md` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | 4 skill on-demand (`gearworks-economy-balance`, `gearworks-visual-director`, `gearworks-zone-story-architect`, `gearworks-qa-gate`) tanpa membebani konteks awal |
 | BOSS-02 | Overhaul Stone Golem Boss Arena: Gate Zona 2, Altar Rune Isometrik, VFX Pixel Art, Phase 2 Overdrive, Raid HP Bar, Boss OST & SFX | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | Atmosfer Blood Moon, Altar Rune isometrik, Pilar Reruntuhan, Gerbang Zona 2 (Tersegel -> Terbuka), Mega Boss HP Bar atas, Phase 2 Magma Overdrive, Boss Battle OST & 8 SFX baru |
 | BOSS-03 | Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Stun-Lock Boss & Tata Letak Prop Arena Tanpa Tumpang Tindih | Gemini | Selesai | `ZoneGdxScreen.kt`, `stone_golem_spritesheet.png` | `[gemini] Animate Stone Golem multi-frame spritesheet and fix Boss Arena prop overlap` | Spritesheet artikulasi 5-baris (Idle 6f, Walk 8f, Attack Slam 8f, Hurt 4f, Death 6f); perbaiki bug stun-lock boss; rapikan posisi Portal di puncak utara pulau tanpa tumpang tindih |
@@ -120,7 +121,7 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 | UI-01 | Loading screen memakai progress asli, bukan timer 17,5 dtk | Gemini | Sedang | Perlu hook dari startup |
 | CLOUD-01 | Test cloud save 2 akun + cross-device | OpenCode | Tinggi | Butuh environment Supabase |
 | DOC-01 | Sinkronkan README dengan implementasi | OpenCode | Rendah | Setelah ECO-01/02 |
-| ZONE-01 | Desain Zona 2 | Gemini | Rendah | Masih "Coming Soon" |
+| ZONE-01 | (Selesai di Task Board) | Kelompok 6 / Antigravity | Selesai | Crystal Cliff (Lv.10 + 250G) & Golem Boss (Lv.20 + 500G) |
 
 Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
@@ -205,6 +206,20 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
   - `.\gradlew.bat test assembleDebug` lulus (`BUILD SUCCESSFUL in 16s`).
   - Audit subagent `Studio Asset & QA Supervisor`: PASS (Zero-allocation `activeSpriteVfx` pool 16 slot, `TextureFilter.Nearest`, dan disposal lengkap).
 - **Commit:** `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills`
+
+### Handoff — 2026-11-07 — MERGE-ZONE-01 — Gemini → user / Kelompok 6
+- **Task:** Merge branch `feature/hero-screen` ke `feature/asset-assembly` (integrasi progressive unlock Crystal Cliff & Golem Boss dengan Stage 3/4 Story, Merchant, Prologue, dan Boss Arena).
+- **Status:** Selesai; unit test hijau, `assembleDebug` sukses.
+- **Detail Integrasi:**
+  - `HeroGameState.kt`: Menggabungkan state `crystalCliffUnlocked` dan `stoneGolemUnlocked` dengan `playerTitle`, `autoSellWeakGear`, dll.
+  - `LocalGameStore.kt`: Snapshot save v3 menyimpan dan memulihkan flag `crystalCliffUnlocked` dan `stoneGolemUnlocked` bersama dengan data `story`, `merchant`, dan `prologue`.
+  - `FactoryScreenView.kt`: Mengadopsi sistem progressive unlock row 3 (Crystal Cliff: Lv.10 + 250G) dan row 4 (Stone Golem Boss: Lv.20 + 500G) dengan visual mini progress bar, dynamic status button (UNLOCK / requirement / GO TO), dan feedback Toast informatif.
+  - `ZoneGdxScreen.kt`: Menggabungkan progressive unlock Stone Golem Boss dengan tampilan banner 👑 BOSS ARENA • STONE GOLEM, tengkorak emas, serta penjagaan navigasi `selectSharedDestination`.
+  - Unit test baru `ZoneUnlockTest.kt` dan perbaikan `ForestProgressTest.kt` terintegrasi penuh.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat test` lulus (semua unit test suite hijau).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+- **Commit:** `[gemini] Merge branch 'origin/feature/hero-screen' into feature/asset-assembly`
 
 ### Handoff — 2026-11-07 — BOSS-01 — Gemini → user / OpenCode
 - **Task:** Pemisahan Zona Stone Golem Boss Arena & Monster Zone (ZoneGdxScreen.kt, FactoryScreenView.kt, GameActivity.kt).
@@ -616,6 +631,8 @@ egularMonsters di Monster Zone (sekarang murni 4 Orc kroco LV.1..4 untuk quest g
 | 2026-11-07 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 1m 4s | STORY-01/MERCHANT-01 logic final; 83 unit test hijau (Story 12, Merchant 16) |
 | 2026-11-07 | `.\gradlew.bat test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 5s | Setelah sync world state + boss placeholder + daily deal qty guard + restore sanitization; total 83 unit test hijau |
 | 2026-11-07 | Emulator `Medium_Phone_API_37.0` | **Lulus** | APK debug terpasang; guest session masuk Factory; tidak ada FATAL/ANR di logcat |
+| 2026-11-07 | `.\gradlew.bat test` | **Lulus** — BUILD SUCCESSFUL in 28s | Merge `feature/hero-screen` (ZONE-01) ke `feature/asset-assembly`; semua unit test lulus |
+| 2026-11-07 | `.\gradlew.bat assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 30s | APK debug sukses ter-compile setelah merge resolusi 4 file |
 
 ---
 

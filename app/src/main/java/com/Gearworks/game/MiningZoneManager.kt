@@ -93,7 +93,11 @@ class MiningZoneManager(private val game: GearWorksGame) {
         const val PICKAXE_HEROIC_H = 136f
 
         // Realistic, deliberate mining swing cadence (slowed down for weight & impact)
-        const val MINING_SWING_DURATION = 0.72f
+        const val MINING_SWING_DURATION = 0.75f
+
+        /** Dynamic pickaxe swing duration based on equipped pickaxe tier */
+        fun currentMiningSwingSeconds(): Float =
+            EquipmentTier.of(HeroGameState.equippedPickaxe?.id).miningSwingDuration
     }
 
     // Pre-cached Texture Regions
@@ -305,13 +309,14 @@ class MiningZoneManager(private val game: GearWorksGame) {
                 miningSwingTime = 0f
                 hasDealtDamageThisSwing = false
             } else {
-                // In position -> mine with pickaxe (deliberate, weighted 0.72s swing)
+                // In position -> mine with pickaxe (cadence dynamic per pickaxe tier)
                 heroState = HeroMiningState.MINING
                 heroFacingRight = (target.relX + target.w * 0.5f >= heroRelX)
                 miningSwingTime += dt
-                val progress = (miningSwingTime % MINING_SWING_DURATION) / MINING_SWING_DURATION
+                val swingDuration = currentMiningSwingSeconds()
+                val progress = (miningSwingTime % swingDuration) / swingDuration
 
-                if (progress in 0.52f..0.72f && !hasDealtDamageThisSwing) {
+                if (progress in 0.50f..0.72f && !hasDealtDamageThisSwing) {
                     hasDealtDamageThisSwing = true
 
                     // Iron is tougher ("lebih alot"): 28 damage per hit vs 220 HP (8 hits)
@@ -362,7 +367,6 @@ class MiningZoneManager(private val game: GearWorksGame) {
                                 icon = dropIcon
                             )
                         )
-                        HeroGameState.coins += 1
                     }
                 } else if (progress > 0.76f) {
                     hasDealtDamageThisSwing = false
@@ -492,15 +496,40 @@ class MiningZoneManager(private val game: GearWorksGame) {
             batch.setColor(1f, 1f, 1f, 1f)
             batch.draw(reg, glX, glY, node.w, node.h)
 
-            // Health bar if damaged
-            if (node.hp < node.maxHp) {
-                val barW = 85f
-                val barH = 10f
+            // Health / Progress bar if damaged OR targeted (matches Forest tree HP bar)
+            val isTargeted = (currentTargetNode == node && heroState == HeroMiningState.MINING)
+            val isDamaged = node.hp < node.maxHp
+            if (isDamaged || isTargeted) {
+                val barW = 110f
+                val barH = 14f
                 val barX = oreX + (node.w - barW) / 2f
-                val barY = oreY - 14f
-                fillRect(batch, 0.12f, 0.10f, 0.08f, 0.85f, barX, barY, barW, barH)
+                val barY = oreY - 18f
+
+                // Outer border & dark background
+                fillRect(batch, 0.08f, 0.06f, 0.05f, 0.90f, barX - 3f, barY - 3f, barW + 6f, barH + 6f)
+                fillRect(batch, 0.18f, 0.12f, 0.10f, 0.90f, barX, barY, barW, barH)
+
+                // Fill with dynamic color transition
                 val pct = (node.hp / node.maxHp).coerceIn(0f, 1f)
-                fillRect(batch, 0.28f, 0.82f, 0.35f, 1f, barX + 1f, barY + 1f, (barW - 2f) * pct, barH - 2f)
+                val fillW = barW * pct
+                val (fillR, fillG, fillB) = when {
+                    pct > 0.50f -> Triple(0.28f, 0.78f, 0.29f) // Vibrant Green
+                    pct > 0.25f -> Triple(0.92f, 0.65f, 0.18f) // Amber
+                    else -> Triple(0.88f, 0.22f, 0.20f)        // Red
+                }
+                fillRect(batch, fillR, fillG, fillB, 1f, barX, barY, fillW, barH)
+                // Gloss highlight line
+                fillRect(batch, 1f, 1f, 1f, 0.35f, barX, barY, fillW, 3f)
+
+                // HP text above progress bar
+                pixelFont?.let { font ->
+                    val text = "${node.hp.toInt()}/${node.maxHp.toInt()}"
+                    font.color = Color(1f, 1f, 0.92f, 1f)
+                    font.data.setScale(0.48f)
+                    glyphLayout.setText(font, text)
+                    val textGlY = DESIGN_HEIGHT - (barY - 6f)
+                    font.draw(batch, text, oreX + (node.w - glyphLayout.width) / 2f, textGlY)
+                }
             }
         } else {
             // Depleted ore rubble remnants
@@ -533,7 +562,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
             HeroMiningState.IDLE -> (heroAnimTime * 6f).toInt() % frames.size
             HeroMiningState.WALKING -> (heroAnimTime * 12f).toInt() % frames.size
             HeroMiningState.MINING -> {
-                val p = (miningSwingTime % MINING_SWING_DURATION) / MINING_SWING_DURATION
+                val swingDuration = currentMiningSwingSeconds()
+                val p = (miningSwingTime % swingDuration) / swingDuration
                 when {
                     p < 0.32f -> 0 // Wind up / raise pickaxe high
                     p < 0.54f -> 1 // Swift downswing

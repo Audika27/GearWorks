@@ -384,8 +384,9 @@ class FactoryForestView @JvmOverloads constructor(
         }
 
         if (frames.isNotEmpty()) {
+            val swingSec = HeroController.currentSwingSeconds()
             val swingProgress = if (hero.state == HeroState.CHOPPING) {
-                (hero.animTime % HeroController.SWING_SECONDS) / HeroController.SWING_SECONDS
+                (hero.animTime % swingSec) / swingSec
             } else 0f
 
             val frameIndex = when (hero.state) {
