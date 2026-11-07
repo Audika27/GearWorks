@@ -102,6 +102,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | BOSS-02 | Overhaul Stone Golem Boss Arena: Gate Zona 2, Altar Rune Isometrik, VFX Pixel Art, Phase 2 Overdrive, Raid HP Bar, Boss OST & SFX | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/**`, `assets/game/object/AUDIO/**` | `[gemini] Overhaul Stone Golem Boss Arena with Zone 2 Gate, pixel VFX, boss OST/SFX, and studio skills` | Atmosfer Blood Moon, Altar Rune isometrik, Pilar Reruntuhan, Gerbang Zona 2 (Tersegel -> Terbuka), Mega Boss HP Bar atas, Phase 2 Magma Overdrive, Boss Battle OST & 8 SFX baru |
 | BOSS-03 | Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Stun-Lock Boss & Tata Letak Prop Arena Tanpa Tumpang Tindih | Gemini | Selesai | `ZoneGdxScreen.kt`, `stone_golem_spritesheet.png` | `[gemini] Animate Stone Golem multi-frame spritesheet and fix Boss Arena prop overlap` | Spritesheet artikulasi 5-baris (Idle 6f, Walk 8f, Attack Slam 8f, Hurt 4f, Death 6f); perbaiki bug stun-lock boss; rapikan posisi Portal di puncak utara pulau tanpa tumpang tindih |
 | BOSS-04 | Sinematik Awakening Stone Golem Opsi A (Clean Layer -> Zoom Altar -> Bangkit dari Altar -> Roar -> Zoom Out -> Hero Charge) & Spritesheet Golem Pixel Art Asli (Kronovi 67-frame) via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `mecha_stone_golem_sheet.png`, `sfx_boss_stone_awaken_rumble.wav`, `sfx_boss_awaken_shake.ogg` | `[gemini] Implement Boss Awakening cinematic zoom sequence with hand-drawn Golem spritesheet` | Hapus sprite rig prosedural; pakai spritesheet hand-drawn Kronovi 1000x1000 (14f Awaken Rise, 10f Stomp/Roar, 7f Heavy Smash, 8f Walk, 14f Death Crumble); sinematik Opsi A 2.35s dengan letterbox, kamera zoom 1.48x ke Altar Rune, dan pengisian Mega Boss HP Bar |
+| BOSS-05 | Efek Boss Defeat / Finisher ala Guardian Tales (BGM Cut + Clean Layer + Zoom-In 1.52x + 11 Rapid Chain Explosions + Core Light Detonation + White Flash + 14f Crumble + Coin Fountain + Gate Unseal) & Penggantian Penuh VFX/OST/SFX dengan Open-Source Murni via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/fx_gt_*.png`, `assets/game/object/AUDIO/**` | `[gemini] Add Guardian Tales-style Boss Defeat finisher sequence with open-source VFX and OST` | 9 spritesheet hand-drawn baru dari Super Pixel Effects Gigapack & OpenGameArt; OST 16-bit Boss Battle Loop, SFX Chain Explosions ber-pitch naik, Final Core Explosion, dan RPG Victory Fanfare asli; 0% aset AI/prosedural |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -126,6 +127,28 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — BOSS-05 — Gemini → user / OpenCode
+- **Task:** Implementasi **Efek Boss Defeat / Finisher ala Guardian Tales (`3.10s`)** pada Stone Golem serta kurasi & penggantian penuh seluruh aset VFX, SFX, dan OST Boss menggunakan aset **100% open-source hand-drawn & human-composed** via `camofox-browser` dan `C:\Users\thisi\OneDrive\Documents\ASSET_GAME`.
+- **Status:** Selesai; unit test 100% hijau, `assembleDebug` lulus (10s), diaudit oleh subagent `Studio Asset & QA Supervisor`, dan terpasang di Android Emulator (`emulator-5554`).
+- **Aset Open-Source Murni (`C:\Users\thisi\OneDrive\Documents\ASSET_GAME\Boss_Defeat_GuardianTales_Pack\` & `Boss_Battle_Audio\`):**
+  - **Visual Pixel-Art Spritesheets (`app/src/main/assets/game/object/BOSS_FX/`):**
+    - `fx_gt_chain_explosion_96x96_12f.png` (12f), `fx_gt_chain_explosion_alt_64x64_11f.png` (11f), `fx_gt_stylized_burst_96x96_9f.png` (9f) — ledakan beruntun di sekujur tubuh Golem.
+    - `fx_gt_core_light_burst_144x144_16f.png` (16f), `fx_gt_colossal_explosion_192x192_15f.png` (15f), `fx_gt_oga_ring_explosion_100x100_56f.png` (56f, OpenGameArt Ring Explosion) — ledakan inti cahaya radial & shockwave klimaks.
+    - `fx_gt_soul_electric_burst_96x96_10f.png` (10f) & `fx_gt_blue_electric_aura_128x128_16f.png` (16f) — sengatan petir rune biru yang menyelimuti tubuh Golem saat bergetar hebat.
+    - `fx_gt_coin_fountain_128x128_31f.png` (31f) — air mancur koin emas saat Golem hancur.
+    - `vfx_ground_shockwave_140x50_7f.png` (7f) & `vfx_heavy_hit_impact_160x160_8f.png` (8f) — disalin langsung dari *Super Pixel Effects Gigapack v3.1.0*.
+  - **Audio / OST & SFX Open-Source Murni (`app/src/main/assets/game/object/AUDIO/`):**
+    - `bgm_16bit_boss_battle_loop.ogg` & `bgm_boss_battle_rpg.ogg` (OpenGameArt human-composed Boss Battle themes).
+    - `sfx_gt_chain_explosion.wav` & `sfx_gt_chain_explosion_alt.wav` (OpenGameArt `9-explosion-sounds` CC0 — diputar dengan pitch menanjak `0.88f → 1.32f`).
+    - `sfx_gt_final_explosion.wav` (OpenGameArt `hjm-big_explosion_3.wav` — dentuman klimaks sub-bass).
+    - `sfx_gt_boss_victory_fanfare.ogg` & `boss_victory.wav` (OpenGameArt RPG Victory Fanfare asli; menggantikan `.wav` lama bersama `boss_roar.wav` & `boss_slam.wav` asli).
+- **Alur 4 Tahap Boss Defeat ala Guardian Tales (`ZoneGdxScreen.kt`):**
+  1. **Lethal Hit-Stop, BGM Cut & Zoom-In (`0.00s – 0.34s`):** Begitu HP Golem habis, musik bos langsung terputus, layar berkedip singkat, background meredup membentuk *dramatic spotlight*, UI dibersihkan (diganti letterbox `CRITICAL RUNE OVERLOAD!`), dan kamera nge-zoom `1.52x` tepat ke tubuh Golem.
+  2. **Violent Tremor & 11 Rapid Chain Explosions (`0.32s – 1.75s`):** Golem tertahan di pose *stagger* sambil bergetar kencang kiri-kanan, berkedip putih-merah-emas, diselimuti petir rune biru (`fx_gt_blue_electric_aura`), sementara **11 ledakan beruntun** meledak makin cepat di bahu, lengan, dada, kepala, dan lututnya dengan pitch suara yang terus naik.
+  3. **Colossal Core Detonation, White Screen Flash & 14-Frame Crumble (`1.75s – 2.65s`):** Pada puncak ketegangan, inti Golem meledak hebat (`fx_gt_core_light_burst` + `fx_gt_oga_ring_explosion` + `fx_gt_colossal_explosion`) disertai *white screen flash* dan guncangan kamera berat, lalu Golem memutar **14 frame animasi hand-drawn runtuh menjadi tumpukan batu** di atas Altar Rune.
+  4. **Golden Coin Fountain, Zone II Gate Unseal, Victory Fanfare & Zoom-Out (`2.22s – 3.10s`):** Air mancur koin emas (`fx_gt_coin_fountain`) memancar dari altar bersama popup `+50 Coin / +200 XP`, segel Portal Zona II disambar petir & terbuka (`GATE ZONA II: OPEN!`), fanfare kemenangan RPG berbunyi, dan kamera kembali mulus ke `1.0x`.
+- **Commit:** `[gemini] Add Guardian Tales-style Boss Defeat finisher sequence with open-source VFX and OST`
 
 ### Handoff — 2026-11-07 — BOSS-04 — Gemini → user / OpenCode
 - **Task:** Implementasi **Opsi A Sinematik Awakening Stone Golem (*"The Awakening of Stone Golem"* — Clean UI Layer → Zoom-In ke Altar Rune → Golem Bangkit & Menyatu dari Tumpukan Batu di Altar → Mengaum & Shockwave → Zoom-Out & UI Kembali → Hero Maju Menyerang)** menggunakan aset pixel art hand-drawn murni (tanpa AI/prosedural) yang diunduh via `camofox-browser` ke `C:\Users\thisi\OneDrive\Documents\ASSET_GAME`.
