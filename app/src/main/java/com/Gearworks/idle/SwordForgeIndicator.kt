@@ -657,17 +657,29 @@ fun SwordForgeIndicator(
             }
         }
 
-        // 6. Flying pixel sparks erupting from the active heat front
-        if (!ready && p > 0.01f) {
+        // 6. Flying pixel sparks: bertahap menyebar merata (smooth diffusion) saat pendinginan hingga READY
+        if (!starting && p > 0.01f) {
             val clock = forgeClock.value
-            val sparkBoost = 1f + 0.45f * climax
+            // Difusi halus: saat tempa selesai (p >= 0.98), spark menyebar mulus dari ujung ke seluruh bilah seiring quench & cooling
+            val spreadProgress = if (ready) 1f else (if (p >= 0.98f) cooled else 0f)
+            val sparkBoost = if (ready) 1f else (1f + 0.45f * climax)
             sparks.forEach { spark ->
                 val life = (clock + spark.phase) % 1f
                 val fade = sin(PI * life).toFloat().coerceIn(0f, 1f)
                 if (fade > 0.02f) {
+                    val targetBladeT = 0.12f + 0.82f * ((spark.phase * 3.7f) % 1f)
+                    val currentBladeT = 1.0f + (targetBladeT - 1.0f) * spreadProgress
+                    val origin = if (spreadProgress > 0.001f) {
+                        Offset(
+                            base.x + (tip.x - base.x) * currentBladeT,
+                            base.y + (tip.y - base.y) * currentBladeT
+                        )
+                    } else {
+                        front
+                    }
                     val distance = spark.distance * swordW * life * sparkBoost
-                    val x = front.x + cos(spark.angle) * distance
-                    val y = front.y + sin(spark.angle) * distance - spark.rise * swordH * life * sparkBoost
+                    val x = origin.x + cos(spark.angle) * distance
+                    val y = origin.y + sin(spark.angle) * distance - spark.rise * swordH * life * sparkBoost
                     val s = spark.sizeDp.dp.toPx()
                     drawCircle(
                         color = spark.color.copy(alpha = 0.28f * fade),
@@ -798,34 +810,7 @@ fun SwordForgeIndicator(
                 center = quenchCenter
             )
 
-            // Brilliant star flare at the forged blade tip
-            val flareStrength = maxOf(climax * 0.85f, q)
-            val tipArm = swordW * (0.09f * flareStrength)
-            val diagArm = tipArm * 0.62f
-            drawLine(
-                color = HeatFront.copy(alpha = 0.92f * flareStrength),
-                start = Offset(tip.x - tipArm, tip.y),
-                end = Offset(tip.x + tipArm, tip.y),
-                strokeWidth = 2.5.dp.toPx()
-            )
-            drawLine(
-                color = HeatFront.copy(alpha = 0.92f * flareStrength),
-                start = Offset(tip.x, tip.y - tipArm),
-                end = Offset(tip.x, tip.y + tipArm),
-                strokeWidth = 2.5.dp.toPx()
-            )
-            drawLine(
-                color = Tier2Hot.copy(alpha = 0.75f * flareStrength),
-                start = Offset(tip.x - diagArm, tip.y - diagArm),
-                end = Offset(tip.x + diagArm, tip.y + diagArm),
-                strokeWidth = 1.8.dp.toPx()
-            )
-            drawLine(
-                color = Tier2Hot.copy(alpha = 0.75f * flareStrength),
-                start = Offset(tip.x - diagArm, tip.y + diagArm),
-                end = Offset(tip.x + diagArm, tip.y - diagArm),
-                strokeWidth = 1.8.dp.toPx()
-            )
+// Tanda X putih di ujung pedang dihilangkan sesuai permintaan pemain
         }
 
         if (q > 0.001f) {

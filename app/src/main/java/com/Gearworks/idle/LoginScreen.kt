@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -144,6 +145,7 @@ fun LoginScreen(
     var messageIsError by remember { mutableStateOf(false) }
 
     val auth = remember { AuthService() }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     // 20 partikel bara melayang untuk mode non-embedded
@@ -185,6 +187,11 @@ fun LoginScreen(
 
     fun submit(register: Boolean) {
         if (busy) return
+        if (!com.Gearworks.game.NetworkUtils.isOnline(context)) {
+            message = "⚠️ Tidak ada koneksi internet. Sambungkan ke jaringan untuk masuk."
+            messageIsError = true
+            return
+        }
         busy = true
         message = null
         scope.launch {
@@ -602,7 +609,14 @@ fun LoginScreen(
 
                     // TOMBOL MAIN SEBAGAI GUEST
                     Button(
-                        onClick = onContinueAsGuest,
+                        onClick = {
+                                if (!com.Gearworks.game.NetworkUtils.isOnline(context)) {
+                                    message = "⚠️ Tidak ada koneksi internet. GearWorks adalah game online."
+                                    messageIsError = true
+                                } else {
+                                    onContinueAsGuest()
+                                }
+                            },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(if (embedded) 40.dp else 44.dp),

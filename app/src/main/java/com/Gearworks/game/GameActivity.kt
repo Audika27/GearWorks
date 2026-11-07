@@ -118,6 +118,9 @@ class GameActivity : AndroidApplication() {
         heroScreenView.onCloudAccount = { openCloudAccount() }
         heroScreenView.onNavigateHome = { goPage(false) }
         heroScreenView.onNavigateZone = { goPage(true) }
+        heroScreenView.onOpenLeaderboard = { LeaderboardDialog.show(this) }
+        heroScreenView.onOpenChat = { GlobalChatDialog.show(this, cloudSession) }
+        heroScreenView.cloudSessionProvider = { cloudSession }
 
         travelOverlay = ZoneTravelOverlay(this).apply { game = this@GameActivity.game; visibility = View.GONE }
         transitionShield = View(this).apply {
@@ -444,6 +447,10 @@ class GameActivity : AndroidApplication() {
 
     override fun onResume() {
         super.onResume()
+        OnlineService.startPresenceHeartbeat(
+            sessionProvider = { cloudSession },
+            zoneProvider = { game.activeZone.name }
+        )
         if (::authStore.isInitialized) refreshCloudSessionIfNeeded()
         if (::afkLedger.isInitialized) {
             afkHandler.removeCallbacks(afkTick)
@@ -481,6 +488,7 @@ class GameActivity : AndroidApplication() {
     }
 
     override fun onPause() {
+        OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
         if (::afkLedger.isInitialized) {
             afkLedger.settle(System.currentTimeMillis()).apply()
@@ -491,6 +499,7 @@ class GameActivity : AndroidApplication() {
     }
 
     override fun onDestroy() {
+        OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
         cloudExecutor.shutdownNow()
         panelAnimator?.removeAllListeners()

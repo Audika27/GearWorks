@@ -85,6 +85,15 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ECO-02 | Produksi pasif wood (SAW) di factory | Gemini | Selesai | `FactoryScreenView.kt` | `[gemini] Implement SAW passive wood and Forge gold production` | SAW menghasilkan kayu pasif tiap siklus saat level > 0 |
 | ECO-03 | Bersihkan debug coin (+) di HUD | Gemini | Selesai | `HeroScreenView.kt`, `ForestGdxScreen.kt`, `ZoneGdxScreen.kt` | `[gemini] Remove debug free coin buttons and add gameplay hints` | Tombol (+) tidak lagi menambah koin gratis, melainkan memberi petunjuk gameplay & audio feedback |
 | ZONE-01 | Logika Unlock Zona Lanjutan (Crystal Cliff & Golem Boss) | Kelompok 6 / Antigravity | Selesai | `HeroGameState.kt`, `ZoneGdxScreen.kt`, `LocalGameStore.kt`, `ZoneUnlockTest.kt` | `feat: Implement progressive zone unlock requirements for Crystal Cliff and Golem Boss` | Forest, Mining, dan Monster Zone terbuka sejak awal untuk grinding. Crystal Cliff butuh Lv.10 + 250 koin, Stone Golem Boss butuh Lv.20 + 500 koin dengan sistem notifikasi visual & persistensi save. |
+| ONLINE-01 | Leaderboard, Global Chat & Player Profile (Tahap 2 Roadmap) | Gemini | Selesai | `OnlineService.kt`, `LeaderboardDialog.kt`, `GlobalChatDialog.kt`, `PlayerProfileDialog.kt`, `HeroScreenView.kt` | `[gemini] Implement Leaderboard, Global Chat, and Player Profile system` | Papan peringkat online, live global realm chat, profil pemain lengkap bisa di-tap dari chat & leaderboard |
+| ONLINE-02 | Interaksi Online Profil: Duel Simulasi & Gift Material (Tahap 2.1) | Gemini | Selesai | `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt` | `[gemini] Add online profile interaction: duel simulation and material gift` | Fitur interaktif di kartu profil: tantang duel PvP retro simulasi, kirim hadiah 5 iron bar ke sesama blacksmith (terkirim ke chat), dan ganti nama hero |
+| UI-07 | Polish Transisi Pedang Sinematik & Visual Karakter Profil Lengkap | Gemini | Selesai | `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile` | Transisi startup sinematik: fade out ke gelap total, tebasan pedang epik, cahaya memancar perlahan dari retakan, tirai terbelah membuka gameplay; Kartu profil pemain menampilkan visual sprite hero 64x64 HD bernapas sesuai weapon & armor yang dipakai |
+| UI-08 | Eliminasi Halaman Kosong, Zero-Lag Transition & Aset Proper Tebasan/Cahaya | Gemini | Selesai | `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png`, `fx_light_burst.png` | `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets` | Fade-out instan ke hitam di LoadingScreen saat ditekan (hapus capture 10MB bitmap & getPixel), window theme hitam pekat tanpa jeda, aset proper busur tebasan api (fx_slash_arc) & cahaya merekah (fx_light_burst), zero-allocation onDraw 60fps |
+| UI-09 | Tebasan pedang broadside autentik bertumpu pada hilt (bukan nyucuk / lempar) | Gemini | Selesai | `HeroRevealView.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hilt bertumpu kokoh pada tangan (hx ~0.05-0.17w, hy ~0.80-0.72h), bilah menyapu busur sabit 110° (-86° ke +24°) sejalan dengan busur fx_slash_arc & cut line |
+| UI-10 | Pertahankan forge sparks sampai tap & difusi halus saat pendinginan | Gemini | Selesai | `SwordForgeIndicator.kt` | `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion` | Hapus tanda silang X putih di ujung; difusi halus: spark menyebar bertahap dari ujung ke seluruh bilah selama fase quench (950ms) tanpa tiba-tiba merata |
+| DB-01 | Perapian Database Supabase: Indeks, Anti-Spam, Auto-Pruning, Auto-Sync & Docs | Gemini | Selesai | `supabase/migrations/202611050003_db_optimization_and_maintenance.sql`, `supabase/README.md` | `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation` | Indeks komposit ranking leaderboard & created_at chat; trigger anti-spam 2s; trigger auto-pruning chat 500 pesan; auto-sync cloud save -> leaderboard; tabel player_profiles; realtime publication; panduan resmi Supabase |
+| REALTIME-01 | Realtime Online Presence, Pemisahan Role Admin, Hapus Bot Mock | Gemini | Selesai | `OnlineService.kt`, `OnlineModels.kt`, `GlobalChatDialog.kt`, `LeaderboardDialog.kt`, `PlayerProfileDialog.kt`, `GameActivity.kt`, `supabase/migrations/202611050004_realtime_presence_and_admin_roles.sql` | `[gemini] Implement realtime presence, admin role separation, and remove mock bots` | Tracking pemain online realtime via tabel active_players; audika.tr5@gmail.com terdaftar resmi sebagai ADMIN dengan badge emas di chat, leaderboard & profil; hapus semua bot palsu |
+| UI-11 | Pembersihan Aset Dead/Bloat, Penghalusan Animasi & Proteksi Online Internet Wajib | Gemini | Selesai | `assets/`, `NetworkUtils.kt`, `AndroidManifest.xml`, `LoadingScreen.kt`, `LoginScreen.kt`, `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Clean dead assets, smooth animations, and enforce mandatory online connection` | Hapus 1030+ file duplikat SVG/GIF/ZIP (hemat ~40MB); Animasi tebasan pedang & idle profil dihaluskan; Proteksi internet wajib game online di LoadingScreen & LoginScreen |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -94,6 +103,8 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
 | ID | Task | Suggested owner | Prioritas | Catatan |
 |---|---|---|---|---|
+| STORY-01 | Tahap 3: Story & Alur Tujuan Pemain (Story Questline, Kakek Smith NPC Dialog & HUD Tracker) | Gemini | Tinggi | Rencana slide kelompok 6; spesifikasi lengkap di `docs/roadmap-tahap-3-4.md`; siap dieksekusi besok |
+| MERCHANT-01 | Tahap 4: Toko Merchant Keliling (Beli material mentah, jual batangan & gear lama, daily deals) | Gemini | Tinggi | Rencana slide kelompok 6; spesifikasi lengkap di `docs/roadmap-tahap-3-4.md`; siap dieksekusi besok |
 | ECO-01 | (Selesai di Task Board) | Gemini | Selesai | FORGE LV6+ menghasilkan gold |
 | ECO-02 | (Selesai di Task Board) | Gemini | Selesai | SAW menghasilkan wood pasif |
 | ECO-03 | (Selesai di Task Board) | Gemini | Selesai | Debug coin diganti hint gameplay |
@@ -107,6 +118,149 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-05 — UI-11 — Gemini → user / OpenCode
+- **Task:** UI-11: Pembersihan Aset Bloat/Dead, Penghalusan Animasi & Proteksi Koneksi Internet Wajib Game Online.
+- **Status:** Selesai; commit & push siap; 1.039 file dipindahkan ke backup Downloads user (`GearWorks_Aset_Mentah_Backup`).
+- **File yang berubah:**
+  - `app/src/main/assets/`: Dihapus 1.039 file dead/duplikat (889 SVG vektor duplikat, 140 GIF unreferenced, TOOLS.zip, typo JPGs, duplicate AUDIO, unreferenced coin banner), memangkas folder assets dari 89.5MB menjadi 49.2MB (hemat 40.3MB!). Seluruh file dipindahkan ke `C:\Users\VeX\Downloads\GearWorks_Aset_Mentah_Backup\`. Sprite sheet atlas PNG asli dan WAV sound 100% utuh.
+  - `app/src/main/java/com/Gearworks/game/NetworkUtils.kt`: Utility pendeteksi koneksi internet aktif.
+  - `app/src/main/AndroidManifest.xml`: Ditambahkan permission `ACCESS_NETWORK_STATE`.
+  - `app/src/main/java/com/Gearworks/idle/LoadingScreen.kt`: Proteksi online RPG sebelum masuk game (`enterGame()`) dengan modal retro `"⚠️ KONEKSI INTERNET DIBUTUHKAN"` + tombol `"🔄 COBA HUBUNGKAN LAGI"`.
+  - `app/src/main/java/com/Gearworks/idle/LoginScreen.kt`: Proteksi offline pada tombol login/register/guest dengan pesan error jelas.
+  - `app/src/main/java/com/Gearworks/game/HeroRevealView.kt`: Easing tebasan pedang startup dihaluskan dengan multi-stage whip.
+  - `app/src/main/java/com/Gearworks/game/PlayerProfileDialog.kt`: Animasi idle karakter profil hero disinkronkan mulus 135ms pada banner dan avatar.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat test` lulus (24/24 task BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - Terverifikasi langsung di Android Emulator API 37:
+    - Mode Offline: Pop-up modal peringatan internet muncul saat tap untuk memulai game atau tap login/guest.
+    - Mode Online: Game masuk mulus ke `GameActivity`.
+- **Commit:** `[gemini] Clean dead assets, smooth animations, and enforce mandatory online connection`
+
+### Handoff — 2026-11-05 — REALTIME-01 — Gemini → user / OpenCode
+- **Task:** REALTIME-01: Realtime Online Presence, Pemisahan Email Admin vs Player, Hapus Mock/Bot Dummy.
+- **Status:** Selesai; migrasi 4 dieksekusi di Supabase; unit test lulus; debug APK terpasang di emulator.
+- **File yang berubah:** `OnlineService.kt`, `OnlineModels.kt`, `GlobalChatDialog.kt`, `LeaderboardDialog.kt`, `PlayerProfileDialog.kt`, `GameActivity.kt`, `OnlineFeaturesTest.kt`, `supabase/migrations/202611050004_realtime_presence_and_admin_roles.sql`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - **Hapus Bot / Mock Dummy:** Seluruh bot dummy di chat dan leaderboard telah dihapus 100%. Data leaderboard dan chat sekarang murni pemain asli dari Supabase.
+  - **Role Admin & Pemisahan:** Email `audika.tr5@gmail.com` resmi terdaftar di tabel `admin_users` dan memiliki role `admin`. Ditampilkan dengan badge emas `👑 [ADMIN]` di Global Chat, Leaderboard, Profil Pemain, dan Active Presence.
+  - **Realtime Online Presence:** Tabel `active_players` di Supabase aktif dengan heartbeat otomatis setiap 25 detik dari `GameActivity`. Dialog "Siapa yang Lagi Main" di Global Chat menampilkan pemain yang sedang aktif beserta lokasinya (Hutan, Mining, Monster, Pabrik).
+  - `.\gradlew.bat test` lulus (BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - APK debug terpasang sukses di emulator.
+- **Commit:** `[gemini] Implement realtime presence, admin role separation, and remove mock bots`.
+
+---
+
+### Handoff — 2026-11-05 — DB-01 — Gemini → user / OpenCode
+- **Task:** DB-01: Perapian & Optimasi Database Supabase (Indeks Performa, Anti-Spam Rate Limit, Auto-Pruning Chat, Server-Authoritative Leaderboard Auto-Sync, Tabel Profil Sosial & Dokumentasi Lengkap).
+- **Status:** Selesai; migrasi PostgreSQL 15+ siap dijalankan di Supabase SQL Editor; unit test lulus; dokumentasi lengkap di `supabase/README.md`.
+- **File yang berubah:** `supabase/migrations/202611050003_db_optimization_and_maintenance.sql` (baru), `supabase/README.md` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - **Indeks Komposit B-Tree:** Menambahkan `idx_leaderboard_ranking` (`level desc, total_atk desc, total_def desc`) dan `idx_chat_messages_created_at_desc` sehingga kueri peringkat dan pesan chat instan tanpa table scan.
+  - **Chat Anti-Spam Trigger:** Trigger `trg_chat_rate_limit` pada `chat_messages` memastikan jeda minimal 2 detik per pengirim untuk mencegah flood/botting.
+  - **Auto-Pruning Anti-Bloat:** Trigger `trg_prune_chat_messages` otomatis memangkas chat lama jika total melebihi 600 baris (menyisakan 500 pesan teranyar), menjaga database gratis tetap di bawah kuota 500 MB.
+  - **Server-Authoritative Sync Save ke Leaderboard:** Trigger `trg_sync_leaderboard` otomatis mengekstrak stats dari `player_cloud_saves` snapshot dan meng-upsert ke `leaderboard` tanpa memerlukan duplicate HTTP request dari client.
+  - **Tabel `player_profiles`:** Menyimpan metrik interaksi sosial seperti duel won/total, gift material, dan gelar blacksmith.
+  - **Realtime:** Mendaftarkan `chat_messages` ke publikasi `supabase_realtime`.
+  - **Panduan Supabase:** `supabase/README.md` menyajikan instruksi langkah-demi-langkah copy-paste ke SQL Editor dashboard Supabase.
+- **Commit:** `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation`.
+
+---
+
+### Handoff — 2026-11-05 — UI-09 & UI-10 Refinement — Gemini → user / OpenCode
+- **Task:** Refinement UI-09 (Tebasan pedang bertumpu pada hilt wielder / tidak "ngelempar") & UI-10 (Difusi bertahap spark saat proses pendinginan / tidak "tiba-tiba merata").
+- **Status:** Selesai; terverifikasi di emulator, render frame-by-frame Python Canvas, test & build lulus.
+- **File yang berubah:** `HeroRevealView.kt`, `SwordForgeIndicator.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `SwordForgeIndicator.kt`: Difusi spark dihubungkan dengan progress pendinginan `cooled` (950ms). Spark tidak lagi berpindah instan saat `ready = true`, melainkan mengalir menyebar secara gradual dari ujung bilah (front `1.0`) mundur menyelimuti seluruh badan pedang (`targetBladeT = 0.12f..0.94f`) secara organik.
+  - `HeroRevealView.kt`: Menghilangkan translasi seluruh pedang melintasi layar yang membuatnya terlihat seperti proyektil/bumerang terlempar. Grip/hilt pedang kini berjangkar kokoh di tangan pesilat/swordsman di area kiri-bawah (`hx = 0.05..0.17w`, `hy = 0.80..0.72h`), sementara bilah pedang masif ($1.55\times$ lebar layar) menyapu busur sabit lethal $110^\circ$ (dari windup $-86^\circ$ ke follow-through $+24^\circ$) berkesesuaian presisi dengan busur api `fx_slash_arc` dan garis retakan `cutPath`.
+  - `.\gradlew.bat test` lulus (BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+- **Commit:** `[gemini] Refine sword slash with anchored wielder hilt and smooth quench spark diffusion`.
+
+---
+
+### Handoff — 2026-11-05 — UI-09 & UI-10 — Gemini → user / OpenCode
+- **Task:** UI-09 (Tebasan pedang broadside "layak nebas") & UI-10 (Forge sparks loop sampai tap + hapus tanda X putih).
+- **Status:** Selesai; terverifikasi di emulator & render simulasi; test & build lulus.
+- **File yang berubah:** `HeroRevealView.kt`, `SwordForgeIndicator.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `SwordForgeIndicator.kt`: Tanda cross / X putih di ujung bilah pedang saat selesai tempa dihapus.
+  - `SwordForgeIndicator.kt`: Efek flying sparks tetap aktif berputar dan menari organik di sepanjang bilah baja hasil tempaan selama fase `READY_TO_START` sampai pemain melakukan tap untuk mulai (`starting == true`).
+  - `HeroRevealView.kt`: Orientasi dan pivot pedang diubah total dari tusukan ujung lurus ("nyucuk-nyucuk") menjadi ayunan tebasan membelah layar autentik ("layak nebas"). Rotasi angular menyapu lebih dari 120° dari sudut siap tebas (-84°), membelah kegelapan bersama busur api `fx_slash_arc` (-24°), hingga follow-through (+36°). Ditambah 5 lapis *ghost after-image trail* dan kontak dinamis *draw cut*.
+  - `.\gradlew.bat test` lulus (BUILD SUCCESSFUL).
+  - `.\gradlew.bat assembleDebug` lulus (BUILD SUCCESSFUL).
+  - Visual loading screen & ready state diverifikasi di emulator `Medium_Phone_API_37.0` (ujung pedang bersih, spark tetap hidup).
+- **Commit:** `[gemini] Make sword slash swing broadside and keep loading sparks until tap`.
+
+---
+
+### Handoff — 2026-11-05 — UI-08 — Gemini → user
+- **Task:** UI-08: Eliminasi halaman kosong setelah loading, perbaikan lag/ngeframe saat ditekan, dan integrasi aset visual proper untuk tebasan & cahaya.
+- **Status:** Selesai; unit test lulus, assembleDebug lulus, dan diverifikasi di emulator Android API 37.
+- **File yang berubah:** `LoadingScreen.kt`, `MainActivity.kt`, `HeroRevealView.kt`, `themes.xml`, `fx_slash_arc.png` (baru), `fx_light_burst.png` (baru), `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - Halaman kosongan (`@drawable/bg_game_entry` di window background) telah dihapus dan diganti hitam pekat (`@android:color/black`).
+  - Hapus penyebab lag saat tombol start/screen ditekan:
+    - Menghilangkan `captureStartupFrame()` yang sebelumnya mengalokasikan 10MB bitmap dan looping 240 pixel di main UI thread.
+    - Menghilangkan `overridePendingTransition` bawaan OS yang menyebabkan crossfade window kosong.
+    - `LoadingScreen` melakukan fade-out Compose mulus ke hitam (`fadeToBlack`) seketika saat ditekan, lalu langsung berpindah ke `GameActivity` dengan `overridePendingTransition(0, 0)` tanpa jeda.
+  - Aset visual proper dibuat dan diintegrasikan:
+    - `fx_slash_arc.png`: Busur tebasan api berpendar tajam dengan core putih pijar dan lidah api tempa.
+    - `fx_light_burst.png`: Berkas cahaya ilahi dengan anamorphic flare streak dan radial starburst yang memancar dari celah belahan.
+  - `HeroRevealView` menerapkan *zero-allocation* di `onDraw()` (tidak ada instansiasi objek per frame) demi performa 60 FPS mulus.
+- **Commit:** `[gemini] Eliminate blank transition screen, remove tap lag, and integrate proper slash and light burst assets`.
+
+### Handoff — 2026-11-05 — UI-07 — Gemini → user
+- **Task:** UI-07: Polish Transisi Tebasan Pedang Sinematik & Visual Karakter Hero di Profil Pemain.
+- **Status:** Selesai; unit test lulus, assembleDebug lulus, dan diverifikasi di emulator Android API 37.
+- **File yang berubah:** `HeroRevealView.kt`, `PlayerProfileDialog.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `HeroRevealView.kt`:
+    1. Transisi diawali dengan fade-out loading screen ke kegelapan total (blackout), menciptakan suasana hening dan dramatis.
+    2. Pedang raksasa menebas menembus kegelapan dengan bilah menyala, ghost motion trails, dan getaran layar (screen shake).
+    3. Cahaya keemasan & putih cerah memancar keluar secara perlahan dari celah retakan tebasan (`drawEmergingLight` dengan volumetric glow dan radial flare beam).
+    4. Tirai kegelapan terbelah dua ke atas & bawah dan memudar secara mulus memperlihatkan gameplay LibGDX di belakangnya.
+  - `PlayerProfileDialog.kt`:
+    1. Ditambahkan **Character Showcase Stage (Panggung Karakter Hero)** di dalam dialog profil pemain.
+    2. Mendeteksi tipe senjata (`PEDANG`, `AXE`, `PICKAXE`), tier gear (`GOLD`, `IRON`, `BATU`, `KAYU`), serta keberadaan armor aktif pemain.
+    3. Merender sprite 64x64 pixel art asli yang tajam (crisp scaling) di dalam pedestal tempa gelap.
+    4. Sprite memiliki animasi idle breathing loop yang hidup dan dinonaktifkan secara aman saat dialog ditutup.
+    5. Icon avatar header atas juga menampilkan wajah karakter asli sesuai gear pemain.
+- **Commit:** `[gemini] Polish sword slash startup transition and add character sprite showcase to player profile`.
+
+### Handoff — 2026-11-05 — ONLINE-02 — Gemini → user
+- **Task:** Interaksi Online Pemain (ONLINE-02): Tantang Duel Simulasi, Kirim Hadiah Material (5 Iron Bar), dan Ubah Nama dari Kartu Profil.
+- **Status:** Selesai; unit test lulus, build lulus, terverifikasi di emulator Android API 37.
+- **File yang berubah:** `PlayerProfileDialog.kt`, `HeroScreenView.kt`, `OnlineFeaturesTest.kt`.
+- **Yang sudah dicek:**
+  - Tombol `⚔️ TANTANG DUEL` menghitung pertarungan turn-based retro berdasarkan HP/ATK/DEF masing-masing, memberikan EXP reward saat menang.
+  - Tombol `🎁 KIRIM GIFT (5 BESI)` memvalidasi jumlah bar besi pemain, mendiscount 5 bar besi, mem-broadcast pengumuman gift di Chat Global secara real-time, dan memberi feedback Toast.
+  - Tombol `✏️ UBAH NAMA` muncul saat melihat profil sendiri (`self`), menyimpan perubahan nama ke `AuthSessionStore`.
+- **Yang belum / risiko:** Siap dipush ke repository.
+- **Commit:** `[gemini] Add online profile interaction: duel simulation and material gift`.
+
+---
+
+### Handoff — 2026-11-05 — ONLINE-01 — Gemini → user
+- **Task:** Implementasi Tahap 2 Roadmap: Leaderboard Papan Peringkat, Global Chat Online Realm, dan Dialog Profil Pemain yang bisa di-tap.
+- **Status:** Selesai; unit test, build, dan verifikasi emulator API 37 lulus.
+- **File yang berubah:** `OnlineModels.kt` (baru), `OnlineService.kt` (baru), `LeaderboardDialog.kt` (baru), `GlobalChatDialog.kt` (baru), `PlayerProfileDialog.kt` (baru), `OnlineFeaturesTest.kt` (baru), `supabase/migrations/202611050002_leaderboard_chat.sql` (baru), `HeroScreenView.kt`, `GameActivity.kt`, `docs/agent-collab.md`.
+- **Yang sudah dicek:**
+  - `OnlineService`: Menyediakan sinkronisasi cloud Supabase (tabel `leaderboard` & `chat_messages`) serta fallback offline responsif dengan obrolan komunitas awal.
+  - Pemain lokal otomatis terintegrasi ke dalam leaderboard dengan kalkulasi peringkat dinamis (level desc, ATK desc, DEF desc).
+  - Di `HeroScreenView` header atas terdapat 3 tombol terintegrasi: `\ud83c\udfc6 RANK`, `CLOUD SAVE`, dan `\ud83d\udcac CHAT`.
+  - `LeaderboardDialog`: Menampilkan peringkat para blacksmith realm. Mengetuk nama pemain mana pun langsung membuka `PlayerProfileDialog`.
+  - `GlobalChatDialog`: Obrolan realm dengan indikator online, daftar pesan, input pesan baru, dan tombol KIRIM. Mengetuk nama pengirim langsung membuka `PlayerProfileDialog`.
+  - `PlayerProfileDialog`: Kartu profil detail berisi Avatar, Title/Rank, Level, Coins, HP, Total ATK, Total DEF, serta rincian senjata dan armor aktif.
+  - Mengetuk avatar sendiri di `HeroScreenView` juga membuka kartu profil diri sendiri.
+  - Unit test `OnlineFeaturesTest` (3 skenario) dan seluruh suite test JVM lulus (`.\gradlew.bat test`).
+  - Build APK debug berhasil dan terverifikasi di emulator API 37.
+- **Commit:** `[gemini] Implement Leaderboard, Global Chat, and Player Profile system`.
+
+---
 
 ### Handoff — 2026-11-05 — ECO-01/02/03 — Gemini → user
 - **Task:** Produksi pasif kayu (SAW), konversi emas di FORGE LV6+, dan penertiban cheat tombol coin debug di HUD.
@@ -301,6 +455,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 5s | UI-06: Transisi tebasan pedang masuk game (sword slash split) |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 7s | PLAYER-01: Sistem nama akun pemain & rename profile |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 9s | ECO-01, ECO-02, ECO-03: Produksi pasif pabrik & clean debug coins |
+| 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 17s | ONLINE-01: Leaderboard, Global Chat & Player Profile (Tahap 2) |
 
 ---
 
@@ -308,7 +463,7 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 
 | Tanggal | Dari | Ke | File | Perubahan | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | — | — |
+| `PlayerProfileDialog.kt`, `OnlineFeaturesTest.kt` | Gemini | Tahap 2.1: Interaksi Online Profil (Duel Simulasi & Gift Material) | 2026-11-05 20:45 | Aktif | — |
 
 ---
 
