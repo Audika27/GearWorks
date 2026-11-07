@@ -67,6 +67,15 @@ class GameActivity : AndroidApplication() {
         HeroGameState.playerName = authStore.savedPlayerName()
         refreshCloudSessionIfNeeded()
         afkLedger = localStore.restore(System.currentTimeMillis())
+        GameStory.manager.worldStateProvider = {
+            StoryWorldState(
+                machineLevels = localStore.factoryProgress.snapshot(),
+                heroLevel = HeroGameState.level,
+                gear = HeroTab.values().flatMap { EquipmentCatalog.inventory(it).toList() }
+            )
+        }
+        GameStory.restore(localStore.storyState)
+        GameMerchant.restore(localStore.merchantState)
         saveProgress()
         game = GearWorksGame(localStore.forestProgress).apply { activeZone = localStore.visibleZone }
         val startupVeil = HeroRevealView(this)
@@ -298,6 +307,8 @@ class GameActivity : AndroidApplication() {
             localStore.visibleZone = game.activeZone
             localStore.forestProgress = game.forestProgress
         }
+        localStore.storyState = GameStory.manager.snapshot
+        localStore.merchantState = GameMerchant.manager.snapshot
         localStore.save(afkLedger, durable)
     }
 

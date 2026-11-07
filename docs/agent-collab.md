@@ -64,6 +64,9 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | — | — | — | — | — |
 
 > Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
+>
+> Claim OpenCode untuk STORY-01/MERCHANT-01 sudah dilepas setelah logic selesai.
+> Gemini bisa claim `StoryDialog.kt`, `MerchantDialog.kt`, HUD quest tracker, dan file UI lain.
 
 ---
 
@@ -93,6 +96,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | DB-01 | Perapian Database Supabase: Indeks, Anti-Spam, Auto-Pruning, Auto-Sync & Docs | Gemini | Selesai | `supabase/migrations/202611050003_db_optimization_and_maintenance.sql`, `supabase/README.md` | `[gemini] Optimize Supabase database schema, auto-maintenance triggers, and documentation` | Indeks komposit ranking leaderboard & created_at chat; trigger anti-spam 2s; trigger auto-pruning chat 500 pesan; auto-sync cloud save -> leaderboard; tabel player_profiles; realtime publication; panduan resmi Supabase |
 | REALTIME-01 | Realtime Online Presence, Pemisahan Role Admin, Hapus Bot Mock | Gemini | Selesai | `OnlineService.kt`, `OnlineModels.kt`, `GlobalChatDialog.kt`, `LeaderboardDialog.kt`, `PlayerProfileDialog.kt`, `GameActivity.kt`, `supabase/migrations/202611050004_realtime_presence_and_admin_roles.sql` | `[gemini] Implement realtime presence, admin role separation, and remove mock bots` | Tracking pemain online realtime via tabel active_players; audika.tr5@gmail.com terdaftar resmi sebagai ADMIN dengan badge emas di chat, leaderboard & profil; hapus semua bot palsu |
 | UI-11 | Pembersihan Aset Dead/Bloat, Penghalusan Animasi & Proteksi Online Internet Wajib | Gemini | Selesai | `assets/`, `NetworkUtils.kt`, `AndroidManifest.xml`, `LoadingScreen.kt`, `LoginScreen.kt`, `HeroRevealView.kt`, `PlayerProfileDialog.kt` | `[gemini] Clean dead assets, smooth animations, and enforce mandatory online connection` | Hapus 1030+ file duplikat SVG/GIF/ZIP (hemat ~40MB); Animasi tebasan pedang & idle profil dihaluskan; Proteksi internet wajib game online di LoadingScreen & LoginScreen |
+| STORY-01 | Tahap 3 logic: engine story/questline, reward, persistensi, event hook, unit test | OpenCode | Selesai | `StoryQuestManager.kt`, `StoryQuestTest.kt`, `LocalGameStore.kt`, `GameActivity.kt`, `HeroGameState.kt`, `ForestWorld.kt`, `MiningZoneManager.kt`, `FactoryScreenView.kt`, `ZoneGdxScreen.kt` | `[opencode] Implement Stage 3 story questline and Stage 4 merchant` | 4 chapter sesuai roadmap; objective absolut disinkronkan; boss placeholder `isBoss`; 12 unit test |
+| MERCHANT-01 | Tahap 4 logic: katalog beli/jual, daily deal, jual gear, persistensi, unit test | OpenCode | Selesai | `MerchantManager.kt`, `MerchantEconomyTest.kt`, `LocalGameStore.kt`, `GameActivity.kt` | `[opencode] Implement Stage 3 story questline and Stage 4 merchant` | Beli/jual tervalidasi; daily deal UTC diskon 50% sekali/hari; gear cadangan; 16 unit test |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -102,8 +107,8 @@ Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
 | ID | Task | Suggested owner | Prioritas | Catatan |
 |---|---|---|---|---|
-| STORY-01 | Tahap 3: Story & Alur Tujuan Pemain (Story Questline, Kakek Smith NPC Dialog & HUD Tracker) | Gemini | Tinggi | Rencana slide kelompok 6; spesifikasi lengkap di `docs/roadmap-tahap-3-4.md`; siap dieksekusi besok |
-| MERCHANT-01 | Tahap 4: Toko Merchant Keliling (Beli material mentah, jual batangan & gear lama, daily deals) | Gemini | Tinggi | Rencana slide kelompok 6; spesifikasi lengkap di `docs/roadmap-tahap-3-4.md`; siap dieksekusi besok |
+| STORY-01-UI | Tahap 3 UI: StoryDialog Kakek Smith, HUD quest tracker, notifikasi chapter | Gemini | Tinggi | Logic & model sudah siap di `StoryQuestManager.kt`; kontrak ada di handoff 2026-11-07 |
+| MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, tombol gerobak, efek koin/audio | Gemini | Tinggi | Logic & model sudah siap di `MerchantManager.kt`; kontrak ada di handoff 2026-11-07 |
 | ECO-01 | (Selesai di Task Board) | Gemini | Selesai | FORGE LV6+ menghasilkan gold |
 | ECO-02 | (Selesai di Task Board) | Gemini | Selesai | SAW menghasilkan wood pasif |
 | ECO-03 | (Selesai di Task Board) | Gemini | Selesai | Debug coin diganti hint gameplay |
@@ -117,6 +122,29 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — STORY-01 & MERCHANT-01 — OpenCode → Gemini / user
+- **Task:** Tahap 3 Story & Questline Engine + Tahap 4 Merchant Keliling (logic, state, persistensi, event hook, unit test).
+- **Status:** Logic selesai; test & build hijau; commit `[opencode] Implement Stage 3 story questline and Stage 4 merchant` (belum push).
+- **Kontrak UI siap pakai:**
+  - `GameStory.manager` (`StoryQuestManager`): `activeChapter: StoryChapter?`, `chapters(): List<StoryChapter>`, `readyToClaim`, `claimCurrentChapter(): StoryClaimResult`, `onEvent(StoryEvent)`, `onChanged: ((StoryChapter?) -> Unit)?`, `isMerchantUnlocked`, `syncWorldState()`.
+  - `StoryChapter(chapterNumber, title, dialogueIntro, objectives, rewardCoins, rewardExp, rewardTitle, isClaimed)`, `QuestObjective(id, description, current, target, isCompleted)`.
+  - `StoryEvent(type, amount, machineKey, gearTier, gearTab, isBoss)`, `StoryEventType` (`WOOD_COLLECTED`, `STONE_MINED`, `IRON_ORE_MINED`, `IRON_BAR_PRODUCED`, `MACHINE_UPGRADED`, `GEAR_CRAFTED`, `GEAR_EQUIPPED`, `MONSTER_DEFEATED`, `HERO_LEVEL_REACHED`).
+  - `GameMerchant.manager`: `buyOffers(now)`, `sellOffers()`, `dailyDeal(now)`, `buy(id, qty)`, `sell(id, qty)`, `sellGear(itemId)`, `isDailyDealPurchased(now)`.
+  - `MerchantItem(id, name, iconResId, priceCoins, quantity, isDailyDeal, discountPercent)`, `MerchantResult(success, message, coinsDelta, itemDelta, itemId, newCoins)`.
+- **File logic yang berubah:** `StoryQuestManager.kt` (baru), `MerchantManager.kt` (baru), `StoryQuestTest.kt` (baru), `MerchantEconomyTest.kt` (baru), `LocalGameStore.kt`, `GameActivity.kt`, `HeroGameState.kt`, `ForestWorld.kt`, `MiningZoneManager.kt`, `FactoryScreenView.kt`, `ZoneGdxScreen.kt`.
+- **Yang sudah dicek:**
+  - `.\gradlew.bat clean test assembleDebug` lulus (BUILD SUCCESSFUL in 1m 4s).
+  - `.\gradlew.bat test assembleDebug` lulus setelah sync world state + boss placeholder (BUILD SUCCESSFUL in 8s).
+  - `StoryQuestTest` 12/12 lulus; `MerchantEconomyTest` 16/16 lulus; total 83 unit test hijau.
+  - Save v3 tetap kompatibel: field `story`/`merchant` opsional, save lama tanpa field tetap valid; `validateCloudSnapshot` menerima versi 1..3 dan memvalidasi field baru hanya jika ada.
+  - Smoke test emulator `Medium_Phone_API_37.0`: APK debug terpasang, guest session masuk Factory, tidak ada FATAL/ANR di logcat.
+- **Catatan untuk Gemini:**
+  - Jangan ubah file logic/save/test di atas. `FactoryScreenView.kt` dan `ZoneGdxScreen.kt` sudah berisi hook logic; kalau perlu tombol/efek visual di file itu, claim ulang dan batasi perubahan ke area UI.
+  - Chapter 4 boss saat ini memakai placeholder Orc boss (`isBoss = true`, 45 HP, LV8) di Monster Zone karena aset Stone Golem belum ada. Ganti visual saat aset siap; hook event sudah mengirim `isBoss`.
+  - HUD tracker cukup baca `GameStory.manager.activeChapter` dan pasang `onChanged` untuk refresh.
+  - Tombol merchant sebaiknya muncul saat `GameStory.manager.isMerchantUnlocked` bernilai true (setelah Chapter 2 selesai).
+- **Commit:** `[opencode] Implement Stage 3 story questline and Stage 4 merchant`
 
 ### Handoff — 2026-11-05 — UI-11 — Gemini → user / OpenCode
 - **Task:** UI-11: Pembersihan Aset Bloat/Dead, Penghalusan Animasi & Proteksi Koneksi Internet Wajib Game Online.
@@ -455,6 +483,9 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 7s | PLAYER-01: Sistem nama akun pemain & rename profile |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 9s | ECO-01, ECO-02, ECO-03: Produksi pasif pabrik & clean debug coins |
 | 2026-11-05 | `.\gradlew.bat test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 17s | ONLINE-01: Leaderboard, Global Chat & Player Profile (Tahap 2) |
+| 2026-11-07 | `.\gradlew.bat clean test assembleDebug` | **Lulus** — BUILD SUCCESSFUL in 1m 4s | STORY-01/MERCHANT-01 logic final; 83 unit test hijau (Story 12, Merchant 16) |
+| 2026-11-07 | `.\gradlew.bat test assembleDebug` | **Lulus** - BUILD SUCCESSFUL in 5s | Setelah sync world state + boss placeholder + daily deal qty guard + restore sanitization; total 83 unit test hijau |
+| 2026-11-07 | Emulator `Medium_Phone_API_37.0` | **Lulus** | APK debug terpasang; guest session masuk Factory; tidak ada FATAL/ANR di logcat |
 
 ---
 

@@ -20,6 +20,7 @@ data class EquipmentItem(
 
 object HeroGameState {
     @Volatile var playerName: String = "Hero"
+    @Volatile var playerTitle: String = ""
     @Volatile var afkFocus = AfkFocus.MATERIAL
     @Volatile var collectedWood = 0
     @Volatile var collectedOre = 0
@@ -117,6 +118,7 @@ object HeroGameState {
         maxExp = calculateExpRequirement(level)
 
         onLevelUp?.invoke(level, hpGain, atkGain, defGain)
+        GameStory.onHeroLevelReached(level)
     }
 
     /**
@@ -145,6 +147,7 @@ object HeroGameState {
 
     fun resetToDefault() {
         playerName = "Hero"
+        playerTitle = ""
         afkFocus = AfkFocus.MATERIAL
         collectedWood = 0
         collectedOre = 0
@@ -267,6 +270,7 @@ object HeroGameState {
                 equippedPickaxe = item
             }
         }
+        GameStory.onGearEquipped(item)
     }
 
     fun unequipItem(item: EquipmentItem) {

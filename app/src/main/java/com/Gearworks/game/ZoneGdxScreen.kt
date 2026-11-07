@@ -97,7 +97,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val homeX: Float,
         val homeY: Float,
         val maxHp: Int = 4,
-        val level: Int = 1
+        val level: Int = 1,
+        val isBoss: Boolean = false
     ) {
         var x: Float = homeX
         var y: Float = homeY
@@ -267,7 +268,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private val monsters = arrayOf(
         MonsterEntity(MobType.ORC, homeX = 760f, homeY = 1140f, maxHp = 4),
         MonsterEntity(MobType.ORC, homeX = 640f, homeY = 1220f, maxHp = 3, level = 2),
-        MonsterEntity(MobType.ORC, homeX = 820f, homeY = 1260f, maxHp = 4, level = 3)
+        MonsterEntity(MobType.ORC, homeX = 820f, homeY = 1260f, maxHp = 4, level = 3),
+        // Placeholder boss sampai aset Stone Golem dari lane visual siap.
+        MonsterEntity(MobType.ORC, homeX = 1030f, homeY = 1320f, maxHp = 45, level = 8, isBoss = true)
     )
     private val monsterPopups = ArrayList<LootPopup>(16)
 
@@ -885,7 +888,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     m.attackTimer += dt
                     if (m.attackTimer >= 0.30f && !m.landedAttack) {
                         m.landedAttack = true
-                        val damage = HeroGameState.receiveDamage(if (m.type == MobType.BOAR) 10 else 8)
+                        val damage = HeroGameState.receiveDamage(
+                            when {
+                                m.isBoss -> 14
+                                m.type == MobType.BOAR -> 10
+                                else -> 8
+                            }
+                        )
                         if (damage > 0) { heroDamage.add(HeroDamage(damage)); heroHitFlash = 0.18f }
                     }
                     if (m.attackTimer >= 0.60f) {
@@ -899,7 +908,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                         m.deathTimer = 0f
                         m.state = MobState.IDLE
                         m.hp = 0
-                        m.respawnTimer = 3.5f
+                        m.respawnTimer = if (m.isBoss) 10f else 3.5f
                         m.hurtTimer = 0f
                         m.knockbackTimer = 0f
                     }
@@ -1033,8 +1042,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     activeTarget.deathTimer = 0f
                     activeTarget.hurtTimer = 0f
                     monsterKillCount++
-                    val reward = 5
-                    val expReward = CombatRewards.experience(25, HeroGameState.level, activeTarget.level)
+                    GameStory.onMonsterDefeated(activeTarget.level, isBoss = activeTarget.isBoss)
+                    val reward = if (activeTarget.isBoss) 50 else 5
+                    val expReward = CombatRewards.experience(
+                        if (activeTarget.isBoss) 200 else 25,
+                        HeroGameState.level,
+                        activeTarget.level
+                    )
                     coinCount += reward
                     val didLevelUp = HeroGameState.addExp(expReward)
                     monsterPopups.add(LootPopup(activeTarget.x, activeTarget.y - 230f - (monsterPopups.size % 3) * 85f, reward, expReward, didLevelUp))
@@ -1244,8 +1258,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 (m.knockbackTimer / 0.35f).coerceIn(0f, 1f)
             } else 0f
             val tintR = 1f
-            val tintG = if (flash > 0f) 1f - flash * 0.85f else 1f // drops down to 0.15f (intense red!)
-            val tintB = if (flash > 0f) 1f - flash * 0.85f else 1f
+            val baseG = if (m.isBoss) 0.82f else 1f
+            val baseB = if (m.isBoss) 0.55f else 1f
+            val tintG = if (flash > 0f) 1f - flash * 0.85f else baseG // drops down to 0.15f (intense red!)
+            val tintB = if (flash > 0f) 1f - flash * 0.85f else baseB
 
             drawOrcCharacter(
                 region = frames[frameIndex],
@@ -1261,9 +1277,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Monster Health Bar above head (Figma #239:29-#239:31: Red + Green split bar)
         if (m.state != MobState.DYING && m.hp > 0) {
-            drawCenteredText("LV.${m.level}", x, y - 200f, 0.65f, 1f, 0.90f, 0.65f, 1f)
-            val barW = 125f
-            val barH = 20f
+            val label = if (m.isBoss) "BOSS LV.${m.level}" else "LV.${m.level}"
+            drawCenteredText(label, x, y - 200f, 0.65f, 1f, 0.90f, 0.65f, 1f)
+            val barW = if (m.isBoss) 170f else 125f
+            val barH = if (m.isBoss) 24f else 20f
             val barX = x - barW / 2f
             val barY = y - 170f
 

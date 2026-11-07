@@ -9,6 +9,8 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
     val factoryProgress = FactoryProgress()
     var forestProgress: ForestProgress? = null
     var visibleZone: ActiveZone = ActiveZone.FOREST
+    var storyState: StorySaveState? = null
+    var merchantState: MerchantSaveState? = null
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     fun restore(now: Long): AfkLedger {
@@ -22,6 +24,8 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         return try {
             val data = JSONObject(raw)
             visibleZone = runCatching { ActiveZone.valueOf(data.optString("zone", "FOREST")) }.getOrDefault(ActiveZone.FOREST)
+            storyState = runCatching { data.optJSONObject("story")?.let { decodeStory(it) } }.getOrNull()
+            merchantState = runCatching { data.optJSONObject("merchant")?.let { decodeMerchant(it) } }.getOrNull()
             val factory = data.optJSONObject("factory")
             if (factory != null) factoryProgress.restore(FactoryProgress.MACHINE_KEYS.associateWith { key ->
                 factory.optInt(key, factoryProgress.snapshot().getValue(key))
@@ -41,6 +45,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             HeroGameState.stoneCount = stats.getInt("stone")
             HeroGameState.barCount = stats.getInt("bar")
             HeroGameState.goldCount = stats.getInt("gold")
+            HeroGameState.playerTitle = stats.optString("title", "")
             HeroGameState.autoSellWeakGear = data.optBoolean("autoSell", false)
             for (tab in HeroTab.values()) {
                 val saved = data.getJSONObject("equipment").getJSONArray(tab.name)
@@ -83,6 +88,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             "coins" to HeroGameState.coins, "wood" to HeroGameState.woodCount, "ore" to HeroGameState.oreCount,
             "stone" to HeroGameState.stoneCount, "bar" to HeroGameState.barCount, "gold" to HeroGameState.goldCount)
         numbers.forEach { (key, value) -> stats.put(key, value) }
+        stats.put("title", HeroGameState.playerTitle)
         val equipment = JSONObject()
         for (tab in HeroTab.values()) {
             val items = JSONArray()
@@ -98,6 +104,8 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         factoryProgress.snapshot().forEach { (key, level) -> factory.put(key, level) }
         val data = JSONObject().put("version", 3).put("stats", stats).put("equipment", equipment).put("afk", job)
             .put("autoSell", HeroGameState.autoSellWeakGear).put("zone", visibleZone.name).put("factory", factory)
+        storyState?.let { data.put("story", encodeStory(it)) }
+        merchantState?.let { data.put("merchant", encodeMerchant(it)) }
         forestProgress?.let { data.put("forest", encodeForest(it)) }
         val editor = preferences.edit().putString("snapshot", data.toString())
             .putString("factory_progress", factory.toString())
@@ -115,6 +123,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             .forEach { require(stats.getInt(it) >= 0) { "Data $it tidak valid" } }
         require(stats.getInt("level") >= 1 && stats.getInt("maxExp") > 0 && stats.getInt("maxHp") > 0)
         require(stats.getInt("hp") <= stats.getInt("maxHp"))
+        require(stats.optString("title", "").length <= 80)
         val equipment = data.getJSONObject("equipment")
         HeroTab.values().forEach { tab ->
             val items = equipment.getJSONArray(tab.name)
@@ -131,6 +140,8 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         data.optJSONObject("factory")?.let { factory ->
             FactoryProgress.MACHINE_KEYS.forEach { require(factory.optInt(it, 0) in 0..FactoryProgress.MAX_LEVEL) }
         }
+        data.optJSONObject("story")?.let { validateStory(it) }
+        data.optJSONObject("merchant")?.let { validateMerchant(it) }
         val job = data.getJSONObject("afk")
         AfkFocus.valueOf(job.getString("mode")); AfkSite.valueOf(job.getString("site"))
         require(job.getLong("settledAt") >= 0 && job.optLong("carry", 0) >= 0 && job.optLong("interval", 15000) >= 1000)
@@ -161,6 +172,65 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         val factory = data.optJSONObject("factory")
         if (factory == null) edit.remove("factory_progress") else edit.putString("factory_progress", factory.toString())
         check(edit.commit()) { "Tidak bisa menyimpan data ke perangkat" }
+    }
+
+    private fun encodeStory(saved: StorySaveState): JSONObject {
+        val progress = JSONObject()
+        saved.objectiveProgress.forEach { (key, value) -> progress.put(key, value) }
+        val claimed = JSONArray()
+        saved.claimedChapters.sorted().forEach { claimed.put(it) }
+        return JSONObject()
+            .put("chapterIndex", saved.chapterIndex)
+            .put("progress", progress)
+            .put("claimed", claimed)
+    }
+
+    private fun decodeStory(data: JSONObject): StorySaveState {
+        val progress = mutableMapOf<String, Int>()
+        data.optJSONObject("progress")?.let { saved ->
+            val keys = saved.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                progress[key] = saved.optInt(key, 0)
+            }
+        }
+        val claimed = mutableSetOf<Int>()
+        data.optJSONArray("claimed")?.let { saved ->
+            for (index in 0 until saved.length()) claimed.add(saved.optInt(index))
+        }
+        return StorySaveState(
+            chapterIndex = data.optInt("chapterIndex", 0),
+            objectiveProgress = progress,
+            claimedChapters = claimed
+        )
+    }
+
+    private fun validateStory(data: JSONObject) {
+        require(data.optInt("chapterIndex", 0) in 0..StoryQuestManager.CHAPTER_COUNT)
+        data.optJSONObject("progress")?.let { progress ->
+            val keys = progress.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                require(key.length <= 80)
+                require(progress.optInt(key, 0) >= 0)
+            }
+        }
+        data.optJSONArray("claimed")?.let { claimed ->
+            require(claimed.length() <= StoryQuestManager.CHAPTER_COUNT)
+            for (index in 0 until claimed.length()) {
+                require(claimed.optInt(index) in 1..StoryQuestManager.CHAPTER_COUNT)
+            }
+        }
+    }
+
+    private fun encodeMerchant(saved: MerchantSaveState): JSONObject =
+        JSONObject().put("lastDailyDealEpochDay", saved.lastDailyDealEpochDay)
+
+    private fun decodeMerchant(data: JSONObject): MerchantSaveState =
+        MerchantSaveState(data.optLong("lastDailyDealEpochDay", -1L))
+
+    private fun validateMerchant(data: JSONObject) {
+        require(data.optLong("lastDailyDealEpochDay", -1L) >= -1L)
     }
 
     private fun encodeForest(saved: ForestProgress): JSONObject {

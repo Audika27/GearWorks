@@ -344,8 +344,14 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
                         // Add directly to Material inventory (reflected in Home Factory / Bag screen)
                         when (target.type) {
-                            OreType.IRON -> HeroGameState.grantMaterials(ore = dropAmount)
-                            OreType.STONE -> HeroGameState.grantMaterials(stone = dropAmount)
+                            OreType.IRON -> {
+                                HeroGameState.grantMaterials(ore = dropAmount)
+                                GameStory.onIronOreMined(dropAmount)
+                            }
+                            OreType.STONE -> {
+                                HeroGameState.grantMaterials(stone = dropAmount)
+                                GameStory.onStoneMined(dropAmount)
+                            }
                         }
 
                         lootPopups.add(

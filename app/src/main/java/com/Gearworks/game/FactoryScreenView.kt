@@ -425,7 +425,7 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     private fun finishJob(r: Recipe) {
-        EquipmentCatalog.grantCrafted(ROOT + r.path, levelFor(r))
+        EquipmentCatalog.grantCrafted(ROOT + r.path, levelFor(r))?.let { GameStory.onGearCrafted(it) }
         owned[r.name] = (owned[r.name] ?: 0) + 1
         // Crafting animation must fully clear after completion; do not leave the finished item on the conveyor.
         lastResult = null
@@ -439,11 +439,14 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     private fun completeCycle() {
+        var producedBars = 0
+
         // SMELTER: 2 bijih -> 1 batang
         val bars = min(furnaceMax(), have(Res.ORE) / 2)
         if (bars > 0) {
             add(Res.ORE, -bars * 2)
             add(Res.BAR, bars)
+            producedBars += bars
             addFloat(245f, 650f, "+$bars BAR", Color.rgb(220, 220, 220))
         }
 
@@ -467,10 +470,12 @@ class FactoryScreenView @JvmOverloads constructor(
                 add(Res.STONE, -1)
                 add(Res.ORE, -1)
                 add(Res.BAR, 1)
+                producedBars += 1
                 addFloat(675f, 650f, "+1 REFINED BAR", Color.rgb(255, 205, 105))
             }
         }
 
+        GameStory.onIronBarProduced(producedBars)
         stubPulse = 1f
     }
 
@@ -583,6 +588,7 @@ class FactoryScreenView @JvmOverloads constructor(
             return
         }
         onUpgradeCompleted?.invoke()
+        GameStory.onMachineUpgraded(FactoryProgress.MACHINE_KEYS[i], lv[i])
         addFloat(x, y, "${upNames[i]} LV.${lv[i]}!", Color.rgb(120, 235, 100))
     }
 
