@@ -2281,12 +2281,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
         val cliffProgress = ((HeroGameState.level.toFloat() / 10f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 250f).coerceIn(0f, 1f)) / 2f
         val cliffReqText = if (!cliffUnlocked) {
-            "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Koin"
-        } else "Bioma Kristal & Emas"
+            "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Coins"
+        } else "Gold Biome & Cliff Mines"
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row4Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row4Y, h = rowH,
-            title = "CRYSTAL CLIFF",
+            title = "GOLD CLIFF",
             icon = goldOreRegion,
             iconX = 74f, iconY = row4Y + 8f, iconW = 99f, iconH = 88f,
             isCurrent = (currentDestinationIndex == 3),
@@ -2308,8 +2308,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
         val golemProgress = ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 500f).coerceIn(0f, 1f)) / 2f
         val golemReqText = if (!golemUnlocked) {
-            "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Koin"
-        } else "Tantangan Raid Stone Golem"
+            "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Coins"
+        } else "Stone Golem Raid Challenge"
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row5Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
             y = row5Y, h = rowH,
@@ -2464,8 +2464,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawRoundedRect(0.149f, 0.067f, 0.035f, 1f, colX, 2427f, colW, 127f, 25f)
         val statusText = when {
             isMiningActive -> "MINING: +3 ORE, +2 COINS"
-            isMonsterActive -> "HUNTING: DROP TULANG DAN DAGING"
-            currentDestinationIndex == 3 -> "CRYSTAL: BIOMA KRISTAL & EMAS"
+            isMonsterActive -> "HUNTING: DROPS BONES & MEAT"
+            currentDestinationIndex == 3 -> "GOLD CLIFF: GOLD BIOME & MINING"
             currentDestinationIndex == 4 -> "BOSS: STONE GOLEM RAID"
             else -> "CHOPPING: +3 WOOD, +1 COIN"
         }
@@ -2477,7 +2477,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawRoundedRect(0.325f, 0.286f, 0.286f, 1f, colX, zona2Y, colW, zona2H, 46f)
 
         // "ROH 2" Header Text (#101:476)
-        drawLeftText("ROH 2", 864f, zona2Y + 36f, 0.85f, 1f, 1f, 1f, 1f)
+        drawLeftText("ZONE 2", 864f, zona2Y + 36f, 0.85f, 1f, 1f, 1f, 1f)
 
         // Inner Dark Box (#101:474: x=849, y=2648, w=439.62, h=115.61, fill=#352F2C, radius=25)
         drawRoundedRect(0.208f, 0.184f, 0.173f, 1f, 849f, 2648f, 440f, 116f, 25f)
@@ -2490,10 +2490,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // "ZONA 2" & detailed progress status (#101:512 & #101:513)
         if (HeroGameState.crystalCliffUnlocked) {
-            drawLeftText("ZONA 2", 1026f, 2686f, 0.80f, 1f, 1f, 1f, 1f)
-            drawLeftText("STATUS: TERBUKA", 1026f, 2732f, 0.50f, 0.35f, 0.90f, 0.40f, 1f)
+            drawLeftText("ZONE 2", 1026f, 2686f, 0.80f, 1f, 1f, 1f, 1f)
+            drawLeftText("STATUS: UNLOCKED", 1026f, 2732f, 0.50f, 0.35f, 0.90f, 0.40f, 1f)
         } else {
-            drawLeftText("ZONA 2", 1026f, 2680f, 0.76f, 1f, 1f, 1f, 1f)
+            drawLeftText("ZONE 2", 1026f, 2680f, 0.76f, 1f, 1f, 1f, 1f)
             val lvColR = if (HeroGameState.level >= 10) 0.35f else 0.88f
             val lvColG = if (HeroGameState.level >= 10) 0.90f else 0.72f
             val lvColB = if (HeroGameState.level >= 10) 0.40f else 0.25f
@@ -2501,7 +2501,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             val coinColR = if (HeroGameState.coins >= 250) 0.35f else 0.88f
             val coinColG = if (HeroGameState.coins >= 250) 0.90f else 0.72f
             val coinColB = if (HeroGameState.coins >= 250) 0.40f else 0.25f
-            drawLeftText("Koin: ${HeroGameState.coins}/250", 1026f, 2750f, 0.46f, coinColR, coinColG, coinColB, 1f)
+            drawLeftText("Coins: ${HeroGameState.coins}/250", 1026f, 2750f, 0.46f, coinColR, coinColG, coinColB, 1f)
         }
     }
 
@@ -2633,13 +2633,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 game.activeZone = ActiveZone.CRYSTAL
                 zoneTransitionFlash = 1f
                 pickupSound?.play(0.75f)
-                showZoneNotification("Ekspedisi Crystal Cliff Aktif!", true)
+                showZoneNotification("Gold Cliff Expedition Active!", true)
             } else {
                 if (HeroGameState.level < 10) {
-                    showZoneNotification("Butuh Lv.10! (Kurang ${10 - HeroGameState.level} Level lagi)", false)
+                    showZoneNotification("Requires Lv.10! (${10 - HeroGameState.level} more levels needed)", false)
                     pickupSound?.play(0.45f)
                 } else if (HeroGameState.coins < 250) {
-                    showZoneNotification("Koin kurang! (Kurang ${250 - HeroGameState.coins} Koin lagi)", false)
+                    showZoneNotification("Not enough coins! (${250 - HeroGameState.coins} more coins needed)", false)
                     pickupSound?.play(0.45f)
                 } else {
                     HeroGameState.coins -= 250
@@ -2648,7 +2648,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 game.activeZone = ActiveZone.CRYSTAL
                     zoneTransitionFlash = 1f
                     pickupSound?.play(1.0f)
-                    showZoneNotification("Crystal Cliff Terbuka! (-250 Koin)", true)
+                    showZoneNotification("Gold Cliff Unlocked! (-250 Coins)", true)
                 }
             }
             return true
@@ -2660,13 +2660,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 currentDestinationIndex = 4
                 zoneTransitionFlash = 1f
                 pickupSound?.play(0.75f)
-                showZoneNotification("Area Raid Stone Golem Aktif!", true)
+                showZoneNotification("Stone Golem Raid Active!", true)
             } else {
                 if (HeroGameState.level < 20) {
-                    showZoneNotification("Butuh Lv.20! (Kurang ${20 - HeroGameState.level} Level lagi)", false)
+                    showZoneNotification("Requires Lv.20! (${20 - HeroGameState.level} more levels needed)", false)
                     pickupSound?.play(0.45f)
                 } else if (HeroGameState.coins < 500) {
-                    showZoneNotification("Koin kurang! (Kurang ${500 - HeroGameState.coins} Koin lagi)", false)
+                    showZoneNotification("Not enough coins! (${500 - HeroGameState.coins} more coins needed)", false)
                     pickupSound?.play(0.45f)
                 } else {
                     HeroGameState.coins -= 500
@@ -2674,7 +2674,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     currentDestinationIndex = 4
                     zoneTransitionFlash = 1f
                     pickupSound?.play(1.0f)
-                    showZoneNotification("Stone Golem Boss Terbuka! (-500 Koin)", true)
+                    showZoneNotification("Stone Golem Boss Unlocked! (-500 Coins)", true)
                 }
             }
             return true

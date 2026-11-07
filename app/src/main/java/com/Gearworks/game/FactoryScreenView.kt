@@ -179,8 +179,8 @@ class FactoryScreenView @JvmOverloads constructor(
         Res.WOOD to "A TREE TRUNK. LOOKS REALLY THICK.",
         Res.BAR to "IRON INGOT. I WONDER IF THEY'LL SELL FOR A|HIGH PRICE?",
         Res.STONE to "A VERY ORDINARY PEBBLE",
-        Res.CRYSTAL to "RAW CRYSTAL ORE. GLEAMS WITH A RADIANT|GOLDEN LIGHT FROM THE CLIFFS.",
-        Res.GOLD to "SOLID GOLD BAR. SMELTED FROM CRYSTAL ORE,|SELLS FOR A FORTUNE AT THE MERCHANT."
+        Res.CRYSTAL to "RAW GOLD ORE. SHINING NUGGETS|MINED FROM THE TOWERING GOLD CLIFFS.",
+        Res.GOLD to "SOLID GOLD BAR. SMELTED FROM GOLD ORE,|SELLS FOR A FORTUNE AT THE MERCHANT."
     )
 
     // ----------------------------------------------------------------- state
@@ -651,13 +651,13 @@ class FactoryScreenView @JvmOverloads constructor(
                                     onSelectDestination?.invoke(3)
                                 } else {
                                     if (HeroGameState.level < 10) {
-                                        Toast.makeText(context, "Butuh Hero Lv.10! (Kurang ${10 - HeroGameState.level} level lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Requires Hero Lv.10! (${10 - HeroGameState.level} more levels needed)", Toast.LENGTH_SHORT).show()
                                     } else if (HeroGameState.coins < 250) {
-                                        Toast.makeText(context, "Koin kurang! (Kurang ${250 - HeroGameState.coins} koin lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Not enough coins! (${250 - HeroGameState.coins} more coins needed)", Toast.LENGTH_SHORT).show()
                                     } else {
                                         HeroGameState.coins -= 250
                                         HeroGameState.crystalCliffUnlocked = true
-                                        Toast.makeText(context, "Crystal Cliff Berhasil Dibuka! (-250 Koin)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Gold Cliff Successfully Unlocked! (-250 Coins)", Toast.LENGTH_SHORT).show()
                                         onSelectDestination?.invoke(3)
                                         invalidate()
                                     }
@@ -668,13 +668,13 @@ class FactoryScreenView @JvmOverloads constructor(
                                     onSelectDestination?.invoke(4)
                                 } else {
                                     if (HeroGameState.level < 20) {
-                                        Toast.makeText(context, "Butuh Hero Lv.20! (Kurang ${20 - HeroGameState.level} level lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Requires Hero Lv.20! (${20 - HeroGameState.level} more levels needed)", Toast.LENGTH_SHORT).show()
                                     } else if (HeroGameState.coins < 500) {
-                                        Toast.makeText(context, "Koin kurang! (Kurang ${500 - HeroGameState.coins} koin lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Not enough coins! (${500 - HeroGameState.coins} more coins needed)", Toast.LENGTH_SHORT).show()
                                     } else {
                                         HeroGameState.coins -= 500
                                         HeroGameState.stoneGolemUnlocked = true
-                                        Toast.makeText(context, "Stone Golem Boss Berhasil Dibuka! (-500 Koin)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Stone Golem Boss Successfully Unlocked! (-500 Coins)", Toast.LENGTH_SHORT).show()
                                         onSelectDestination?.invoke(4)
                                         invalidate()
                                     }
@@ -1506,7 +1506,7 @@ class FactoryScreenView @JvmOverloads constructor(
         picture("LOGO/pohon forest biome logo.png", 75f, 125f, 135f, 140f)
         textW(c, "FOREST BIOME", 229f, 125f * spacing - 5f, 520f, Color.WHITE)
         textW(c, "CHOOSE YOUR DESTINATION", 229f, 125f * spacing + 37f, 520f, Color.LTGRAY)
-        val names = arrayOf("MINING ZONE", "FOREST ZONE", "MONSTER ZONE", "CRYSTAL CLIFF", "STONE GOLEM BOSS")
+        val names = arrayOf("MINING ZONE", "FOREST ZONE", "MONSTER ZONE", "GOLD CLIFF", "STONE GOLEM BOSS")
         val assets = arrayOf("LAND/ORE/BATU IRON.png", "LAND/POHON/POHON BOLA PELER.png",
             "MOBS/SERIGALA.png", "LAND/ORE/BATU GOLD.png", "LOGO/LOGO TENGKORAK GOLD.png")
         val current = activeDestination?.invoke() ?: 1
@@ -1535,8 +1535,8 @@ class FactoryScreenView @JvmOverloads constructor(
                 else -> "GO TO"
             }
             val reqText = when (i) {
-                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Koin" else "Bioma Kristal & Emas"
-                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Koin" else "Tantangan Raid Stone Golem"
+                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Coins" else "Gold Biome & Cliff Mines"
+                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Coins" else "Stone Golem Raid Challenge"
                 else -> null
             }
             val progressRatio = when (i) {

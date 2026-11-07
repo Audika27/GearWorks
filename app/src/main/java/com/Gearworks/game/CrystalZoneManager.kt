@@ -121,8 +121,11 @@ class CrystalZoneManager(private val game: GearWorksGame) {
         if (isLoaded) return
         isLoaded = true
 
-        bgCrystalRegion = loadRegion("game/object/OTHER/BG/BG CRYSTALL.jpg")
-        landCrystalRegion = loadRegion("game/object/OTHER/LAND/LAND CRYSTAL.png")
+        bgCrystalRegion = loadRegion("game/object/OTHER/BG/BG GOLD.png")
+            ?: loadRegion("game/object/OTHER/BG/BG GOLD.jpg")
+            ?: loadRegion("game/object/OTHER/BG/BG CRYSTALL.jpg")
+        landCrystalRegion = loadRegion("game/object/OTHER/LAND/LAND GOLD.png")
+            ?: loadRegion("game/object/OTHER/LAND/LAND CRYSTAL.png")
             ?: loadRegion("game/object/OTHER/LAND/LAND CRYSTALL.png")
             ?: loadRegion("game/object/OTHER/LAND/LAND MINING.png")
         oreCrystalRegion = loadRegion("game/object/OTHER/LAND/ORE/BATU GOLD.png")
@@ -552,16 +555,16 @@ class CrystalZoneManager(private val game: GearWorksGame) {
         }
         font.color = Color(1f, 0.92f, 0.40f, 1f)
         val maxBadgeTextW = 390f
-        var badgeScale = 0.72f
+        var badgeScale = 0.78f
         font.data.setScale(badgeScale)
-        glyphLayout.setText(font, "CRYSTAL CLIFF")
+        glyphLayout.setText(font, "GOLD CLIFF")
         if (glyphLayout.width > maxBadgeTextW) {
             badgeScale *= (maxBadgeTextW / glyphLayout.width)
             font.data.setScale(badgeScale)
-            glyphLayout.setText(font, "CRYSTAL CLIFF")
+            glyphLayout.setText(font, "GOLD CLIFF")
         }
         val glTextY = DESIGN_HEIGHT - (hudY + 66f - glyphLayout.height / 2f)
-        font.draw(batch, "CRYSTAL CLIFF", 182f, glTextY)
+        font.draw(batch, "GOLD CLIFF", 182f, glTextY)
 
         // 2. Coin HUD Pill
         val coinX = 730f
@@ -602,9 +605,9 @@ class CrystalZoneManager(private val game: GearWorksGame) {
 
         // 3. Notifikasi jika hero belum memegang Pickaxe Batu ke atas
         if (!canHeroMineCrystal()) {
-            val warnText = "BUTUH MINIMAL PICKAXE BATU!"
+            val warnText = "REQUIRES STONE PICKAXE OR HIGHER!"
             font.color = Color(1f, 0.96f, 0.82f, 1f)
-            font.data.setScale(0.54f)
+            font.data.setScale(0.50f)
             glyphLayout.setText(font, warnText)
 
             val textW = glyphLayout.width
