@@ -79,6 +79,14 @@ class GameActivity : AndroidApplication() {
         saveProgress()
         game = GearWorksGame(localStore.forestProgress).apply { activeZone = localStore.visibleZone }
         val startupVeil = HeroRevealView(this)
+        startupVeil.onRevealFinished = {
+            if (!localStore.hasSeenPrologue) {
+                PrologueDialog.show(this) {
+                    localStore.hasSeenPrologue = true
+                    saveProgress(durable = true)
+                }
+            }
+        }
         game.onFirstFrame = {
             runOnUiThread { startupVeil.reveal(game.heroRevealX, game.heroRevealY) }
         }

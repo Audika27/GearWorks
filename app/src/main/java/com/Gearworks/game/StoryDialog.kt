@@ -297,6 +297,25 @@ object StoryDialog {
         }
         root.addView(actionBtn)
 
+        val replayPrologueBtn = Button(context).apply {
+            text = "📜 KISAH AWAL (SOSOK BAYANGAN)"
+            textSize = 11f
+            setBackgroundColor(Color.rgb(36, 28, 25))
+            setTextColor(Color.rgb(255, 205, 90))
+            setOnClickListener {
+                dialog.dismiss()
+                PrologueDialog.show(context) {
+                    show(context, onClaimed)
+                }
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (42 * context.resources.displayMetrics.density).toInt()
+            ).apply { topMargin = 12 }
+            layoutParams = lp
+        }
+        root.addView(replayPrologueBtn)
+
         val closeBtn = Button(context).apply {
             text = "TUTUP"
             setBackgroundColor(Color.TRANSPARENT)

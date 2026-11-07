@@ -11,6 +11,9 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
     var visibleZone: ActiveZone = ActiveZone.FOREST
     var storyState: StorySaveState? = null
     var merchantState: MerchantSaveState? = null
+    var hasSeenPrologue: Boolean
+        get() = preferences.getBoolean("has_seen_prologue", false)
+        set(value) = preferences.edit().putBoolean("has_seen_prologue", value).apply()
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     fun restore(now: Long): AfkLedger {
@@ -26,6 +29,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             visibleZone = runCatching { ActiveZone.valueOf(data.optString("zone", "FOREST")) }.getOrDefault(ActiveZone.FOREST)
             storyState = runCatching { data.optJSONObject("story")?.let { decodeStory(it) } }.getOrNull()
             merchantState = runCatching { data.optJSONObject("merchant")?.let { decodeMerchant(it) } }.getOrNull()
+            hasSeenPrologue = data.optBoolean("prologue", hasSeenPrologue)
             val factory = data.optJSONObject("factory")
             if (factory != null) factoryProgress.restore(FactoryProgress.MACHINE_KEYS.associateWith { key ->
                 factory.optInt(key, factoryProgress.snapshot().getValue(key))
@@ -106,6 +110,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             .put("autoSell", HeroGameState.autoSellWeakGear).put("zone", visibleZone.name).put("factory", factory)
         storyState?.let { data.put("story", encodeStory(it)) }
         merchantState?.let { data.put("merchant", encodeMerchant(it)) }
+        data.put("prologue", hasSeenPrologue)
         forestProgress?.let { data.put("forest", encodeForest(it)) }
         val editor = preferences.edit().putString("snapshot", data.toString())
             .putString("factory_progress", factory.toString())

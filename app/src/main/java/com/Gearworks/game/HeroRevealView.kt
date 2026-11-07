@@ -28,6 +28,8 @@ import kotlin.random.Random
  */
 class HeroRevealView(context: Context) : View(context) {
 
+    var onRevealFinished: (() -> Unit)? = null
+
     private data class Spark(
         val x: Float,
         val vx: Float,
@@ -118,6 +120,7 @@ class HeroRevealView(context: Context) : View(context) {
                     override fun onAnimationEnd(animation: android.animation.Animator) {
                         progress = 1f
                         visibility = GONE
+                        onRevealFinished?.invoke()
                     }
                 })
                 start()

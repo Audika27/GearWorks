@@ -97,6 +97,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | MERCHANT-01 | Tahap 4 logic: katalog beli/jual, daily deal, jual gear, persistensi, unit test | OpenCode | Selesai | `MerchantManager.kt`, `MerchantEconomyTest.kt`, `LocalGameStore.kt`, `GameActivity.kt` | `[opencode] Implement Stage 3 story questline and Stage 4 merchant` | Beli/jual tervalidasi; daily deal UTC diskon 50% sekali/hari; gear cadangan; 16 unit test |
 | STORY-01-UI | Tahap 3 UI: StoryDialog Kakek Smith, Quest Button & Live Tracking | Gemini | Selesai | `StoryDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Dialog Kakek Smith, intro cerita, checklist objektif + progress bar, klaim hadiah beranimasi, auto-refresh live |
 | MERCHANT-01-UI | Tahap 4 UI: MerchantDialog Barnaby, 3 Tab (Beli/Jual/Deal) & Tombol Toko | Gemini | Selesai | `MerchantDialog.kt`, `HeroScreenView.kt`, `FactoryScreenView.kt` | `[gemini] Implement Stage 3 Story dialog and Stage 4 Merchant UI with live HUD buttons` | Modal pasar abad pertengahan, tab beli material, jual batangan & gear cadangan, penawaran diskon 50% harian, tombol gerobak di HUD |
+| PROLOGUE-01 | Prologue Pembuka Game: Sosok Bayangan Kuno, Lore Bengkel & Replay | Gemini | Selesai | PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt | [gemini] Add mysterious silhouette story prologue cutscene and replay option | Cutscene pembuka 5 langkah dengan Sosok Bayangan Kuno, rim-lighting tempa, narasi runtuhnya GearWorks, tombol hanya LANJUT (tanpa skip), trigger otomatis saat pertama main + tombol replay di StoryDialog |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -121,6 +122,20 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-07 — PROLOGUE-01 — Gemini → user / OpenCode
+- **Task:** Prologue Pembuka Game & Lore Sosok Bayangan Misterius (PrologueDialog.kt, HeroRevealView.kt, GameActivity.kt, LocalGameStore.kt, StoryDialog.kt).
+- **Status:** Selesai; unit test hijau (83/83 test), assembleDebug terpasang dan teruji langsung di Android Emulator API 37.
+- **Detail Implementasi:**
+  - pp/src/main/java/com/Gearworks/game/PrologueDialog.kt (baru): Modal cutscene sinematik 5-step bertema bayangan kuno (*Ancient Blacksmith Silhouette*) dengan rim-lighting pijar tempa, efek partikel bara api melayang, box dialog gelap elegan, dan tombol aksi tegas: **hanya LANJUT ▶** (tanpa opsi skip/lewati) dan ⚔️ BANGKITKAN GEARWORKS! ▶ pada step terakhir.
+  - pp/src/main/java/com/Gearworks/game/HeroRevealView.kt: Ditambahkan callback onRevealFinished saat animasi tebasan pedang transisi startup selesai.
+  - pp/src/main/java/com/Gearworks/game/GameActivity.kt: Diintegrasikan hook pembuka otomatis prologue begitu veil startup terbuka bila player belum pernah melihat prologue (!localStore.hasSeenPrologue).
+  - pp/src/main/java/com/Gearworks/game/LocalGameStore.kt: State hasSeenPrologue disimpan di SharedPreferences lokal dan disinkronkan ke snapshot save v3 (field opsional, 100% kompatibel dengan save lama).
+  - pp/src/main/java/com/Gearworks/game/StoryDialog.kt: Ditambahkan tombol akses cepat [📜 KISAH AWAL (SOSOK BAYANGAN)] di bagian bawah modal Kakek Smith sehingga pemain dapat memutar ulang prolog kapan saja.
+- **Yang sudah dicek:**
+  - Build & unit test lulus 83/83.
+  - Smoke test emulator: transisi startup mulus, dialog muncul otomatis, interaksi 5 step berjalan tertib tanpa tombol skip, save tersimpan dan tidak muncul berulang pada sesi berikutnya.
+- **Commit:** [gemini] Add mysterious silhouette story prologue cutscene and replay option
 
 ### Handoff — 2026-11-07 — STORY-01-UI & MERCHANT-01-UI — Gemini → user / OpenCode
 - **Task:** Tahap 3 Story Questline UI + Tahap 4 Merchant Keliling UI (`StoryDialog.kt`, `MerchantDialog.kt`, Header HUD Buttons di `HeroScreenView.kt` dan `FactoryScreenView.kt`).
