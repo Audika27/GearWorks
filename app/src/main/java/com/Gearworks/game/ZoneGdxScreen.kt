@@ -225,6 +225,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         fun setDestination(destIndex: Int) {
         if (currentDestinationIndex != destIndex) {
             currentDestinationIndex = destIndex
+            game.activeZone = when (destIndex) { 0 -> ActiveZone.MINING; 2, 4 -> ActiveZone.MONSTER; 3 -> ActiveZone.CRYSTAL; else -> ActiveZone.FOREST }
             zoneTransitionFlash = 1f
             if (destIndex == 2 || destIndex == 4) {
                 resetMonstersForZone()
@@ -764,6 +765,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     val isMonsterActive: Boolean get() = currentDestinationIndex == 2 || currentDestinationIndex == 4 || game.activeZone == ActiveZone.MONSTER
     val isMiningActive: Boolean get() = currentDestinationIndex == 0 || game.activeZone == ActiveZone.MINING
+    val isCrystalActive: Boolean get() = currentDestinationIndex == 3 || game.activeZone == ActiveZone.CRYSTAL
 
     fun advanceMonsterScene(dt: Float, fromHome: Boolean = false) {
         if (fromHome) islandTime += dt
@@ -792,6 +794,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     fun drawSharedMonsterHeader() { drawMonsterZoneTopHud() }
     fun drawSharedMiningScene() { drawMiningZoneScene() }
     fun drawSharedMiningHeader() { drawMiningZoneTopHud() }
+    fun drawSharedCrystalScene() { drawCrystalZoneScene() }
+    fun drawSharedCrystalHeader() { drawCrystalZoneTopHud() }
 
     override fun render(delta: Float) {
         val dt = delta.coerceAtMost(0.04f)
@@ -829,12 +833,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         if (isMiningActive) {
             game.miningManager.update(dt)
+        } else if (isCrystalActive) {
+            game.crystalManager.update(dt)
         }
 
         // OpenGL Screen Clear
         Gdx.gl.glClearColor(0.094f, 0.133f, 0.094f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        val backdropTex = if (isMonsterActive) bgDungeonRegion else if (isMiningActive) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
+        val backdropTex = if (isMonsterActive) bgDungeonRegion else if (isMiningActive) (game.miningManager.bgMiningRegion ?: bgRegion) else if (isCrystalActive) (game.crystalManager.bgCrystalRegion ?: bgRegion) else bgRegion
         game.forestScreen?.drawScreenBackdrop(backdropTex)
         viewport.apply()
 
@@ -849,6 +855,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         } else if (isMiningActive) {
             drawMiningZoneScene()
             drawMiningZoneTopHud()
+        } else if (isCrystalActive) {
+            drawCrystalZoneScene()
+            drawCrystalZoneTopHud()
         } else {
             game.forestScreen?.drawSharedForestScene()
             drawTopInterface()
@@ -1666,6 +1675,22 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun drawMiningZoneTopHud() {
         game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+    }
+
+    fun drawCrystalZoneScene() {
+        val floatOffset = sin(islandTime * 1.25f) * 7.5f
+        game.crystalManager.drawScene(
+            game.batch,
+            floatOffset,
+            game.visibleSceneHeight,
+            whiteRegion,
+            circleRegion,
+            pixelFont
+        )
+    }
+
+    fun drawCrystalZoneTopHud() {
+        game.crystalManager.drawTopHud(game.batch, whiteRegion, pixelFont)
     }
 
     private fun updateWindLeaf(dt: Float) {
@@ -2605,6 +2630,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         if (uiX in 55f..790f && uiY in 2535f..2655f) {
             if (HeroGameState.crystalCliffUnlocked) {
                 currentDestinationIndex = 3
+                game.activeZone = ActiveZone.CRYSTAL
                 zoneTransitionFlash = 1f
                 pickupSound?.play(0.75f)
                 showZoneNotification("Ekspedisi Crystal Cliff Aktif!", true)
@@ -2619,6 +2645,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     HeroGameState.coins -= 250
                     HeroGameState.crystalCliffUnlocked = true
                     currentDestinationIndex = 3
+                game.activeZone = ActiveZone.CRYSTAL
                     zoneTransitionFlash = 1f
                     pickupSound?.play(1.0f)
                     showZoneNotification("Crystal Cliff Terbuka! (-250 Koin)", true)
@@ -2665,6 +2692,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         game.activeZone = when (index) {
             0 -> ActiveZone.MINING
             2, 4 -> ActiveZone.MONSTER
+            3 -> ActiveZone.CRYSTAL
             else -> ActiveZone.FOREST
         }
         if (index == 1) focusMode = FocusMode.MATERIAL

@@ -4,12 +4,13 @@ enum class EquipmentTier(
     val suffix: String,
     val power: Int,
     val swingDuration: Float = 0.90f,
-    val miningSwingDuration: Float = 0.75f
+    val miningSwingDuration: Float = 0.75f,
+    val crystalMiningSwingDuration: Float = 1.05f
 ) {
-    WOOD("KAYU", 1, 0.90f, 0.75f),
-    STONE("BATU", 2, 0.75f, 0.62f),
-    IRON("IRON", 3, 0.60f, 0.50f),
-    GOLD("GOLD", 4, 0.50f, 0.40f);
+    WOOD("KAYU", 1, 0.90f, 0.75f, 1.25f),
+    STONE("BATU", 2, 0.75f, 0.62f, 0.90f),
+    IRON("IRON", 3, 0.60f, 0.50f, 0.75f),
+    GOLD("GOLD", 4, 0.50f, 0.40f, 0.60f);
     companion object {
         fun of(id: String?): EquipmentTier {
             val value = id.orEmpty().lowercase()

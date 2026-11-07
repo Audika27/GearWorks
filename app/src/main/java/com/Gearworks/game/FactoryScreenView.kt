@@ -74,7 +74,8 @@ class FactoryScreenView @JvmOverloads constructor(
         WOOD("MATERIAL/LOG.png"),
         BAR("MATERIAL/IRON BAR.png"),
         STONE("MATERIAL/batu.png"),
-        GOLD("MATERIAL/gold bar.png")
+        GOLD("MATERIAL/gold bar.png"),
+        CRYSTAL("LAND/ORE/BATU GOLD.png")
     }
 
     /** [req] = (indeks mesin, level minimum) yang harus sudah di-upgrade; [tier] menentukan lama pembuatan. */
@@ -103,7 +104,8 @@ class FactoryScreenView @JvmOverloads constructor(
         Res.WOOD to 12,
         Res.BAR to 12,
         Res.STONE to 12,
-        Res.GOLD to 0
+        Res.GOLD to 0,
+        Res.CRYSTAL to 0
     )
 
     private val owned = HashMap<String, Int>()
@@ -362,6 +364,7 @@ class FactoryScreenView @JvmOverloads constructor(
         Res.BAR -> HeroGameState.barCount
         Res.STONE -> HeroGameState.stoneCount
         Res.GOLD -> HeroGameState.goldCount
+        Res.CRYSTAL -> HeroGameState.crystalCount
     }
 
     private fun add(r: Res, n: Int) {
@@ -371,6 +374,7 @@ class FactoryScreenView @JvmOverloads constructor(
             Res.BAR -> HeroGameState.barCount = max(0, HeroGameState.barCount + n)
             Res.STONE -> HeroGameState.stoneCount = max(0, HeroGameState.stoneCount + n)
             Res.GOLD -> HeroGameState.goldCount = max(0, HeroGameState.goldCount + n)
+            Res.CRYSTAL -> HeroGameState.crystalCount = max(0, HeroGameState.crystalCount + n)
         }
     }
 
@@ -449,6 +453,14 @@ class FactoryScreenView @JvmOverloads constructor(
             add(Res.BAR, bars)
             producedBars += bars
             addFloat(245f, 650f, "+$bars BAR", Color.rgb(220, 220, 220))
+        }
+
+        // SMELTER: 2 bijih kristal -> 1 batang emas (Gold Bar)
+        val crystalBars = min(furnaceMax(), have(Res.CRYSTAL) / 2)
+        if (crystalBars > 0) {
+            add(Res.CRYSTAL, -crystalBars * 2)
+            add(Res.GOLD, crystalBars)
+            addFloat(360f, 650f, "+$crystalBars GOLD BAR", Color.rgb(255, 215, 0))
         }
 
         // SAW: kayu pasif bila mesin sudah dibuka (lv[2] > 0)

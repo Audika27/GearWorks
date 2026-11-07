@@ -49,6 +49,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             HeroGameState.stoneCount = stats.getInt("stone")
             HeroGameState.barCount = stats.getInt("bar")
             HeroGameState.goldCount = stats.getInt("gold")
+            HeroGameState.crystalCount = stats.optInt("crystal", 0)
             HeroGameState.playerTitle = stats.optString("title", "")
             HeroGameState.autoSellWeakGear = data.optBoolean("autoSell", false)
             HeroGameState.crystalCliffUnlocked = data.optBoolean("crystalCliffUnlocked", false)
@@ -92,7 +93,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         val numbers = mapOf("level" to HeroGameState.level, "exp" to HeroGameState.currentExp, "maxExp" to HeroGameState.maxExp,
             "hp" to HeroGameState.hp, "maxHp" to HeroGameState.maxHp, "atk" to HeroGameState.baseAtk, "def" to HeroGameState.baseDef,
             "coins" to HeroGameState.coins, "wood" to HeroGameState.woodCount, "ore" to HeroGameState.oreCount,
-            "stone" to HeroGameState.stoneCount, "bar" to HeroGameState.barCount, "gold" to HeroGameState.goldCount)
+            "stone" to HeroGameState.stoneCount, "bar" to HeroGameState.barCount, "gold" to HeroGameState.goldCount, "crystal" to HeroGameState.crystalCount)
         numbers.forEach { (key, value) -> stats.put(key, value) }
         stats.put("title", HeroGameState.playerTitle)
         val equipment = JSONObject()
