@@ -74,7 +74,8 @@ class FactoryScreenView @JvmOverloads constructor(
         WOOD("MATERIAL/LOG.png"),
         BAR("MATERIAL/IRON BAR.png"),
         STONE("MATERIAL/batu.png"),
-        GOLD("MATERIAL/gold bar.png")
+        GOLD("MATERIAL/gold bar.png"),
+        CRYSTAL("LAND/ORE/BATU GOLD.png")
     }
 
     /** [req] = (indeks mesin, level minimum) yang harus sudah di-upgrade; [tier] menentukan lama pembuatan. */
@@ -103,7 +104,8 @@ class FactoryScreenView @JvmOverloads constructor(
         Res.WOOD to 12,
         Res.BAR to 12,
         Res.STONE to 12,
-        Res.GOLD to 0
+        Res.GOLD to 0,
+        Res.CRYSTAL to 0
     )
 
     private val owned = HashMap<String, Int>()
@@ -171,12 +173,14 @@ class FactoryScreenView @JvmOverloads constructor(
         )
     )
 
-    private val materialRows = listOf(Res.ORE, Res.WOOD, Res.BAR, Res.STONE)
+    private val materialRows = listOf(Res.ORE, Res.WOOD, Res.BAR, Res.STONE, Res.CRYSTAL, Res.GOLD)
     private val materialDesc = mapOf(
         Res.ORE to "PURE IRON ORE MINED BY FREEPORT",
         Res.WOOD to "A TREE TRUNK. LOOKS REALLY THICK.",
         Res.BAR to "IRON INGOT. I WONDER IF THEY'LL SELL FOR A|HIGH PRICE?",
-        Res.STONE to "A VERY ORDINARY PEBBLE"
+        Res.STONE to "A VERY ORDINARY PEBBLE",
+        Res.CRYSTAL to "RAW GOLD ORE. SHINING NUGGETS|MINED FROM THE TOWERING GOLD CLIFFS.",
+        Res.GOLD to "SOLID GOLD BAR. SMELTED FROM GOLD ORE,|SELLS FOR A FORTUNE AT THE MERCHANT."
     )
 
     // ----------------------------------------------------------------- state
@@ -362,6 +366,7 @@ class FactoryScreenView @JvmOverloads constructor(
         Res.BAR -> HeroGameState.barCount
         Res.STONE -> HeroGameState.stoneCount
         Res.GOLD -> HeroGameState.goldCount
+        Res.CRYSTAL -> HeroGameState.crystalCount
     }
 
     private fun add(r: Res, n: Int) {
@@ -371,6 +376,7 @@ class FactoryScreenView @JvmOverloads constructor(
             Res.BAR -> HeroGameState.barCount = max(0, HeroGameState.barCount + n)
             Res.STONE -> HeroGameState.stoneCount = max(0, HeroGameState.stoneCount + n)
             Res.GOLD -> HeroGameState.goldCount = max(0, HeroGameState.goldCount + n)
+            Res.CRYSTAL -> HeroGameState.crystalCount = max(0, HeroGameState.crystalCount + n)
         }
     }
 
@@ -449,6 +455,14 @@ class FactoryScreenView @JvmOverloads constructor(
             add(Res.BAR, bars)
             producedBars += bars
             addFloat(245f, 650f, "+$bars BAR", Color.rgb(220, 220, 220))
+        }
+
+        // SMELTER: 2 bijih kristal -> 1 batang emas (Gold Bar)
+        val crystalBars = min(furnaceMax(), have(Res.CRYSTAL) / 2)
+        if (crystalBars > 0) {
+            add(Res.CRYSTAL, -crystalBars * 2)
+            add(Res.GOLD, crystalBars)
+            addFloat(360f, 650f, "+$crystalBars GOLD BAR", Color.rgb(255, 215, 0))
         }
 
         // SAW: kayu pasif bila mesin sudah dibuka (lv[2] > 0)
@@ -637,13 +651,13 @@ class FactoryScreenView @JvmOverloads constructor(
                                     onSelectDestination?.invoke(3)
                                 } else {
                                     if (HeroGameState.level < 10) {
-                                        Toast.makeText(context, "Butuh Hero Lv.10! (Kurang ${10 - HeroGameState.level} level lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Requires Hero Lv.10! (${10 - HeroGameState.level} more levels needed)", Toast.LENGTH_SHORT).show()
                                     } else if (HeroGameState.coins < 250) {
-                                        Toast.makeText(context, "Koin kurang! (Kurang ${250 - HeroGameState.coins} koin lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Not enough coins! (${250 - HeroGameState.coins} more coins needed)", Toast.LENGTH_SHORT).show()
                                     } else {
                                         HeroGameState.coins -= 250
                                         HeroGameState.crystalCliffUnlocked = true
-                                        Toast.makeText(context, "Crystal Cliff Berhasil Dibuka! (-250 Koin)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Gold Cliff Successfully Unlocked! (-250 Coins)", Toast.LENGTH_SHORT).show()
                                         onSelectDestination?.invoke(3)
                                         invalidate()
                                     }
@@ -654,13 +668,13 @@ class FactoryScreenView @JvmOverloads constructor(
                                     onSelectDestination?.invoke(4)
                                 } else {
                                     if (HeroGameState.level < 20) {
-                                        Toast.makeText(context, "Butuh Hero Lv.20! (Kurang ${20 - HeroGameState.level} level lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Requires Hero Lv.20! (${20 - HeroGameState.level} more levels needed)", Toast.LENGTH_SHORT).show()
                                     } else if (HeroGameState.coins < 500) {
-                                        Toast.makeText(context, "Koin kurang! (Kurang ${500 - HeroGameState.coins} koin lagi)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Not enough coins! (${500 - HeroGameState.coins} more coins needed)", Toast.LENGTH_SHORT).show()
                                     } else {
                                         HeroGameState.coins -= 500
                                         HeroGameState.stoneGolemUnlocked = true
-                                        Toast.makeText(context, "Stone Golem Boss Berhasil Dibuka! (-500 Koin)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Stone Golem Boss Successfully Unlocked! (-500 Coins)", Toast.LENGTH_SHORT).show()
                                         onSelectDestination?.invoke(4)
                                         invalidate()
                                     }
@@ -1326,25 +1340,26 @@ class FactoryScreenView @JvmOverloads constructor(
     }
 
     private fun drawMaterialScreen(c: Canvas) {
-        val tops = floatArrayOf(1447f, 1666f, 1894f, 2107f)
-        val hs = floatArrayOf(132f, 146f, 134f, 132f)
-        val xs = floatArrayOf(103f, 111f, 106f, 103f)
+        val count = materialRows.size
+        val rowH = 142f
+        val gap = 40f
+        val startY = 1420f
+        val x = 103f
         val ds = descSize()
-        for (i in 0..3) {
+        for (i in 0 until count) {
             val r = materialRows[i]
-            val x = xs[i]
-            val y = tops[i]
-            val h = hs[i]
+            val y = startY + i * (rowH + gap)
+            val h = rowH
             drawPanel(c, x, y, 1155f, h, rowIn, rowEdge, 6f, 3f)
             icon(r.path)?.let { drawFit(c, it, x + 30f, y + 10f, 134f, h - 20f) }
-            text(c, "${have(r)}", x + 212f, y + h / 2f + ds * 0.3f, ds, textLight)
+            text(c, "${have(r)}", x + 212f, y + h / 2f + ds * 0.35f, ds, textLight)
 
             val lines = (materialDesc[r] ?: "").split("|")
             if (lines.size == 1) {
-                text(c, lines[0], 416f, y + h / 2f + ds * 0.3f, ds, textLight)
+                text(c, lines[0], 420f, y + h / 2f + ds * 0.35f, ds, textLight, Paint.Align.LEFT, 810f)
             } else {
-                text(c, lines[0], 420f, y + h / 2f - 3f, ds, textLight)
-                text(c, lines[1], 420f, y + h / 2f + 30f, ds, textLight)
+                text(c, lines[0], 420f, y + h / 2f - 12f, ds * 0.92f, textLight, Paint.Align.LEFT, 810f)
+                text(c, lines[1], 420f, y + h / 2f + 26f, ds * 0.92f, textLight, Paint.Align.LEFT, 810f)
             }
         }
     }
@@ -1491,7 +1506,7 @@ class FactoryScreenView @JvmOverloads constructor(
         picture("LOGO/pohon forest biome logo.png", 75f, 125f, 135f, 140f)
         textW(c, "FOREST BIOME", 229f, 125f * spacing - 5f, 520f, Color.WHITE)
         textW(c, "CHOOSE YOUR DESTINATION", 229f, 125f * spacing + 37f, 520f, Color.LTGRAY)
-        val names = arrayOf("MINING ZONE", "FOREST ZONE", "MONSTER ZONE", "CRYSTAL CLIFF", "STONE GOLEM BOSS")
+        val names = arrayOf("MINING ZONE", "FOREST ZONE", "MONSTER ZONE", "GOLD CLIFF", "STONE GOLEM BOSS")
         val assets = arrayOf("LAND/ORE/BATU IRON.png", "LAND/POHON/POHON BOLA PELER.png",
             "MOBS/SERIGALA.png", "LAND/ORE/BATU GOLD.png", "LOGO/LOGO TENGKORAK GOLD.png")
         val current = activeDestination?.invoke() ?: 1
@@ -1520,8 +1535,8 @@ class FactoryScreenView @JvmOverloads constructor(
                 else -> "GO TO"
             }
             val reqText = when (i) {
-                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Koin" else "Bioma Kristal & Emas"
-                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Koin" else "Tantangan Raid Stone Golem"
+                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Coins" else "Gold Biome & Cliff Mines"
+                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Coins" else "Stone Golem Raid Challenge"
                 else -> null
             }
             val progressRatio = when (i) {

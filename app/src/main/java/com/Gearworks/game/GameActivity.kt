@@ -107,6 +107,7 @@ class GameActivity : AndroidApplication() {
                 game.zoneScreen?.currentDestinationIndex ?: when (game.activeZone) {
                     ActiveZone.MINING -> 0
                     ActiveZone.MONSTER -> 2
+                    ActiveZone.CRYSTAL -> 3
                     else -> 1
                 }
             }
@@ -254,15 +255,19 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun travelToZone(index: Int, respawning: Boolean = false) {
-        if (game.navigationLocked || (index !in 0..2 && index != 4) || (HeroGameState.hp <= 0 && !respawning)) return
+        if (game.navigationLocked || index !in 0..4 || (HeroGameState.hp <= 0 && !respawning)) return
+        if (index == 3 && !HeroGameState.crystalCliffUnlocked) return
+        if (index == 4 && !HeroGameState.stoneGolemUnlocked) return
         val destination = when (index) {
             0 -> ActiveZone.MINING
             2, 4 -> ActiveZone.MONSTER
+            3 -> ActiveZone.CRYSTAL
             else -> ActiveZone.FOREST
         }
         val currentDest = game.zoneScreen?.currentDestinationIndex ?: when (game.activeZone) {
             ActiveZone.MINING -> 0
             ActiveZone.MONSTER -> 2
+            ActiveZone.CRYSTAL -> 3
             else -> 1
         }
         if (currentDest == index && !respawning) return

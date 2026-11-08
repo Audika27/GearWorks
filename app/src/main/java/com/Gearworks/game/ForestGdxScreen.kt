@@ -602,11 +602,14 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         advanceSharedForest(dt)
         val showMonster = (game.activeZone == ActiveZone.MONSTER)
         val showMining = (game.activeZone == ActiveZone.MINING)
+        val showCrystal = (game.activeZone == ActiveZone.CRYSTAL)
         val monsterZone = if (showMonster) game.zoneScreen else null
         monsterZone?.advanceMonsterScene(dt, fromHome = true)
         val isMiningActive = (game.activeZone == ActiveZone.MINING)
         if (isMiningActive) {
             game.miningManager.update(dt)
+        } else if (showCrystal) {
+            game.crystalManager.update(dt)
         }
 
         // Camera cinematic ease-in & fast snappy zoom-out
@@ -615,7 +618,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         // OpenGL Screen Clear
         Gdx.gl.glClearColor(0.094f, 0.133f, 0.094f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        val backdropTex = if (showMonster) game.zoneScreen?.bgDungeonRegion else if (showMining) (game.miningManager.bgMiningRegion ?: bgRegion) else bgRegion
+        val backdropTex = if (showMonster) game.zoneScreen?.bgDungeonRegion else if (showMining) (game.miningManager.bgMiningRegion ?: bgRegion) else if (showCrystal) (game.crystalManager.bgCrystalRegion ?: bgRegion) else bgRegion
         drawScreenBackdrop(backdropTex)
         viewport.apply()
 
@@ -634,6 +637,17 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             game.batch.projectionMatrix = camera.combined
             val floatOffset = sin(islandTime * 1.25f) * 7.5f
             game.miningManager.drawScene(
+                game.batch,
+                floatOffset,
+                game.visibleSceneHeight,
+                whiteRegion,
+                circleRegion,
+                pixelFont
+            )
+        } else if (showCrystal) {
+            game.batch.projectionMatrix = camera.combined
+            val floatOffset = sin(islandTime * 1.25f) * 7.5f
+            game.crystalManager.drawScene(
                 game.batch,
                 floatOffset,
                 game.visibleSceneHeight,
@@ -689,6 +703,8 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         ActiveZone.FOREST -> gridToDesign(world.hero.x, world.hero.y)
         ActiveZone.MINING -> (MiningZoneManager.MINING_LAND_X + game.miningManager.heroRelX) to
             (MiningZoneManager.MINING_LAND_Y + game.miningManager.heroRelY + sin(islandTime * 1.25f) * 7.5f)
+        ActiveZone.CRYSTAL -> (CrystalZoneManager.CRYSTAL_LAND_X + game.crystalManager.heroRelX) to
+            (CrystalZoneManager.CRYSTAL_LAND_Y + game.crystalManager.heroRelY + sin(islandTime * 1.25f) * 7.5f)
         ActiveZone.MONSTER -> game.zoneScreen?.heroDesignPosition() ?: gridToDesign(world.hero.x, world.hero.y)
     }
 
@@ -1226,9 +1242,11 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         if (p <= 0f) return
         val showMonster = (game.activeZone == ActiveZone.MONSTER)
         val showMining = (game.activeZone == ActiveZone.MINING)
+        val showCrystal = (game.activeZone == ActiveZone.CRYSTAL)
         val monsterZone = if (showMonster) game.zoneScreen else null
         if (monsterZone != null) monsterZone.drawSharedMonsterHeader()
         else if (game.activeZone == ActiveZone.MINING) game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+        else if (game.activeZone == ActiveZone.CRYSTAL) game.crystalManager.drawTopHud(game.batch, whiteRegion, pixelFont)
         else drawTopInterface(-160f * (1f - p))
         // Navigation is owned by the persistent Android panel.
     }

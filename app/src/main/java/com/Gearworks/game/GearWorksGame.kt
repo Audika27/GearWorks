@@ -7,7 +7,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch
 enum class ActiveZone {
     FOREST,
     MINING,
-    MONSTER
+    MONSTER,
+    CRYSTAL
 }
 
 class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
@@ -31,6 +32,7 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
     val forestRestored = initialForest != null && runCatching { initialForest.restore(world, heroController) }.isSuccess
     @Volatile var forestProgress = ForestProgress.capture(world, heroController)
     val miningManager = MiningZoneManager(this)
+    val crystalManager = CrystalZoneManager(this)
 
     @Volatile var presentedScreen: com.badlogic.gdx.Screen? = null
         private set
@@ -147,6 +149,7 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
             forestScreen?.dispose()
             zoneScreen?.dispose()
             miningManager.dispose()
+            crystalManager.dispose()
             characterAnimations.dispose()
             batch.dispose()
         } catch (_: Throwable) {}

@@ -41,8 +41,8 @@ class ZoneTravelOverlay(context: Context) : View(context) {
     }
 
     private fun heroFrames(scene: GearWorksGame): List<Bitmap> {
-        val role = when (scene.activeZone) { ActiveZone.FOREST -> "KAPAK"; ActiveZone.MINING -> "PICKAXE"; ActiveZone.MONSTER -> "PEDANG" }
-        val item = when (scene.activeZone) { ActiveZone.FOREST -> HeroGameState.equippedAxe; ActiveZone.MINING -> HeroGameState.equippedPickaxe; ActiveZone.MONSTER -> HeroGameState.equippedWeapon }
+        val role = when (scene.activeZone) { ActiveZone.FOREST -> "KAPAK"; ActiveZone.MINING, ActiveZone.CRYSTAL -> "PICKAXE"; ActiveZone.MONSTER -> "PEDANG" }
+        val item = when (scene.activeZone) { ActiveZone.FOREST -> HeroGameState.equippedAxe; ActiveZone.MINING, ActiveZone.CRYSTAL -> HeroGameState.equippedPickaxe; ActiveZone.MONSTER -> HeroGameState.equippedWeapon }
         val directory = EquipmentCatalog.characterDirectories(role, item, HeroGameState.equippedArmor).first()
         val action = if (HeroGameState.hp <= 0) "death" else "idle"
         return frames.getOrPut("$directory/$action") {
@@ -69,7 +69,7 @@ class ZoneTravelOverlay(context: Context) : View(context) {
 
         val glow = sin(Math.PI.toFloat() * phase).coerceAtLeast(0f)
         val zoom = ZoneTravelMotion.zoom(phase)
-        val size = (if (scene.activeZone == ActiveZone.MONSTER) 185f else if (scene.activeZone == ActiveZone.MINING) 175f else 165f) * scale * zoom
+        val size = (if (scene.activeZone == ActiveZone.MONSTER) 185f else if (scene.activeZone == ActiveZone.MINING || scene.activeZone == ActiveZone.CRYSTAL) 175f else 165f) * scale * zoom
         drawEffect(canvas, "cahaya_kuning_aura", x, y, size * 1.9f, 120f / 256f, glow * 0.45f)
         drawEffect(canvas, "bintang_kaki", x, y + size * 0.42f, size * 1.45f, 175f / 256f, glow * 0.55f)
 

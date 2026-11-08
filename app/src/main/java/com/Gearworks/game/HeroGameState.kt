@@ -25,6 +25,7 @@ object HeroGameState {
     @Volatile var collectedWood = 0
     @Volatile var collectedOre = 0
     @Volatile var collectedStone = 0
+    @Volatile var collectedCrystal = 0
 
     @Synchronized fun receiveDamage(rawDamage: Int): Int {
         require(rawDamage >= 0)
@@ -34,14 +35,16 @@ object HeroGameState {
         return damage
     }
 
-    @Synchronized fun grantMaterials(wood: Int = 0, ore: Int = 0, stone: Int = 0) {
-        require(wood >= 0 && ore >= 0 && stone >= 0)
+    @Synchronized fun grantMaterials(wood: Int = 0, ore: Int = 0, stone: Int = 0, crystal: Int = 0) {
+        require(wood >= 0 && ore >= 0 && stone >= 0 && crystal >= 0)
         woodCount += wood
         oreCount += ore
         stoneCount += stone
+        crystalCount += crystal
         collectedWood += wood
         collectedOre += ore
         collectedStone += stone
+        collectedCrystal += crystal
     }
 
     fun gainExperience(amount: Int) {
@@ -69,6 +72,7 @@ object HeroGameState {
     var barCount: Int = 12    // Iron Ingot ("IRON INGOT. I WONDER IF THEY'LL SELL FOR A HIGH PRICE?")
     var stoneCount: Int = 12  // Pebble Stone ("A VERY ORDINARY PEBBLE")
     var goldCount: Int = 0    // Gold Bar
+    var crystalCount: Int = 0 // Crystal Ore ("RAW CRYSTAL ORE FROM CRYSTAL CLIFF")
     // Callback listeners untuk integrasi UI (toast, animasi naik level, efek partikel)
     var onLevelUp: ((newLevel: Int, hpGain: Int, atkGain: Int, defGain: Int) -> Unit)? = null
     var onExpGained: ((expAmount: Int, currentExp: Int, maxExp: Int) -> Unit)? = null
@@ -173,6 +177,8 @@ object HeroGameState {
         barCount = 12
         stoneCount = 12
         goldCount = 0
+        crystalCount = 0
+        collectedCrystal = 0
 
         selectedTab = HeroTab.WEAPON
 
