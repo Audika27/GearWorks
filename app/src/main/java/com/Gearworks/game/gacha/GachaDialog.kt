@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -98,13 +99,22 @@ object GachaDialog {
         }
         root.addView(showcaseTitleTv)
 
-        // Horizontal Showcase of Costumes
-        val scroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
+        // Horizontal Showcase of Costumes (Frosted / Locked / Non-scrollable during development)
+        val showcaseContainer = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = 20 }
+        }
+
+        val scroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            alpha = 0.35f // Efek buram / redup
+            setOnTouchListener { _, _ -> true } // Disable sentuh / geser
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
 
         val costumesRow = LinearLayout(context).apply {
@@ -178,7 +188,71 @@ object GachaDialog {
             costumesRow.addView(card)
         }
         scroll.addView(costumesRow)
-        root.addView(scroll)
+        showcaseContainer.addView(scroll)
+
+        // Frosted / Blur Overlay over the showcase - absorbs all touches
+        val frostedOverlay = FrameLayout(context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            background = GradientDrawable().apply {
+                setColor(Color.argb(165, 20, 15, 12)) // Frosted dark glass tint
+                setStroke(2, Color.argb(120, 218, 165, 32))
+                cornerRadius = 16f
+            }
+            isClickable = true
+            isFocusable = true
+            setOnTouchListener { _, _ -> true } // Memastikan tidak bisa disentuh atau digeser
+        }
+
+        // Center Construction / WIP Banner Badge
+        val wipBadge = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.argb(235, 36, 26, 20))
+                setStroke(3, Color.rgb(230, 160, 45))
+                cornerRadius = 18f
+            }
+            setPadding(36, 22, 36, 22)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        }
+
+        val badgeIcon = TextView(context).apply {
+            text = "🚧 🔒 🚧"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 6)
+        }
+        wipBadge.addView(badgeIcon)
+
+        val badgeTitle = TextView(context).apply {
+            text = "DALAM TAHAP PENGERJAAN"
+            textSize = 12f
+            setTextColor(Color.rgb(255, 210, 80))
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        }
+        wipBadge.addView(badgeTitle)
+
+        val badgeSub = TextView(context).apply {
+            text = "Preview terkunci & belum dapat digeser"
+            textSize = 10f
+            setTextColor(Color.rgb(210, 195, 180))
+            gravity = Gravity.CENTER
+            setPadding(0, 4, 0, 0)
+        }
+        wipBadge.addView(badgeSub)
+
+        frostedOverlay.addView(wipBadge)
+        showcaseContainer.addView(frostedOverlay)
+
+        root.addView(showcaseContainer)
 
         // Coin display
         val coinTv = TextView(context).apply {

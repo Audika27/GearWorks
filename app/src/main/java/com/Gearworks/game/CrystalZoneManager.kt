@@ -538,7 +538,7 @@ class CrystalZoneManager(private val game: GearWorksGame) {
         whiteRegion = whiteTex
         pixelFont = font
 
-        val hudY = 160f
+        val hudY = 100f
 
         // 1. Crystal Cliff Badge
         drawPanel(batch, 64f, hudY, 560f, 132f, 0.153f, 0.129f, 0.125f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
@@ -611,8 +611,8 @@ class CrystalZoneManager(private val game: GearWorksGame) {
             val contentW = iconSize + spacing + textW
             val bannerW = contentW + 72f
             val bannerH = 68f
-            val bannerX = (DESIGN_WIDTH - bannerW) / 2f
-            val bannerY = 312f
+            val bannerX = 64f
+            val bannerY = 244f
 
             drawPanel(batch, bannerX, bannerY, bannerW, bannerH, 0.38f, 0.10f, 0.08f, 0.95f, 0.90f, 0.40f, 0.18f, 1f, 5f)
 

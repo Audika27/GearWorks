@@ -1259,9 +1259,15 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         val showCrystal = (game.activeZone == ActiveZone.CRYSTAL)
         val monsterZone = if (showMonster) game.zoneScreen else null
         if (monsterZone != null) monsterZone.drawSharedMonsterHeader()
-        else if (game.activeZone == ActiveZone.MINING) game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
-        else if (game.activeZone == ActiveZone.CRYSTAL) game.crystalManager.drawTopHud(game.batch, whiteRegion, pixelFont)
-        else drawTopInterface(-160f * (1f - p))
+        else if (game.activeZone == ActiveZone.MINING) {
+            game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+            drawFloatingQuestMerchantPills(-160f * (1f - p))
+        } else if (game.activeZone == ActiveZone.CRYSTAL) {
+            game.crystalManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+            drawFloatingQuestMerchantPills(-160f * (1f - p))
+        } else {
+            drawTopInterface(-160f * (1f - p))
+        }
         // Navigation is owned by the persistent Android panel.
     }
 
@@ -1282,6 +1288,11 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         drawCenteredText("+", 1220f, y + 66f, 1.35f, 1f, 0.96f, 0.84f, 1f)
 
         // Floating Quest & Merchant pills stacked under coins (compact & with icon)
+        drawFloatingQuestMerchantPills(yOffset)
+    }
+
+    private fun drawFloatingQuestMerchantPills(yOffset: Float = 0f) {
+        val y = 100f + yOffset
         val pillW = 380f
         val pillH = 56f
         val pillX = 890f

@@ -2629,7 +2629,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             val panelW = 1226f
             val panelH = 120f
             val panelX = 64f
-            val panelY = 248f
+            val panelY = 380f
             val isEnraged = bossPhase2Triggered && boss.hp > 0
             val isSlamWindup = boss.isAlive && boss.state == MobState.ATTACKING && boss.attackTimer < 0.38f
 
@@ -2734,6 +2734,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun drawMiningZoneTopHud() {
         game.miningManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+        drawFloatingQuestMerchantPills(100f)
     }
 
     fun drawCrystalZoneScene() {
@@ -2751,6 +2752,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun drawCrystalZoneTopHud() {
         game.crystalManager.drawTopHud(game.batch, whiteRegion, pixelFont)
+        drawFloatingQuestMerchantPills(100f)
     }
 
     private fun updateWindLeaf(dt: Float) {
@@ -3319,6 +3321,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawCenteredText("+", 1220f, y + 66f, 1.35f, 1f, 0.96f, 0.84f, 1f)
 
         // Floating Quest & Merchant pills stacked under coins (compact & with icon)
+        drawFloatingQuestMerchantPills(y)
+    }
+
+    private fun drawFloatingQuestMerchantPills(y: Float = 100f) {
         val pillW = 380f
         val pillH = 56f
         val pillX = 890f
