@@ -107,6 +107,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | BOSS-05 | Efek Boss Defeat / Finisher ala Guardian Tales (BGM Cut + Clean Layer + Zoom-In 1.52x + 11 Rapid Chain Explosions + Core Light Detonation + White Flash + 14f Crumble + Coin Fountain + Gate Unseal) & Penggantian Penuh VFX/OST/SFX dengan Open-Source Murni via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/fx_gt_*.png`, `assets/game/object/AUDIO/**` | `[gemini] Add Guardian Tales-style Boss Defeat finisher sequence with open-source VFX and OST` | 9 spritesheet hand-drawn baru dari Super Pixel Effects Gigapack & OpenGameArt; OST 16-bit Boss Battle Loop, SFX Chain Explosions ber-pitch naik, Final Core Explosion, dan RPG Victory Fanfare asli; 0% aset AI/prosedural |
 | ACCOUNT-SAVE-01 | Akun = Save (wajib login, auto cloud save, hapus tombol Cloud manual) | Gemini | Selesai | `CloudSaveSync.kt`, `CloudSaveSyncTest.kt`, `GameActivity.kt`, `LocalGameStore.kt`, `HeroScreenView.kt`, `StartupRouter.kt`, `AuthFlowTest.kt`, `LoginScreen.kt`, `MainActivity.kt` | `[gemini] Implement ACCOUNT-SAVE-01 mandatory login, auto cloud save sync, and account dialog` | Wajib login & online; guest dihapus; auto-save setiap 30 detik & onPause; dialog AKUN menggantikan CLOUD; revision conflict protection |
 | ONLINE-DEMO-01 | Chat & Leaderboard live presentasi 5 orang | Gemini | Selesai | `GlobalChatDialog.kt`, `OnlineService.kt`, `LeaderboardDialog.kt`, `HeroScreenView.kt`, `LocalGameStore.kt`, `GameActivity.kt` | `[gemini] Implement ONLINE-DEMO-01 real-time chat polling, non-blocking leaderboard, and per-user saves` | Background fetch + polling 3s di chat, parse ISO created_at, feedback rate limit P0002, tombol Segarkan di leaderboard, fix duplicate name via snapshot playerName, shutdown gracefully |
+| ONLINE-DEMO-02 | Fix leaderboard dobel saat rename + reset total data pemain | OpenCode | Selesai | `OnlineService.kt`, `GameActivity.kt`, `OnlineFeaturesTest.kt`, `supabase/reset_all_players.sql` | `[opencode] Fix leaderboard self merge by user id and add full player reset script` | Merge self by player_id, migrasi legacy sekali, reset auth+public data |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -131,6 +132,17 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-08 — ONLINE-DEMO-02 — OpenCode → user
+- **Task:** Fix leaderboard dobel saat ganti nama + reset total data pemain.
+- **Status:** Selesai; 110 unit test lulus, `assembleDebug` lulus, APK sudah di-install dan app data emulator sudah di-wipe.
+- **Perubahan:**
+  - `OnlineService.kt`: tambah `currentUserId`; `mergeSelf()` mencocokkan baris sendiri lewat `player_id`, bukan nama. Fallback nama hanya dipakai kalau user id belum tersedia.
+  - `GameActivity.kt`: set/reset `OnlineService.currentUserId` saat login, refresh, logout, dan sesi habis; prefs legacy dihapus setelah migrasi pertama supaya akun kedua tidak mewarisi save akun pertama.
+  - `OnlineFeaturesTest.kt`: 3 test baru untuk merge by id, fallback nama, dan nama sama antar pemain berbeda.
+  - `supabase/reset_all_players.sql`: script reset total `auth.users` + cloud save + leaderboard + chat + presence + profile; `admin_users` dipertahankan.
+- **Reset live:** auth users 5 → 0, cloud saves 3 → 0, leaderboard 5 → 0, chat 5 → 0, presence 3 → 0, profile 1 → 0; admin `audika.tr5@gmail.com` tetap.
+- **Commit:** `[opencode] Fix leaderboard self merge by user id and add full player reset script`
 
 ### Handoff — 2026-11-08 — ONLINE-DEMO-01 — Gemini → user / OpenCode
 - **Task:** Implementasi **ONLINE-DEMO-01 — Chat & Leaderboard siap presentasi 5 orang**.

@@ -22,6 +22,9 @@ object OnlineService {
     const val ADMIN_EMAIL = "audika.tr5@gmail.com"
     @Volatile var cachedSelfRank: Int = 1
 
+    /** User id akun yang sedang login; dipakai agar leaderboard mencocokkan diri lewat id, bukan nama. */
+    @Volatile var currentUserId: String? = null
+
     private val localChatCache = CopyOnWriteArrayList<ChatMessage>()
     private var heartbeatScheduler: ScheduledExecutorService? = null
 
@@ -141,12 +144,12 @@ object OnlineService {
      */
     fun getLeaderboard(): List<LeaderboardPlayer> {
         val onlineList = runCatching { fetchSupabaseLeaderboard() }.getOrNull()
-        val baseList = (onlineList ?: emptyList()).toMutableList()
+        val baseList = onlineList ?: emptyList()
 
+        val currentId = currentUserId
         val currentName = HeroGameState.playerName
-        val existingIndex = baseList.indexOfFirst { it.name.equals(currentName, ignoreCase = true) }
         val currentPlayer = LeaderboardPlayer(
-            id = "self",
+            id = currentId ?: "self",
             name = currentName,
             level = HeroGameState.level,
             atk = HeroGameState.totalAtk,
@@ -158,14 +161,7 @@ object OnlineService {
             role = if (isAdminEmail(currentName)) "admin" else "player"
         )
 
-        if (existingIndex >= 0) {
-            val existing = baseList[existingIndex]
-            baseList[existingIndex] = currentPlayer.copy(role = existing.role)
-        } else {
-            baseList.add(currentPlayer)
-        }
-
-        val sorted = baseList.sortedWith(
+        val sorted = mergeSelf(baseList, currentPlayer, currentId).sortedWith(
             compareByDescending<LeaderboardPlayer> { it.level }
                 .thenByDescending { it.atk }
                 .thenByDescending { it.def }
@@ -175,12 +171,43 @@ object OnlineService {
             player.rank = index + 1
         }
 
-        val selfEntry = sorted.firstOrNull { it.name.equals(currentName, ignoreCase = true) }
+        val selfEntry = if (currentId != null) {
+            sorted.firstOrNull { it.id == currentId }
+        } else {
+            sorted.firstOrNull { it.name.equals(currentName, ignoreCase = true) }
+        }
         if (selfEntry != null) {
             cachedSelfRank = selfEntry.rank
         }
 
         return sorted
+    }
+
+    /**
+     * Gabungkan baris pemain lokal ke daftar server.
+     *
+     * Pencocokan utama memakai user id (player_id), bukan nama. Jadi saat pemain
+     * mengganti nama, baris lama di server tetap diganti di posisi yang sama dan
+     * tidak muncul sebagai dua entri. Fallback nama hanya dipakai kalau user id
+     * belum tersedia (mis. unit test).
+     */
+    internal fun mergeSelf(
+        baseList: List<LeaderboardPlayer>,
+        currentPlayer: LeaderboardPlayer,
+        currentId: String?
+    ): List<LeaderboardPlayer> {
+        val merged = baseList.toMutableList()
+        val index = if (currentId != null) {
+            merged.indexOfFirst { it.id == currentId }
+        } else {
+            merged.indexOfFirst { it.name.equals(currentPlayer.name, ignoreCase = true) }
+        }
+        if (index >= 0) {
+            merged[index] = currentPlayer.copy(role = merged[index].role)
+        } else {
+            merged.add(currentPlayer)
+        }
+        return merged
     }
 
     /**

@@ -71,11 +71,13 @@ class GameActivity : AndroidApplication() {
         authStore = AuthSessionStore(this)
         val session = authStore.load()
         if (session == null) {
+            OnlineService.currentUserId = null
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             finish()
             return
         }
         cloudSession = session
+        OnlineService.currentUserId = session.userId
         val userPrefsName = "gearworks_local_${session.userId}"
         migrateLegacyLocalSaveIfNeeded(userPrefsName)
         localStore = LocalGameStore(this, preferencesName = userPrefsName)
@@ -89,6 +91,7 @@ class GameActivity : AndroidApplication() {
             saveLocalRevision = { localStore.lastCloudRevision = it },
             onSessionChanged = { updatedSession ->
                 cloudSession = updatedSession
+                OnlineService.currentUserId = updatedSession?.userId
                 if (updatedSession != null) {
                     authStore.save(updatedSession)
                 } else {
@@ -397,6 +400,9 @@ class GameActivity : AndroidApplication() {
                     }
                 }
                 editor.commit()
+                // Migrasi hanya sekali: setelah tersalin, hapus prefs legacy supaya
+                // akun berikutnya di device ini tidak mewarisi save akun pertama.
+                legacyPrefs.edit().clear().apply()
             }
         }
     }
@@ -437,6 +443,7 @@ class GameActivity : AndroidApplication() {
                 saveProgress()
             }
             is CloudResolveResult.NoSession -> {
+                OnlineService.currentUserId = null
                 authStore.signOut()
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 finish()
@@ -444,6 +451,7 @@ class GameActivity : AndroidApplication() {
             is CloudResolveResult.Failed -> {
                 if (cloudSaveSync.currentState == CloudSyncState.AuthRequired) {
                     Toast.makeText(this, "Sesi akun tidak valid. Silakan masuk lagi.", Toast.LENGTH_LONG).show()
+                    OnlineService.currentUserId = null
                     authStore.signOut()
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                     finish()
@@ -491,6 +499,7 @@ class GameActivity : AndroidApplication() {
             .setNegativeButton("Batal", null)
             .setPositiveButton("Keluar") { _, _ ->
                 cloudSaveSync.cloudReady = false
+                OnlineService.currentUserId = null
                 authStore.signOut()
                 Toast.makeText(this, "Keluar dari akun", Toast.LENGTH_SHORT).show()
                 val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -550,6 +559,7 @@ class GameActivity : AndroidApplication() {
                     if (error is SupabaseCloud.CloudException &&
                         (error.status == 400 || error.status == 401)) {
                         cloudSession = null
+                        OnlineService.currentUserId = null
                         authStore.clearSession()
                     }
                 }

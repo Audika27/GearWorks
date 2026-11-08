@@ -37,6 +37,64 @@ class OnlineFeaturesTest {
     }
 
     @Test
+    fun leaderboardMergesSelfByUserIdAfterRename() {
+        val serverRow = LeaderboardPlayer(
+            id = "user_abc",
+            name = "OldName",
+            level = 10,
+            atk = 25,
+            def = 15,
+            hp = 100,
+            coins = 0L,
+            weaponName = "Wooden Sword",
+            armorName = "Wooden Armor",
+            role = "player"
+        )
+        val renamedSelf = serverRow.copy(name = "NewName")
+
+        val merged = OnlineService.mergeSelf(listOf(serverRow), renamedSelf, "user_abc")
+
+        assertEquals(1, merged.size)
+        assertEquals("NewName", merged[0].name)
+        assertEquals("user_abc", merged[0].id)
+    }
+
+    @Test
+    fun leaderboardMergeFallsBackToNameWithoutUserId() {
+        val serverRow = LeaderboardPlayer(
+            id = "server_id",
+            name = "SameName",
+            level = 5,
+            atk = 10,
+            def = 5,
+            hp = 50
+        )
+        val self = serverRow.copy(id = "self", level = 6)
+
+        val merged = OnlineService.mergeSelf(listOf(serverRow), self, null)
+
+        assertEquals(1, merged.size)
+        assertEquals(6, merged[0].level)
+    }
+
+    @Test
+    fun leaderboardDoesNotMergeAnotherPlayerWithSameName() {
+        val other = LeaderboardPlayer(
+            id = "other_id",
+            name = "SameName",
+            level = 5,
+            atk = 10,
+            def = 5,
+            hp = 50
+        )
+        val me = other.copy(id = "my_id", level = 6)
+
+        val merged = OnlineService.mergeSelf(listOf(other), me, "my_id")
+
+        assertEquals(2, merged.size)
+    }
+
+    @Test
     fun chatMessagesCanBeSentAndRetrieved() {
         val sent = OnlineService.sendChatMessage("Halo realm GearWorks!")
         assertEquals("TestBlacksmith", sent.senderName)
