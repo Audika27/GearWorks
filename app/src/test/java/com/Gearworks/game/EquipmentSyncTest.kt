@@ -49,6 +49,6 @@ class EquipmentSyncTest {
         val pickaxe = EquipmentCatalog.grantCrafted("game/object/OTHER/EQUIPMENT/TOOLS/pickaxe besi.png", 2)!!
         assertEquals(EquipmentCatalog.statDescription(axe.iconAssetPath, 3), EquipmentCatalog.statDescription(axe))
         assertEquals(EquipmentCatalog.statDescription(pickaxe.iconAssetPath, 2), EquipmentCatalog.statDescription(pickaxe))
-        assertEquals("CHOP POWER +5", EquipmentCatalog.statDescription(HeroGameState.axeInventory.first()))
+        assertEquals("CHOP POWER +14", EquipmentCatalog.statDescription(HeroGameState.axeInventory.first()))
     }
 }

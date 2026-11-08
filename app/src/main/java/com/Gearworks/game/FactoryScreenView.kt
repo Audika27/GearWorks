@@ -120,9 +120,9 @@ class FactoryScreenView @JvmOverloads constructor(
         "CONVENYOR/SAW.png"
     )
 
-    // Urutan baris UPGRADE di desain: CONVEYOR, FURNACE, SAW, FORGE
+    // Urutan baris UPGRADE di desain: CONVEYOR, FURNACE/SMELTER, SAW, FORGE
     private val upOrder = intArrayOf(3, 0, 2, 1)
-    private val upNames = listOf("FURNACE", "FORGE", "SAW", "CONVEYOR")
+    private val upNames = listOf("SMELTER", "FORGE", "SAW", "CONVEYOR")
     private val upIcons = listOf(
         "CONVENYOR/FURNACE.png",
         "CONVENYOR/ANVIL.png",
@@ -665,12 +665,12 @@ class FactoryScreenView @JvmOverloads constructor(
                                 } else {
                                     if (HeroGameState.level < 20) {
                                         Toast.makeText(context, "Requires Hero Lv.20! (${20 - HeroGameState.level} more levels needed)", Toast.LENGTH_SHORT).show()
-                                    } else if (HeroGameState.coins < 500) {
-                                        Toast.makeText(context, "Not enough coins! (${500 - HeroGameState.coins} more coins needed)", Toast.LENGTH_SHORT).show()
+                                    } else if (HeroGameState.coins < HeroGameState.GOLEM_UNLOCK_COINS) {
+                                        Toast.makeText(context, "Not enough coins! (${HeroGameState.GOLEM_UNLOCK_COINS - HeroGameState.coins} more coins needed)", Toast.LENGTH_SHORT).show()
                                     } else {
-                                        HeroGameState.coins -= 500
+                                        HeroGameState.coins -= HeroGameState.GOLEM_UNLOCK_COINS
                                         HeroGameState.stoneGolemUnlocked = true
-                                        Toast.makeText(context, "Stone Golem Boss Successfully Unlocked! (-500 Coins)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Stone Golem Boss Successfully Unlocked! (-${HeroGameState.GOLEM_UNLOCK_COINS} Coins)", Toast.LENGTH_SHORT).show()
                                         onSelectDestination?.invoke(4)
                                         invalidate()
                                     }
@@ -1392,7 +1392,7 @@ class FactoryScreenView @JvmOverloads constructor(
             }
             if (!maxed) {
                 icon("LOGO/gold_coin.png")?.let { drawFit(c, it, 760f, by + 8f, 56f, 56f) }
-                text(c, "${HeroGameState.coins} / $cost", 830f, by + 36f + ds * 0.3f,
+                text(c, "${HeroGameState.formatCoins(HeroGameState.coins)} / ${HeroGameState.formatCoins(cost)}", 830f, by + 36f + ds * 0.3f,
                     ds * 0.95f, if (HeroGameState.coins >= cost) textLight else red, Paint.Align.LEFT, 350f)
             } else {
                 text(c, "MAX LEVEL", 780f, by + 36f + ds * 0.3f, ds * 0.95f, Color.rgb(255, 210, 90), Paint.Align.LEFT, 350f)
@@ -1520,25 +1520,25 @@ class FactoryScreenView @JvmOverloads constructor(
             }
             val canUnlock = when (i) {
                 3 -> !isUnlocked && HeroGameState.level >= 10 && HeroGameState.coins >= 250
-                4 -> !isUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= 500
+                4 -> !isUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= HeroGameState.GOLEM_UNLOCK_COINS
                 else -> false
             }
             val buttonText = when {
                 !isUnlocked && canUnlock -> "UNLOCK"
                 !isUnlocked && i == 3 && HeroGameState.level < 10 -> "LV.${HeroGameState.level}/10"
-                !isUnlocked && i == 3 -> "${HeroGameState.coins}/250G"
+                !isUnlocked && i == 3 -> "${HeroGameState.formatCoins(HeroGameState.coins)}/250G"
                 !isUnlocked && i == 4 && HeroGameState.level < 20 -> "LV.${HeroGameState.level}/20"
-                !isUnlocked && i == 4 -> "${HeroGameState.coins}/500G"
+                !isUnlocked && i == 4 -> "${HeroGameState.formatCoins(HeroGameState.coins)}/${HeroGameState.formatCoins(HeroGameState.GOLEM_UNLOCK_COINS)}G"
                 else -> "GO TO"
             }
             val reqText = when (i) {
-                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.coins}/250 Coins" else "Gold Biome & Cliff Mines"
-                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Coins" else "Stone Golem Raid Challenge"
+                3 -> if (!isUnlocked) "Lv.${HeroGameState.level}/10  •  ${HeroGameState.formatCoins(HeroGameState.coins)}/250 Coins" else "Gold Biome & Cliff Mines"
+                4 -> if (!isUnlocked) "Lv.${HeroGameState.level}/20  •  ${HeroGameState.formatCoins(HeroGameState.coins)}/${HeroGameState.formatCoins(HeroGameState.GOLEM_UNLOCK_COINS)} Coins" else "Stone Golem Raid Challenge"
                 else -> null
             }
             val progressRatio = when (i) {
                 3 -> ((HeroGameState.level.toFloat() / 10f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 250f).coerceIn(0f, 1f)) / 2f
-                4 -> ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 500f).coerceIn(0f, 1f)) / 2f
+                4 -> ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / HeroGameState.GOLEM_UNLOCK_COINS.toFloat()).coerceIn(0f, 1f)) / 2f
                 else -> 0f
             }
 

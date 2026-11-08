@@ -48,24 +48,24 @@ class ZoneUnlockTest {
     }
 
     @Test
-    fun stoneGolemBossRequiresLevel20And500Coins() {
+    fun stoneGolemBossRequiresLevel20And1500Coins() {
         HeroGameState.level = 19
-        HeroGameState.coins = 1000
-        val canUnlockLowLevel = HeroGameState.level >= 20 && HeroGameState.coins >= 500
+        HeroGameState.coins = 2000
+        val canUnlockLowLevel = HeroGameState.level >= 20 && HeroGameState.coins >= HeroGameState.GOLEM_UNLOCK_COINS
         assertFalse(canUnlockLowLevel)
 
         HeroGameState.level = 20
-        HeroGameState.coins = 499
-        val canUnlockLowCoins = HeroGameState.level >= 20 && HeroGameState.coins >= 500
+        HeroGameState.coins = 1499
+        val canUnlockLowCoins = HeroGameState.level >= 20 && HeroGameState.coins >= HeroGameState.GOLEM_UNLOCK_COINS
         assertFalse(canUnlockLowCoins)
 
         HeroGameState.level = 20
-        HeroGameState.coins = 500
-        val canUnlock = HeroGameState.level >= 20 && HeroGameState.coins >= 500
+        HeroGameState.coins = HeroGameState.GOLEM_UNLOCK_COINS
+        val canUnlock = HeroGameState.level >= 20 && HeroGameState.coins >= HeroGameState.GOLEM_UNLOCK_COINS
         assertTrue(canUnlock)
 
         // Simulate purchase
-        HeroGameState.coins -= 500
+        HeroGameState.coins -= HeroGameState.GOLEM_UNLOCK_COINS
         HeroGameState.stoneGolemUnlocked = true
         assertEquals(0, HeroGameState.coins)
         assertTrue(HeroGameState.stoneGolemUnlocked)

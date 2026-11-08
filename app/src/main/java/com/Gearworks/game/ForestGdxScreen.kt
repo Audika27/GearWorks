@@ -600,6 +600,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
     override fun render(delta: Float) {
         val dt = delta.coerceAtMost(0.04f)
         advanceSharedForest(dt)
+        HeroGameState.updateRegen(dt)
         val showMonster = (game.activeZone == ActiveZone.MONSTER)
         val showMining = (game.activeZone == ActiveZone.MINING)
         val showCrystal = (game.activeZone == ActiveZone.CRYSTAL)
@@ -687,6 +688,13 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
             if (uiX in 1174f..1266f && uiY in 116f..216f) { /* Feedback tap without free debug coins */ }
+            if (uiX in 730f..1290f) {
+                if (uiY in 246f..320f) {
+                    game.onOpenQuest?.invoke()
+                } else if (uiY in 330f..404f) {
+                    game.onOpenMerchant?.invoke()
+                }
+            }
             if (uiY in 2840f..3014f) {
                 game.navigationLocked = false
                 if (uiX in 466f..895f) {
@@ -1263,9 +1271,31 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         game.batch.setColor(1f, 1f, 1f, 1f)
         goldCoinRegion?.let { drawReg(it, 752f, y + 20f, 92f, 92f) }
         drawPanel(862f, y + 18f, 286f, 96f, 0.110f, 0.094f, 0.086f, 1f, 0.153f, 0.129f, 0.125f, 1f, 6f)
-        drawCenteredText(HeroGameState.coins.toString(), 1005f, y + 66f, 1.20f, 1f, 1f, 1f, 1f)
+        drawCenteredText(HeroGameState.formatCoins(HeroGameState.coins), 1005f, y + 66f, 1.20f, 1f, 1f, 1f, 1f)
         drawPanel(1174f, y + 16f, 92f, 100f, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         drawCenteredText("+", 1220f, y + 66f, 1.35f, 1f, 0.96f, 0.84f, 1f)
+
+        // Floating Quest & Merchant pills stacked under coins
+        val qY = y + 146f
+        val ready = GameStory.manager.readyToClaim
+        val activeCh = GameStory.manager.activeChapter
+        val qLabel = when {
+            ready -> "KLAIM!"
+            activeCh != null -> "BAB ${activeCh.chapterNumber}"
+            else -> "QUEST"
+        }
+        val (qBgR, qBgG, qBgB) = if (ready) Triple(0.55f, 0.32f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
+        val (qBdR, qBdG, qBdB) = if (ready) Triple(1f, 0.84f, 0f) else Triple(0.55f, 0.40f, 0.22f)
+        drawPanel(730f, qY, 560f, 74f, qBgR, qBgG, qBgB, 0.94f, qBdR, qBdG, qBdB, 1f, 8f)
+        drawCenteredText(qLabel, 1010f, qY + 45f, 0.88f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.50f else 0.75f, 1f)
+
+        val mY = qY + 84f
+        val isMerchantUnlocked = GameStory.isMerchantUnlocked
+        val mLabel = if (isMerchantUnlocked) "TOKO" else "KUNCI"
+        val (mBgR, mBgG, mBgB) = if (isMerchantUnlocked) Triple(0.24f, 0.18f, 0.12f) else Triple(0.12f, 0.10f, 0.09f)
+        val (mBdR, mBdG, mBdB) = if (isMerchantUnlocked) Triple(0.85f, 0.65f, 0.25f) else Triple(0.35f, 0.30f, 0.28f)
+        drawPanel(730f, mY, 560f, 74f, mBgR, mBgG, mBgB, 0.94f, mBdR, mBdG, mBdB, 1f, 8f)
+        drawCenteredText(mLabel, 1010f, mY + 45f, 0.88f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
     }
 
     // -------------------------------------------------------------------------

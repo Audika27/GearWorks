@@ -58,6 +58,8 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
     var onNavigateToZone: (() -> Unit)? = null
     var onToggleZonePanel: (() -> Unit)? = null
     var onOpenFactoryScreen: (() -> Unit)? = null
+    var onOpenQuest: (() -> Unit)? = null
+    var onOpenMerchant: (() -> Unit)? = null
 
     override fun create() {
         try {

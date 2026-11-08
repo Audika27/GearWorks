@@ -51,6 +51,7 @@ class GameActivity : AndroidApplication() {
             if (::cloudSaveSync.isInitialized) {
                 cloudSaveSync.tick()
             }
+            HeroGameState.updateRegen(1f)
             factoryScreenView.invalidate()
             afkHandler.postDelayed(this, 1000L)
         }
@@ -189,6 +190,16 @@ class GameActivity : AndroidApplication() {
         game.onNavigateToZone = { runOnUiThread { goPage(true) } }
         game.onOpenFactoryScreen = { runOnUiThread { expandFactory(1f) } }
         game.onToggleZonePanel = { runOnUiThread { expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f) } }
+        game.onOpenQuest = { runOnUiThread { StoryDialog.show(this) } }
+        game.onOpenMerchant = {
+            runOnUiThread {
+                if (GameStory.isMerchantUnlocked) {
+                    MerchantDialog.show(this)
+                } else {
+                    Toast.makeText(this, "Selesaikan Bab 2 untuk membuka Toko Merchant Barnaby!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         factoryScreenView.onClose = {
             expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f)
         }
@@ -215,6 +226,13 @@ class GameActivity : AndroidApplication() {
             addView(transitionShield, FrameLayout.LayoutParams(-1, -1))
             addView(startupVeil, FrameLayout.LayoutParams(-1, -1))
         })
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) {
+                handleBackAction()
+            }
+        }
         startResolveCloudSave()
     }
 
@@ -490,22 +508,13 @@ class GameActivity : AndroidApplication() {
 
     private fun openAccountDialog() {
         val email = authStore.savedEmail() ?: "Pemain"
-        val statusText = when (cloudSaveSync.currentState) {
-            is CloudSyncState.Synced -> "Tersimpan"
-            is CloudSyncState.Syncing -> "Menyimpan"
-            is CloudSyncState.Offline -> "Offline"
-            is CloudSyncState.Conflict -> "Konflik"
-            is CloudSyncState.AuthRequired -> "Sesi Habis"
-            is CloudSyncState.Idle -> "Tersimpan"
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Akun GearWorks")
-            .setMessage("Email: $email\nStatus: $statusText")
-            .setPositiveButton("Tutup", null)
-            .setNegativeButton("Keluar akun") { _, _ ->
-                confirmSignOut()
-            }
-            .show()
+        AccountDialog.show(
+            context = this,
+            email = email,
+            syncState = cloudSaveSync.currentState,
+            cloudRevision = localStore.lastCloudRevision,
+            onSignOutRequested = { confirmSignOut() }
+        )
     }
 
     private fun confirmSignOut() {
@@ -608,13 +617,44 @@ class GameActivity : AndroidApplication() {
         super.onDestroy()
     }
 
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            handleBackAction()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            handleBackAction()
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun handleBackAction() {
+        runOnUiThread {
+            when {
+                game.heroOverlayVisible -> goPage(false)
+                factoryScreenView.panelExpansion > 0f -> expandFactory(0f)
+                game.menuZone -> goPage(false)
+                else -> showExitConfirmationDialog()
+            }
+        }
+    }
+
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        when {
-            game.heroOverlayVisible -> goPage(false)
-            factoryScreenView.panelExpansion > 0f -> expandFactory(0f)
-            game.menuZone -> goPage(false)
-            else -> super.onBackPressed()
-        }
+        handleBackAction()
+    }
+
+    private fun showExitConfirmationDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Keluar Game")
+            .setMessage("Apakah kamu yakin ingin keluar dari GearWorks?")
+            .setPositiveButton("Ya") { _, _ -> finishAffinity() }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 }

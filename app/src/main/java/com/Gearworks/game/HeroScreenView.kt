@@ -572,16 +572,16 @@ class HeroScreenView @JvmOverloads constructor(
         // Title "HERO"
         drawText(canvas, "HERO", 220f, 275f, 96f, Color.WHITE)
 
-        // Header Action Buttons: 1. RANK, 2. QUEST, 3. TOKO, 4. CHAT, 5. AKUN
-        val bW = 228f
+        // Header Action Buttons: 1. RANK, 2. QUEST, 3. TOKO, 4. GACHA, 5. CHAT, 6. AKUN
+        val bW = 195f
         val bH = 92f
         val bY = 350f
-        val gap = 21f
+        val gap = 16f
 
         // 1. RANK
-        val b1X = 65f
+        val b1X = 52f
         drawPanel(canvas, b1X, bY, bW, bH, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
-        drawCenteredText(canvas, "\ud83c\udfc6 RANK", b1X + bW / 2f, 410f, 32f, Color.WHITE)
+        drawCenteredText(canvas, "\ud83c\udfc6 RANK", b1X + bW / 2f, 410f, 28f, Color.WHITE)
         touchRegions.add(TouchTarget(RectF(b1X, bY, b1X + bW, bY + bH)) {
             onOpenLeaderboard?.invoke() ?: LeaderboardDialog.show(context)
         })
@@ -598,7 +598,7 @@ class HeroScreenView @JvmOverloads constructor(
             else -> "\ud83d\udcdc TAMAT"
         }
         drawPanel(canvas, b2X, bY, bW, bH, questBg, questBorder, 8f)
-        drawCenteredText(canvas, questLabel, b2X + bW / 2f, 410f, 28f, if (readyToClaim) Color.rgb(255, 240, 140) else Color.WHITE)
+        drawCenteredText(canvas, questLabel, b2X + bW / 2f, 410f, 26f, if (readyToClaim) Color.rgb(255, 240, 140) else Color.WHITE)
         touchRegions.add(TouchTarget(RectF(b2X, bY, b2X + bW, bY + bH)) {
             StoryDialog.show(context) { invalidate() }
         })
@@ -610,7 +610,7 @@ class HeroScreenView @JvmOverloads constructor(
         val tokoBorder = if (isMerchantUnlocked) Color.rgb(220, 165, 55) else Color.rgb(85, 75, 70)
         val tokoLabel = if (isMerchantUnlocked) "\ud83d\uded2 TOKO" else "\ud83d\uded2 KUNCI"
         drawPanel(canvas, b3X, bY, bW, bH, tokoBg, tokoBorder, 8f)
-        drawCenteredText(canvas, tokoLabel, b3X + bW / 2f, 410f, 28f, if (isMerchantUnlocked) Color.rgb(255, 230, 120) else Color.rgb(165, 155, 150))
+        drawCenteredText(canvas, tokoLabel, b3X + bW / 2f, 410f, 26f, if (isMerchantUnlocked) Color.rgb(255, 230, 120) else Color.rgb(165, 155, 150))
         touchRegions.add(TouchTarget(RectF(b3X, bY, b3X + bW, bY + bH)) {
             if (isMerchantUnlocked) {
                 MerchantDialog.show(context) { invalidate() }
@@ -619,19 +619,42 @@ class HeroScreenView @JvmOverloads constructor(
             }
         })
 
-        // 4. CHAT
+        // 4. GACHA (Gacha Kostum Armor)
         val b4X = b3X + bW + gap
         drawPanel(canvas, b4X, bY, bW, bH, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
-        drawCenteredText(canvas, "\ud83d\udcac CHAT", b4X + bW / 2f, 410f, 32f, Color.WHITE)
+        drawCenteredText(canvas, "\ud83c\udf81 GACHA", b4X + bW / 2f, 410f, 26f, Color.rgb(255, 230, 140))
         touchRegions.add(TouchTarget(RectF(b4X, bY, b4X + bW, bY + bH)) {
+            com.Gearworks.game.gacha.GachaDialog.show(context)
+        })
+
+        // 5. CHAT with Unread Notification Badge
+        val b5X = b4X + bW + gap
+        drawPanel(canvas, b5X, bY, bW, bH, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
+        drawCenteredText(canvas, "\ud83d\udcac CHAT", b5X + bW / 2f, 410f, 28f, Color.WHITE)
+        val unreadChat = OnlineService.unreadChatCount
+        if (unreadChat > 0) {
+            val badgeX = b5X + bW - 14f
+            val badgeY = bY + 14f
+            val badgeRadius = 20f
+            shapePaint.color = Color.rgb(231, 76, 60)
+            shapePaint.style = Paint.Style.FILL
+            canvas.drawCircle(badgeX, badgeY, badgeRadius, shapePaint)
+            shapePaint.color = Color.WHITE
+            shapePaint.style = Paint.Style.STROKE
+            shapePaint.strokeWidth = 3f
+            canvas.drawCircle(badgeX, badgeY, badgeRadius, shapePaint)
+            val badgeText = if (unreadChat > 99) "99+" else unreadChat.toString()
+            drawCenteredText(canvas, badgeText, badgeX, badgeY + 7f, 20f, Color.WHITE)
+        }
+        touchRegions.add(TouchTarget(RectF(b5X, bY, b5X + bW, bY + bH)) {
             onOpenChat?.invoke() ?: GlobalChatDialog.show(context, cloudSessionProvider?.invoke())
         })
 
-        // 5. AKUN
-        val b5X = b4X + bW + gap
-        drawPanel(canvas, b5X, bY, bW, bH, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
-        drawCenteredText(canvas, "\uD83D\uDC64 AKUN", b5X + bW / 2f, 410f, 28f, Color.WHITE)
-        touchRegions.add(TouchTarget(RectF(b5X, bY, b5X + bW, bY + bH)) { onCloudAccount?.invoke() })
+        // 6. AKUN
+        val b6X = b5X + bW + gap
+        drawPanel(canvas, b6X, bY, bW, bH, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
+        drawCenteredText(canvas, "\uD83D\uDC64 AKUN", b6X + bW / 2f, 410f, 26f, Color.WHITE)
+        touchRegions.add(TouchTarget(RectF(b6X, bY, b6X + bW, bY + bH)) { onCloudAccount?.invoke() })
 
         // Coin container (Matching Forest and Zone screen layout & style)
         val coinPillX = 740f
@@ -684,7 +707,7 @@ class HeroScreenView @JvmOverloads constructor(
         // Coin number text
         drawCenteredText(
             canvas,
-            HeroGameState.coins.toString(),
+            HeroGameState.formatCoins(HeroGameState.coins),
             innerBoxX + innerBoxW / 2f,
             innerBoxY + innerBoxH * 0.68f,
             60f,

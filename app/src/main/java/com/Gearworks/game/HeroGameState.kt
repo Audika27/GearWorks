@@ -26,13 +26,42 @@ object HeroGameState {
     @Volatile var collectedOre = 0
     @Volatile var collectedStone = 0
     @Volatile var collectedCrystal = 0
+    @Volatile var lastDamageTimeMs: Long = 0L
+    private var regenAccumulator: Float = 0f
 
     @Synchronized fun receiveDamage(rawDamage: Int): Int {
         require(rawDamage >= 0)
         if (rawDamage == 0 || hp <= 0) return 0
         val damage = (rawDamage - totalDef / 2).coerceAtLeast(1).coerceAtMost(hp)
         hp -= damage
+        if (damage > 0) {
+            lastDamageTimeMs = System.currentTimeMillis()
+            regenAccumulator = 0f
+        }
         return damage
+    }
+
+    /**
+     * Regenerasi HP pasif kecil saat tidak sedang terkena hit (setelah minimal 3 detik bebas damage).
+     * Memberikan sekitar ~1.5 - 2 HP per detik secara halus tanpa membuat hero terlalu overpowered.
+     */
+    @Synchronized fun updateRegen(dt: Float) {
+        if (hp <= 0 || hp >= maxHp) {
+            regenAccumulator = 0f
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastDamageTimeMs >= 3000L) {
+            val regenRate = maxOf(1.5f, maxHp * 0.015f) // ~1.5 sampai 2 HP per detik
+            regenAccumulator += regenRate * dt
+            if (regenAccumulator >= 1f) {
+                val heal = regenAccumulator.toInt()
+                hp = (hp + heal).coerceAtMost(maxHp)
+                regenAccumulator -= heal
+            }
+        } else {
+            regenAccumulator = 0f
+        }
     }
 
     @Synchronized fun grantMaterials(wood: Int = 0, ore: Int = 0, stone: Int = 0, crystal: Int = 0) {
@@ -63,8 +92,9 @@ object HeroGameState {
     var autoSellWeakGear: Boolean = false
 
     // Zone Unlock Progression
+    const val GOLEM_UNLOCK_COINS = 1500
     @Volatile var crystalCliffUnlocked: Boolean = false  // Req: Level 10 + 250 Coins
-    @Volatile var stoneGolemUnlocked: Boolean = false    // Req: Level 20 + 500 Coins
+    @Volatile var stoneGolemUnlocked: Boolean = false    // Req: Level 20 + 1500 Coins
 
     // Material Inventory (shared across Home Factory, Forest Zone, and Mining Zone)
     var oreCount: Int = 12    // Pure Iron Ore ("PURE IRON ORE MINED BY FREEPORT")
@@ -171,6 +201,8 @@ object HeroGameState {
         autoSellWeakGear = false
         crystalCliffUnlocked = false
         stoneGolemUnlocked = false
+        lastDamageTimeMs = 0L
+        regenAccumulator = 0f
 
         oreCount = 12
         woodCount = 12
@@ -182,74 +214,36 @@ object HeroGameState {
 
         selectedTab = HeroTab.WEAPON
 
-        // 1. Weapon Inventory (Provides +ATK effect)
+        // Equipment inventories start completely empty (kosongan: harus tempa/craft dulu)
         weaponInventory.clear()
-
-        val woodenSword = EquipmentItem(
-            id = "wooden_sword",
-            name = "Wooden Sword",
-            statBonus = 2,
-            description = "A sturdy wooden training sword for beginner combat.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/pedang kayu.png",
-            price = 10,
-            tab = HeroTab.WEAPON,
-            isEquipped = false
-        )
-
-        weaponInventory.add(woodenSword)
         equippedWeapon = null
 
-        // 2. Armor Inventory (Provides +DEF effect)
         armorInventory.clear()
+        equippedArmor = null
 
-        val woodenArmor = EquipmentItem(
-            id = "armor_kayu",
-            name = "Wooden Armor",
-            statBonus = 3, // DEF +3
-            description = "Basic body armor crafted from sturdy forest bark. Increases DEF.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN KAYU.png",
-            price = 20,
-            tab = HeroTab.ARMOR,
-            isEquipped = false
-        )
-
-        armorInventory.add(woodenArmor)
-        equippedArmor = null // Initially unequipped so player can test equip
-
-        // 3. Axe Inventory (Woodcutting tool, no +ATK)
         axeInventory.clear()
+        equippedAxe = null
 
-        val woodenAxe = EquipmentItem(
-            id = "axe_kayu",
-            name = "Wooden Axe",
-            statBonus = 0,
-            description = "Starter wooden axe designed specifically for chopping forest timber.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/kapak kayu.png",
-            price = 15,
-            tab = HeroTab.AXE,
-            isEquipped = true
-        )
-
-        axeInventory.add(woodenAxe)
-        equippedAxe = woodenAxe
-
-        // 4. Pickaxe Inventory (Mining tool)
         pickaxeInventory.clear()
-
-        val woodenPickaxe = EquipmentItem(
-            id = "pickaxe_kayu",
-            name = "Wooden Pickaxe",
-            statBonus = 0,
-            description = "Starter wooden pickaxe designed for mining stone and breaking hard ores.",
-            iconAssetPath = "game/object/OTHER/EQUIPMENT/TOOLS/pickaxe kayu.png",
-            price = 15,
-            tab = HeroTab.PICKAXE,
-            isEquipped = false
-        )
-
-        pickaxeInventory.add(woodenPickaxe)
         equippedPickaxe = null
     }
+
+    /** Format tampilan koin (>= 1.000 menjadi 1k, 1.5k, 10k, dsb.) */
+    fun formatCoins(amount: Long): String {
+        return when {
+            amount >= 1_000_000 -> {
+                val v = (amount / 100_000).toDouble() / 10.0
+                if (v % 1.0 == 0.0) "${v.toLong()}M" else "${v}M"
+            }
+            amount >= 1_000 -> {
+                val v = (amount / 100).toDouble() / 10.0
+                if (v % 1.0 == 0.0) "${v.toLong()}k" else "${v}k"
+            }
+            else -> amount.toString()
+        }
+    }
+
+    fun formatCoins(amount: Int): String = formatCoins(amount.toLong())
 
     // Weapons increase ATK
     val totalAtk: Int

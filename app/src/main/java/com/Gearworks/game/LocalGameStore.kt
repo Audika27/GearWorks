@@ -102,7 +102,8 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         val equipment = JSONObject()
         for (tab in HeroTab.values()) {
             val items = JSONArray()
-            EquipmentCatalog.inventory(tab).toList().forEach { item ->
+            // Taruh item yang sedang di-equip di urutan pertama agar trigger DB membaca item aktif
+            EquipmentCatalog.inventory(tab).toList().sortedByDescending { it.isEquipped }.forEach { item ->
                 items.put(JSONObject().put("id", item.id).put("name", item.name).put("bonus", item.statBonus)
                     .put("description", item.description).put("asset", item.iconAssetPath).put("price", item.price).put("equipped", item.isEquipped))
             }

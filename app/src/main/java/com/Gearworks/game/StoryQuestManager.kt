@@ -144,7 +144,7 @@ class StoryQuestManager(
                 title = "Revolusi Besi & Otomasi Pabrik",
                 intro = listOf(
                     "Kakek Smith: Bengkel kita mulai hidup lagi. Sekarang saatnya otomasi.",
-                    "Kakek Smith: Naikkan Conveyor dan Smelter ke Level 3, lalu hasilkan 15 Iron Bar.",
+                    "Kakek Smith: Naikkan Conveyor dan Smelter ke Level 3, lalu tambang 20 Iron Ore di gua tambang.",
                     "Kakek Smith: Uji tempaan itu di Monster Zone. Kalahkan lima monster hutan."
                 ),
                 objectives = listOf(
@@ -152,7 +152,7 @@ class StoryQuestManager(
                         machineKey = "conveyor", absolute = true),
                     ObjectiveSpec("ch3_smelter", "Upgrade Smelter ke Level 3", 3, StoryEventType.MACHINE_UPGRADED,
                         machineKey = "smelter", absolute = true),
-                    ObjectiveSpec("ch3_bars", "Hasilkan 15 Iron Bar di Pabrik", 15, StoryEventType.IRON_BAR_PRODUCED),
+                    ObjectiveSpec("ch3_ore", "Tambang 20 Iron Ore di Gua Tambang", 20, StoryEventType.IRON_ORE_MINED),
                     ObjectiveSpec("ch3_monsters", "Kalahkan 5 Monster Hutan", 5, StoryEventType.MONSTER_DEFEATED)
                 ),
                 rewardCoins = 500,

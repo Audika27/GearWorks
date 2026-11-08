@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.CopyOnWriteArrayList
@@ -24,6 +25,13 @@ object OnlineService {
 
     /** User id akun yang sedang login; dipakai agar leaderboard mencocokkan diri lewat id, bukan nama. */
     @Volatile var currentUserId: String? = null
+    @Volatile var unreadChatCount: Int = 0
+    @Volatile var lastReadChatTimestamp: Long = 0L
+
+    fun markChatAsRead() {
+        lastReadChatTimestamp = System.currentTimeMillis()
+        unreadChatCount = 0
+    }
 
     private val localChatCache = CopyOnWriteArrayList<ChatMessage>()
     private var heartbeatScheduler: ScheduledExecutorService? = null
@@ -80,12 +88,17 @@ object OnlineService {
         conn.doOutput = true
 
         val isAdmin = isAdminEmail(session.email)
+        val nowUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date())
         val body = JSONObject().apply {
             put("player_id", session.userId)
             put("player_name", HeroGameState.playerName)
             put("role", if (isAdmin) "admin" else "player")
             put("level", HeroGameState.level)
             put("current_zone", currentZone)
+            put("last_heartbeat", nowUtc)
+            put("updated_at", nowUtc)
         }
 
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -113,16 +126,14 @@ object OnlineService {
         val array = JSONArray(text)
         val now = System.currentTimeMillis()
         val result = mutableListOf<ActivePlayer>()
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
 
         for (i in 0 until array.length()) {
             val obj = array.getJSONObject(i)
             val timeStr = obj.optString("last_heartbeat", "")
-            val parsedTime = runCatching { dateFormat.parse(timeStr)?.time }.getOrNull() ?: now
+            val parsedTime = if (timeStr.isNotBlank()) parseIsoToMillis(timeStr) else now
 
-            if (now - parsedTime <= 150_000L) {
+            // Aktif dalam 5 menit terakhir untuk toleransi latensi jaringan
+            if (now - parsedTime <= 300_000L) {
                 result.add(
                     ActivePlayer(
                         id = obj.optString("player_id", "p_$i"),
@@ -225,6 +236,11 @@ object OnlineService {
             localChatCache.toList()
         }
         val myId = currentUserId
+        val unread = merged.count { msg ->
+            msg.timestamp > lastReadChatTimestamp && (myId == null || msg.senderId != myId)
+        }
+        unreadChatCount = unread
+
         return merged
             .map { msg ->
                 if (myId != null && msg.senderId == myId) {

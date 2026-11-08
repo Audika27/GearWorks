@@ -288,7 +288,8 @@ object GlobalChatDialog {
                 onlineTextTv.text = "Belum ada blacksmith lain online"
                 dotTv.text = "⚪"
             } else {
-                onlineTextTv.text = "🟢 $count Blacksmith Sedang Main (Realtime)"
+                val names = actives.take(4).joinToString(", ") { it.name } + if (actives.size > 4) " +${actives.size - 4}" else ""
+                onlineTextTv.text = "🟢 $count Online: $names"
                 dotTv.text = "🟢"
             }
         }
@@ -359,6 +360,7 @@ object GlobalChatDialog {
         }
 
         dialog.show()
+        OnlineService.markChatAsRead()
         // Mulai polling langsung
         pollRunnable.run()
     }

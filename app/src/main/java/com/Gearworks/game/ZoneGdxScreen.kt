@@ -1132,10 +1132,12 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         // Update live combat simulation when in Monster Zone
         advanceMonsterScene(dt)
+        HeroGameState.updateRegen(dt)
 
         // Live wind and ambient particles
         updateWindLeaf(dt)
         updateWindWisps(dt)
+        updateZoneAmbientParticles(dt)
 
         for (i in particles.indices.reversed()) {
             val p = particles[i]
@@ -1265,12 +1267,21 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         }
 
         if (HeroGameState.hp <= 0 || monsterHeroCombatState == HeroCombatState.DYING) {
-            if (monsterHeroCombatState != HeroCombatState.DYING) { monsterHeroCombatState = HeroCombatState.DYING; monsterHeroAnimTime = 0f }
+            if (monsterHeroCombatState != HeroCombatState.DYING) {
+                monsterHeroCombatState = HeroCombatState.DYING
+                monsterHeroAnimTime = 0f
+                heroRespawnTime = 0f
+            }
             heroRespawnTime += dt
-            // Eight death frames at 0.15s each, then hold the final pose before respawning.
-            if (heroRespawnTime >= 1.7f && !respawnQueued) {
-                respawnQueued = true
-                game.onHeroDefeated?.invoke()
+            if (heroRespawnTime >= 30.0f) {
+                HeroGameState.hp = HeroGameState.maxHp
+                monsterHeroCombatState = HeroCombatState.IDLE
+                heroRespawnTime = 0f
+                monsterHeroAnimTime = 0f
+                monsterHeroX = 460f
+                monsterHeroY = 1180f
+                monsterTargetIndex = -1
+                heroDamage.clear()
             }
             return
         }
@@ -1427,8 +1438,14 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                         m.respawnTimer -= dt
                         if (m.respawnTimer <= 0f) {
                             m.hp = m.maxHp
-                            m.x = m.homeX
-                            m.y = m.homeY
+                            if (!m.isBoss) {
+                                // Mobs respawn di lokasi acak di arena
+                                m.x = 600f + (Math.random() * 320f).toFloat()
+                                m.y = 1080f + (Math.random() * 180f).toFloat()
+                            } else {
+                                m.x = m.homeX
+                                m.y = m.homeY
+                            }
                             m.state = MobState.IDLE
                             m.animTime = (Math.random() * 2f).toFloat()
                             m.hurtTimer = 0f
@@ -1478,6 +1495,23 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                             m.attackVariant = (m.attackVariant + 1) % 2
                             m.landedAttack = false
                             bossAttackCooldown = if (bossPhase2Triggered) 0.85f else 1.25f
+                        }
+                    } else if (!m.isBoss && currentDestinationIndex == 2 && HeroGameState.hp > 0) {
+                        // Regular Mob Zombie/Orc active AI: berjalan menghampiri hero dan menyerang (tidak static)
+                        val dxToHero = monsterHeroX - m.x
+                        val dyToHero = monsterHeroY - m.y
+                        val distToHero = sqrt(dxToHero * dxToHero + dyToHero * dyToHero)
+                        m.facingRight = dxToHero >= 0f
+
+                        if (distToHero > 95f) {
+                            m.state = MobState.WALKING
+                            val moveSpeed = 70f * dt
+                            m.x += (dxToHero / distToHero) * moveSpeed.coerceAtMost(distToHero)
+                            m.y += (dyToHero / distToHero) * moveSpeed.coerceAtMost(distToHero)
+                        } else {
+                            m.state = MobState.ATTACKING
+                            m.attackTimer = 0f
+                            m.landedAttack = false
                         }
                     }
                 }
@@ -1861,6 +1895,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawActiveSpriteVfx(shakeX, floatOffset)
         drawImpactParticles(floatOffset)
         drawMonsterLootPopups(floatOffset)
+        drawZoneAmbientParticles(if (isBossArena) 4 else 2)
         if (zoomProgress > 0.001f) {
             game.batch.transformMatrix = bossIdentityTransform
         } else {
@@ -2398,7 +2433,18 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             return
         }
 
-        // Hero Health Bar (Figma #239:28)
+        // Hero Health Bar (Figma #239:28) or 30-Second Respawn Banner
+        if (monsterHeroCombatState == HeroCombatState.DYING) {
+            val remainSec = (30.0f - heroRespawnTime).toInt().coerceAtLeast(1)
+            val boxW = 540f
+            val boxH = 125f
+            val boxX = x - boxW / 2f
+            val boxY = y - HERO_DRAW_SIZE - 95f
+            drawPanel(boxX, boxY, boxW, boxH, 0.14f, 0.05f, 0.05f, 0.92f, 0.88f, 0.22f, 0.20f, 1f, 12f)
+            drawCenteredText("HERO DIKALAHKAN!", x, boxY + 44f, 1.05f, 1f, 0.35f, 0.30f, 1f)
+            drawCenteredText("RESPAWN DALAM ${remainSec}s", x, boxY + 92f, 0.95f, 1f, 0.90f, 0.40f, 1f)
+            return
+        }
         val barW = 125f
         val barH = 18f
         val barBorder = 4f
@@ -2679,6 +2725,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             circleRegion,
             pixelFont
         )
+        drawZoneAmbientParticles(0)
     }
 
     fun drawMiningZoneTopHud() {
@@ -2695,6 +2742,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             circleRegion,
             pixelFont
         )
+        drawZoneAmbientParticles(3)
     }
 
     fun drawCrystalZoneTopHud() {
@@ -2740,6 +2788,163 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
             if (wisp.x > LAND_X + LAND_W + 160f || wisp.life >= wisp.maxLife) {
                 windWisps[i] = createRandomWisp(preWarm = false)
+            }
+        }
+    }
+
+    private class ZoneAmbientParticle(
+        var x: Float = 0f,
+        var y: Float = 0f,
+        var vx: Float = 0f,
+        var vy: Float = 0f,
+        var life: Float = 0f,
+        var maxLife: Float = 1f,
+        var r: Float = 1f,
+        var g: Float = 1f,
+        var b: Float = 1f,
+        var targetAlpha: Float = 0.8f,
+        var size: Float = 10f,
+        var zoneType: Int = 0 // 0: Mining, 2: Monster, 3: Crystal, 4: Golem Boss
+    )
+
+    private val zoneAmbientParticles = ArrayList<ZoneAmbientParticle>(48)
+
+    private fun updateZoneAmbientParticles(dt: Float) {
+        val targetZone = when {
+            currentDestinationIndex == 4 -> 4
+            currentDestinationIndex == 2 -> 2
+            currentDestinationIndex == 0 -> 0
+            currentDestinationIndex == 3 -> 3
+            else -> -1
+        }
+
+        // Spawn ambient particles for the active zone
+        if (targetZone != -1) {
+            val countForZone = zoneAmbientParticles.count { it.zoneType == targetZone && it.life > 0f }
+            if (countForZone < 32 && Math.random() < 0.35) {
+                val p = if (zoneAmbientParticles.size < 44) {
+                    val newP = ZoneAmbientParticle()
+                    zoneAmbientParticles.add(newP)
+                    newP
+                } else {
+                    zoneAmbientParticles.firstOrNull { it.life <= 0f }
+                }
+
+                if (p != null) {
+                    p.zoneType = targetZone
+                    when (targetZone) {
+                        0 -> {
+                            // Mining Zone: Floating earthy cavern dust & warm ore motes
+                            p.x = 220f + Math.random().toFloat() * 920f
+                            p.y = 650f + Math.random().toFloat() * 700f
+                            p.vx = -18f + Math.random().toFloat() * 36f
+                            p.vy = -22f - Math.random().toFloat() * 28f
+                            p.maxLife = 2.4f + Math.random().toFloat() * 2.2f
+                            p.life = p.maxLife
+                            if (Math.random() < 0.4) {
+                                // Ore glint
+                                p.r = 0.98f; p.g = 0.85f; p.b = 0.42f
+                                p.size = 8f + Math.random().toFloat() * 8f
+                                p.targetAlpha = 0.85f
+                            } else {
+                                // Cave dust
+                                p.r = 0.82f; p.g = 0.74f; p.b = 0.62f
+                                p.size = 6f + Math.random().toFloat() * 8f
+                                p.targetAlpha = 0.55f
+                            }
+                        }
+                        2 -> {
+                            // Monster Zone: Cursed purple-crimson miasma embers drifting up
+                            p.x = 260f + Math.random().toFloat() * 840f
+                            p.y = 800f + Math.random().toFloat() * 550f
+                            p.vx = -15f + Math.random().toFloat() * 30f
+                            p.vy = -35f - Math.random().toFloat() * 45f
+                            p.maxLife = 2.0f + Math.random().toFloat() * 1.8f
+                            p.life = p.maxLife
+                            if (Math.random() < 0.5) {
+                                // Miasma purple
+                                p.r = 0.75f; p.g = 0.25f; p.b = 0.95f
+                            } else {
+                                // Sinister crimson
+                                p.r = 0.92f; p.g = 0.20f; p.b = 0.28f
+                            }
+                            p.size = 10f + Math.random().toFloat() * 12f
+                            p.targetAlpha = 0.70f
+                        }
+                        3 -> {
+                            // Gold Cliff / Crystal Zone: Radiant gold shimmer & crystalline sparkles
+                            p.x = 200f + Math.random().toFloat() * 950f
+                            p.y = 500f + Math.random().toFloat() * 800f
+                            p.vx = 25f + Math.random().toFloat() * 55f
+                            p.vy = 20f + Math.random().toFloat() * 35f
+                            p.maxLife = 2.2f + Math.random().toFloat() * 2.0f
+                            p.life = p.maxLife
+                            if (Math.random() < 0.65) {
+                                // Pure gold shimmer
+                                p.r = 1.0f; p.g = 0.86f; p.b = 0.22f
+                            } else {
+                                // Prismatic crystal spark
+                                p.r = 0.65f; p.g = 0.92f; p.b = 1.0f
+                            }
+                            p.size = 7f + Math.random().toFloat() * 9f
+                            p.targetAlpha = 0.90f
+                        }
+                        4 -> {
+                            // Stone Golem Boss: Ancient mystical electric cyan & molten core runes
+                            val angle = Math.random().toFloat() * 6.283f
+                            val radius = 100f + Math.random().toFloat() * 320f
+                            p.x = 755f + kotlin.math.cos(angle) * radius
+                            p.y = 1095f + kotlin.math.sin(angle) * radius
+                            p.vx = -kotlin.math.sin(angle) * (30f + Math.random().toFloat() * 40f)
+                            p.vy = kotlin.math.cos(angle) * (30f + Math.random().toFloat() * 40f)
+                            p.maxLife = 1.8f + Math.random().toFloat() * 1.5f
+                            p.life = p.maxLife
+                            if (Math.random() < 0.6) {
+                                // Ancient blue rune
+                                p.r = 0.25f; p.g = 0.90f; p.b = 1.0f
+                            } else {
+                                // Molten magma spark
+                                p.r = 1.0f; p.g = 0.58f; p.b = 0.18f
+                            }
+                            p.size = 9f + Math.random().toFloat() * 12f
+                            p.targetAlpha = 0.85f
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update active particles
+        for (i in zoneAmbientParticles.indices.reversed()) {
+            val p = zoneAmbientParticles[i]
+            if (p.life > 0f) {
+                p.life -= dt
+                p.x += p.vx * dt
+                p.y += p.vy * dt
+                if (p.zoneType == 2) {
+                    p.x += kotlin.math.sin((p.maxLife - p.life) * 4.5f) * 22f * dt
+                }
+            }
+        }
+    }
+
+    private fun drawZoneAmbientParticles(zoneType: Int) {
+        val floatOffset = kotlin.math.sin(islandTime * 1.25f) * 7.5f
+        for (i in 0 until zoneAmbientParticles.size) {
+            val p = zoneAmbientParticles[i]
+            if (p.zoneType == zoneType && p.life > 0f) {
+                val progress = (p.life / p.maxLife).coerceIn(0f, 1f)
+                val alpha = kotlin.math.sin(progress * Math.PI.toFloat()) * p.targetAlpha
+                if (alpha > 0.02f) {
+                    fillCircle(p.r, p.g, p.b, alpha, p.x, p.y + floatOffset, p.size / 2f)
+                    if (zoneType == 3 && p.r > 0.9f) {
+                        // Diamond cross glint for crystal/gold sparkles
+                        val glintW = p.size * 1.6f
+                        val glintH = p.size * 0.35f
+                        fillRect(p.r, p.g, p.b, alpha * 0.8f, p.x - glintW / 2f, p.y + floatOffset - glintH / 2f, glintW, glintH)
+                        fillRect(p.r, p.g, p.b, alpha * 0.8f, p.x - glintH / 2f, p.y + floatOffset - glintW / 2f, glintH, glintW)
+                    }
+                }
             }
         }
     }
@@ -3105,9 +3310,31 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         game.batch.setColor(1f, 1f, 1f, 1f)
         goldCoinRegion?.let { drawReg(it, 752f, y + 20f, 92f, 92f) }
         drawPanel(862f, y + 18f, 286f, 96f, 0.110f, 0.094f, 0.086f, 1f, 0.153f, 0.129f, 0.125f, 1f, 6f)
-        drawCenteredText(HeroGameState.coins.toString(), 1005f, y + 66f, 1.20f, 1f, 1f, 1f, 1f)
+        drawCenteredText(HeroGameState.formatCoins(HeroGameState.coins), 1005f, y + 66f, 1.20f, 1f, 1f, 1f, 1f)
         drawPanel(1174f, y + 16f, 92f, 100f, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         drawCenteredText("+", 1220f, y + 66f, 1.35f, 1f, 0.96f, 0.84f, 1f)
+
+        // Floating Quest & Merchant pills stacked under coins
+        val qY = y + 146f
+        val ready = GameStory.manager.readyToClaim
+        val activeCh = GameStory.manager.activeChapter
+        val qLabel = when {
+            ready -> "KLAIM!"
+            activeCh != null -> "BAB ${activeCh.chapterNumber}"
+            else -> "QUEST"
+        }
+        val (qBgR, qBgG, qBgB) = if (ready) Triple(0.55f, 0.32f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
+        val (qBdR, qBdG, qBdB) = if (ready) Triple(1f, 0.84f, 0f) else Triple(0.55f, 0.40f, 0.22f)
+        drawPanel(730f, qY, 560f, 74f, qBgR, qBgG, qBgB, 0.94f, qBdR, qBdG, qBdB, 1f, 8f)
+        drawCenteredText(qLabel, 1010f, qY + 45f, 0.88f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.50f else 0.75f, 1f)
+
+        val mY = qY + 84f
+        val isMerchantUnlocked = GameStory.isMerchantUnlocked
+        val mLabel = if (isMerchantUnlocked) "TOKO" else "KUNCI"
+        val (mBgR, mBgG, mBgB) = if (isMerchantUnlocked) Triple(0.24f, 0.18f, 0.12f) else Triple(0.12f, 0.10f, 0.09f)
+        val (mBdR, mBdG, mBdB) = if (isMerchantUnlocked) Triple(0.85f, 0.65f, 0.25f) else Triple(0.35f, 0.30f, 0.28f)
+        drawPanel(730f, mY, 560f, 74f, mBgR, mBgG, mBgB, 0.94f, mBdR, mBdG, mBdB, 1f, 8f)
+        drawCenteredText(mLabel, 1010f, mY + 45f, 0.88f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
     }
 
     private fun drawCoinBadgePill() {
@@ -3308,15 +3535,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         // 6. Destination 5: "STONE GOLEM BOSS" (#101:504: y=2672, h=105)
         val row5Y = 2672f
         val golemUnlocked = HeroGameState.stoneGolemUnlocked
-        val golemCanUnlock = !golemUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= 500
+        val golemCanUnlock = !golemUnlocked && HeroGameState.level >= 20 && HeroGameState.coins >= HeroGameState.GOLEM_UNLOCK_COINS
         val golemButtonText = when {
             HeroGameState.level < 20 -> "LV.${HeroGameState.level}/20"
-            HeroGameState.coins < 500 -> "${HeroGameState.coins}/500G"
+            HeroGameState.coins < HeroGameState.GOLEM_UNLOCK_COINS -> "${HeroGameState.formatCoins(HeroGameState.coins)}/${HeroGameState.formatCoins(HeroGameState.GOLEM_UNLOCK_COINS)}G"
             else -> "UNLOCK"
         }
-        val golemProgress = ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / 500f).coerceIn(0f, 1f)) / 2f
+        val golemProgress = ((HeroGameState.level.toFloat() / 20f).coerceIn(0f, 1f) + (HeroGameState.coins.toFloat() / HeroGameState.GOLEM_UNLOCK_COINS.toFloat()).coerceIn(0f, 1f)) / 2f
         val golemReqText = if (!golemUnlocked) {
-            "Lv.${HeroGameState.level}/20  •  ${HeroGameState.coins}/500 Coins"
+            "Lv.${HeroGameState.level}/20  •  ${HeroGameState.formatCoins(HeroGameState.coins)}/${HeroGameState.formatCoins(HeroGameState.GOLEM_UNLOCK_COINS)} Coins"
         } else "Stone Golem Raid Challenge"
         fillRect(sepColorR, sepColorG, sepColorB, 0.55f, containerX + 12f, row5Y - 12f, containerW - 24f, 3f)
         drawFigmaDestinationRow(
@@ -3563,6 +3790,16 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
             return true
         }
+        if (uiX in 730f..1290f) {
+            if (rawY in 246f..320f) {
+                game.onOpenQuest?.invoke()
+                return true
+            } else if (rawY in 330f..404f) {
+                game.onOpenMerchant?.invoke()
+                return true
+            }
+        }
+
         val uiY = inputPanelY(rawY)
         if (uiX in 1160f..1310f && uiY in 1712f..1888f) {
             game.onToggleZonePanel?.invoke()
@@ -3677,16 +3914,16 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 if (HeroGameState.level < 20) {
                     showZoneNotification("Requires Lv.20! (${20 - HeroGameState.level} more levels needed)", false)
                     pickupSound?.play(0.45f)
-                } else if (HeroGameState.coins < 500) {
-                    showZoneNotification("Not enough coins! (${500 - HeroGameState.coins} more coins needed)", false)
+                } else if (HeroGameState.coins < HeroGameState.GOLEM_UNLOCK_COINS) {
+                    showZoneNotification("Not enough coins! (${HeroGameState.GOLEM_UNLOCK_COINS - HeroGameState.coins} more coins needed)", false)
                     pickupSound?.play(0.45f)
                 } else {
-                    HeroGameState.coins -= 500
+                    HeroGameState.coins -= HeroGameState.GOLEM_UNLOCK_COINS
                     HeroGameState.stoneGolemUnlocked = true
                     currentDestinationIndex = 4
                     zoneTransitionFlash = 1f
                     pickupSound?.play(1.0f)
-                    showZoneNotification("Stone Golem Boss Unlocked! (-500 Coins)", true)
+                    showZoneNotification("Stone Golem Boss Unlocked! (-${HeroGameState.GOLEM_UNLOCK_COINS} Coins)", true)
                 }
             }
             return true

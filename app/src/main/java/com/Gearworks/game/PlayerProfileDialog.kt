@@ -356,47 +356,65 @@ object PlayerProfileDialog {
             else -> "KAYU"
         }
 
-        val hasArmor = "armor" in aLower || "plate" in aLower || "iron" in aLower || "chestplate" in aLower || "chainmail" in aLower || "baju" in aLower
+        val hasArmor = ("armor" in aLower || "plate" in aLower || "iron" in aLower || "chestplate" in aLower || "chainmail" in aLower || "baju" in aLower || "batu" in aLower || "kayu" in aLower || "emas" in aLower) && !aLower.contains("tanpa") && !aLower.contains("kosong")
 
-        val candidateFolders = mutableListOf<String>()
+        val armorTier = when {
+            "gold" in aLower || "emas" in aLower -> "ARMOR_GOLD"
+            "iron" in aLower || "besi" in aLower || "steel" in aLower -> "ARMOR_IRON"
+            "stone" in aLower || "batu" in aLower -> "ARMOR_STONE"
+            "wood" in aLower || "kayu" in aLower -> "ARMOR_WOOD"
+            hasArmor -> "ARMOR_WOOD"
+            else -> null
+        }
+
+        val baseFolders = mutableListOf<String>()
 
         when (role) {
             "PICKAXE" -> {
                 if (hasArmor) {
-                    candidateFolders.add("VERSI ANIMASI PICKAXE $tier + ARMOR KAYU")
-                    candidateFolders.add("VERSI ANIMASI PICKAXE BESI + ARMOR KAYU")
-                    candidateFolders.add("VERSI ANIMASI PICKAXE KAYU + ARMOR KAYU")
+                    baseFolders.add("VERSI ANIMASI PICKAXE $tier + ARMOR KAYU")
+                    baseFolders.add("VERSI ANIMASI PICKAXE BESI + ARMOR KAYU")
+                    baseFolders.add("VERSI ANIMASI PICKAXE KAYU + ARMOR KAYU")
                 } else {
-                    candidateFolders.add("VERSI ANIMASI PICKAXE $tier")
-                    candidateFolders.add("VERSI ANIMASI PICKAXE BESI")
-                    candidateFolders.add("VERSI ANIMASI PICKAXE KAYU")
+                    baseFolders.add("VERSI ANIMASI PICKAXE $tier")
+                    baseFolders.add("VERSI ANIMASI PICKAXE BESI")
+                    baseFolders.add("VERSI ANIMASI PICKAXE KAYU")
                 }
             }
             "AXE" -> {
                 if (hasArmor) {
-                    candidateFolders.add("VERSI ANIMASI AXE $tier + ARMOR KAYU")
-                    candidateFolders.add("VERSI ANIMASI KAPAK $tier + ARMOR KAYU")
-                    candidateFolders.add("VERSI ANIMASI AXE KAYU + ARMOR KAYU")
+                    baseFolders.add("VERSI ANIMASI AXE $tier + ARMOR KAYU")
+                    baseFolders.add("VERSI ANIMASI KAPAK $tier + ARMOR KAYU")
+                    baseFolders.add("VERSI ANIMASI AXE KAYU + ARMOR KAYU")
                 } else {
-                    candidateFolders.add("VERSI ANIMASI KAPAK $tier")
-                    candidateFolders.add("VERSI ANIMASI KAPAK KAYU")
+                    baseFolders.add("VERSI ANIMASI KAPAK $tier")
+                    baseFolders.add("VERSI ANIMASI KAPAK KAYU")
                 }
             }
             else -> {
                 if (hasArmor) {
-                    candidateFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG $tier")
-                    candidateFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG BESI")
-                    candidateFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG KAYU")
+                    baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG $tier")
+                    baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG BESI")
+                    baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG KAYU")
                 } else {
-                    candidateFolders.add("VERSI ANIMASI PEDANG $tier")
-                    candidateFolders.add("VERSI ANIMASI PEDANG BESI")
-                    candidateFolders.add("VERSI ANIMASI PEDANG KAYU")
+                    baseFolders.add("VERSI ANIMASI PEDANG $tier")
+                    baseFolders.add("VERSI ANIMASI PEDANG BESI")
+                    baseFolders.add("VERSI ANIMASI PEDANG KAYU")
                 }
             }
         }
 
-        candidateFolders.add("VERSI ARMOR KAYU")
-        candidateFolders.add("VERSI KOSONGAN")
+        baseFolders.add("VERSI ARMOR KAYU")
+        baseFolders.add("VERSI KOSONGAN")
+
+        val candidateFolders = mutableListOf<String>()
+        if (armorTier != null) {
+            // Prioritaskan folder armor tier spesifik (ARMOR_STONE, ARMOR_IRON, dsb.)
+            for (f in baseFolders) {
+                candidateFolders.add("EQUIPPED/$armorTier/$f")
+            }
+        }
+        candidateFolders.addAll(baseFolders)
 
         val frames = mutableListOf<Bitmap>()
         for (folder in candidateFolders) {

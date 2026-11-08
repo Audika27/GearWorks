@@ -31,7 +31,8 @@ data class FigmaMiningOre(
     var hp: Float = if (type == OreType.IRON) 220f else 100f,
     var isDepleted: Boolean = false,
     var respawnTimer: Float = 0f,
-    var shakeTimer: Float = 0f
+    var shakeTimer: Float = 0f,
+    var spawnAnimTimer: Float = 0f
 )
 
 enum class HeroMiningState {
@@ -258,33 +259,24 @@ class MiningZoneManager(private val game: GearWorksGame) {
             if (node.shakeTimer > 0f) {
                 node.shakeTimer = max(0f, node.shakeTimer - dt)
             }
+            if (node.spawnAnimTimer > 0f) {
+                node.spawnAnimTimer = max(0f, node.spawnAnimTimer - dt)
+            }
             if (node.isDepleted) {
                 node.respawnTimer -= dt
                 if (node.respawnTimer <= 0f) {
                     node.isDepleted = false
                     node.hp = node.maxHp
+                    node.spawnAnimTimer = 0.5f
                 }
             }
         }
 
         if (game.teleportRunning) return
-        // 2. Hero Target Selection & Movement
+        // 2. Hero Target Selection & Movement (Random node choice so rock mining is organic & varied)
         if (currentTargetNode == null || currentTargetNode!!.isDepleted) {
-            // Find nearest available ore node
-            var bestDist = Float.MAX_VALUE
-            var bestNode: FigmaMiningOre? = null
-            for (node in oreNodes) {
-                if (!node.isDepleted) {
-                    val dx = node.relX - heroRelX
-                    val dy = node.relY - heroRelY
-                    val dist = sqrt(dx * dx + dy * dy)
-                    if (dist < bestDist) {
-                        bestDist = dist
-                        bestNode = node
-                    }
-                }
-            }
-            currentTargetNode = bestNode
+            val available = oreNodes.filter { !it.isDepleted }
+            currentTargetNode = if (available.isNotEmpty()) available.random() else null
         }
 
         val target = currentTargetNode
@@ -336,8 +328,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
                     // Check if depleted
                     if (target.hp <= 0f) {
                         target.isDepleted = true
-                        // Longer respawn timers: Iron takes 8.5s, Stone takes 6.5s
-                        target.respawnTimer = if (target.type == OreType.IRON) 8.5f else 6.5f
+                        // Randomized longer respawns: Iron 14s-24s, Stone 10s-18s
+                        target.respawnTimer = if (target.type == OreType.IRON) (14f + Math.random().toFloat() * 10f) else (10f + Math.random().toFloat() * 8f)
                         currentTargetNode = null
 
                         // Play ore break / mineral shatter sound
@@ -494,7 +486,8 @@ class MiningZoneManager(private val game: GearWorksGame) {
             val glX = oreX + shakeX
             val glY = DESIGN_HEIGHT - (oreY + node.h)
             batch.setColor(1f, 1f, 1f, 1f)
-            batch.draw(reg, glX, glY, node.w, node.h)
+            val scale = if (node.spawnAnimTimer > 0f) (1f - (node.spawnAnimTimer / 0.5f) * 0.45f) else 1f
+            batch.draw(reg, glX, glY, node.w * 0.5f, node.h * 0.5f, node.w, node.h, scale, scale, 0f)
 
             // Health / Progress bar if damaged OR targeted (matches Forest tree HP bar)
             val isTargeted = (currentTargetNode == node && heroState == HeroMiningState.MINING)
@@ -736,7 +729,7 @@ class MiningZoneManager(private val game: GearWorksGame) {
 
         font.color = Color.WHITE
         font.data.setScale(1.20f)
-        val coinStr = HeroGameState.coins.toString()
+        val coinStr = HeroGameState.formatCoins(HeroGameState.coins)
         glyphLayout.setText(font, coinStr)
         val glCoinsY = DESIGN_HEIGHT - (boxY + boxH / 2f - glyphLayout.height / 2f)
         font.draw(batch, coinStr, boxX + (boxW - glyphLayout.width) / 2f, glCoinsY)
