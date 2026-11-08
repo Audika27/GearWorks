@@ -105,6 +105,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | BOSS-03 | Animasi Sprite Multi-Frame Stone Golem (`stone_golem_spritesheet.png`), Perbaikan Stun-Lock Boss & Tata Letak Prop Arena Tanpa Tumpang Tindih | Gemini | Selesai | `ZoneGdxScreen.kt`, `stone_golem_spritesheet.png` | `[gemini] Animate Stone Golem multi-frame spritesheet and fix Boss Arena prop overlap` | Spritesheet artikulasi 5-baris (Idle 6f, Walk 8f, Attack Slam 8f, Hurt 4f, Death 6f); perbaiki bug stun-lock boss; rapikan posisi Portal di puncak utara pulau tanpa tumpang tindih |
 | BOSS-04 | Sinematik Awakening Stone Golem Opsi A (Clean Layer -> Zoom Altar -> Bangkit dari Altar -> Roar -> Zoom Out -> Hero Charge) & Spritesheet Golem Pixel Art Asli (Kronovi 67-frame) via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `mecha_stone_golem_sheet.png`, `sfx_boss_stone_awaken_rumble.wav`, `sfx_boss_awaken_shake.ogg` | `[gemini] Implement Boss Awakening cinematic zoom sequence with hand-drawn Golem spritesheet` | Hapus sprite rig prosedural; pakai spritesheet hand-drawn Kronovi 1000x1000 (14f Awaken Rise, 10f Stomp/Roar, 7f Heavy Smash, 8f Walk, 14f Death Crumble); sinematik Opsi A 2.35s dengan letterbox, kamera zoom 1.48x ke Altar Rune, dan pengisian Mega Boss HP Bar |
 | BOSS-05 | Efek Boss Defeat / Finisher ala Guardian Tales (BGM Cut + Clean Layer + Zoom-In 1.52x + 11 Rapid Chain Explosions + Core Light Detonation + White Flash + 14f Crumble + Coin Fountain + Gate Unseal) & Penggantian Penuh VFX/OST/SFX dengan Open-Source Murni via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/fx_gt_*.png`, `assets/game/object/AUDIO/**` | `[gemini] Add Guardian Tales-style Boss Defeat finisher sequence with open-source VFX and OST` | 9 spritesheet hand-drawn baru dari Super Pixel Effects Gigapack & OpenGameArt; OST 16-bit Boss Battle Loop, SFX Chain Explosions ber-pitch naik, Final Core Explosion, dan RPG Victory Fanfare asli; 0% aset AI/prosedural |
+| ACCOUNT-SAVE-01 | Akun = Save (wajib login, auto cloud save, hapus tombol Cloud manual) | Gemini | Selesai | `CloudSaveSync.kt`, `CloudSaveSyncTest.kt`, `GameActivity.kt`, `LocalGameStore.kt`, `HeroScreenView.kt`, `StartupRouter.kt`, `AuthFlowTest.kt`, `LoginScreen.kt`, `MainActivity.kt` | `[gemini] Implement ACCOUNT-SAVE-01 mandatory login, auto cloud save sync, and account dialog` | Wajib login & online; guest dihapus; auto-save setiap 30 detik & onPause; dialog AKUN menggantikan CLOUD; revision conflict protection |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -129,6 +130,20 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-08 — ACCOUNT-SAVE-01 — Gemini → user / OpenCode
+- **Task:** Implementasi **ACCOUNT-SAVE-01 — Akun = Save (wajib login, auto cloud save, hapus tombol Cloud manual)**.
+- **Status:** Selesai; unit test 100% lulus (termasuk 11 test di `CloudSaveSyncTest` dan `AuthFlowTest`), `clean test assembleDebug` lulus.
+- **Perubahan Utama:**
+  1. `CloudSaveSync.kt`: Implementasi sync cloud Supabase otomatis. Memuat save akun saat masuk game (resolve revision/local create), auto-save interval 30 detik saat kotor (dirty), flush saat `onPause`, proteksi 409 conflict, penanganan 401 token refresh.
+  2. `CloudSaveSyncTest.kt`: Unit test lengkap mencakup seluruh skenario (resolve load, up-to-date, create revision 1, no-session, network failure, 30s interval, immediate flush, offline retry, 409 conflict, 401 refresh, 401 refresh failure).
+  3. `LocalGameStore.kt`: Menambahkan `lastCloudRevision: Long` dengan SharedPreferences `cloud_revision` tanpa merusak schema snapshot v3.
+  4. `StartupRouter.kt` & `AuthFlowTest.kt`: `loginRequired = !hasSession`. Guest mode dihilangkan dari jalur masuk.
+  5. `LoginScreen.kt` & `MainActivity.kt`: Menghapus tombol dan alur "MAIN SEBAGAI GUEST", mengupdate deskripsi teks info akun & kewajiban online.
+  6. `GameActivity.kt`: Wiring `CloudSaveSync`, blocking resolve dialog "Menyinkronkan save akun...", auto-sync di `afkTick` dan `onPause`, serta dialog AKUN (email, status sync, tombol keluar).
+  7. `HeroScreenView.kt`: Mengganti tombol header `CLOUD` menjadi `AKUN`.
+  8. `AGENTS.md`: Update rule save cloud otomatis terikat akun & game online wajib.
+- **Commit:** `[gemini] Implement ACCOUNT-SAVE-01 mandatory login, auto cloud save sync, and account dialog`
 
 ### Handoff — 2026-11-07 — BOSS-05 — Gemini → user / OpenCode
 - **Task:** Implementasi **Efek Boss Defeat / Finisher ala Guardian Tales (`3.10s`)** pada Stone Golem serta kurasi & penggantian penuh seluruh aset VFX, SFX, dan OST Boss menggunakan aset **100% open-source hand-drawn & human-composed** via `camofox-browser` dan `C:\Users\thisi\OneDrive\Documents\ASSET_GAME`.

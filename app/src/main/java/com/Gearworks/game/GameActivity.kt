@@ -31,6 +31,8 @@ class GameActivity : AndroidApplication() {
     private val cloudApi = SupabaseCloud()
     private val cloudExecutor = Executors.newSingleThreadExecutor()
     private var cloudSession: SupabaseCloud.Session? = null
+    private lateinit var cloudSaveSync: CloudSaveSync
+    private var cloudResolveDialog: AlertDialog? = null
     @Volatile private var sessionRefreshInFlight = false
     private var cloudRestorePending = false
     private val afkTick = object : Runnable {
@@ -44,6 +46,9 @@ class GameActivity : AndroidApplication() {
             localStore.visibleZone = game.activeZone
             checkpointTicks++
             if (checkpointTicks % 5 == 0) saveProgress()
+            if (::cloudSaveSync.isInitialized) {
+                cloudSaveSync.tick()
+            }
             factoryScreenView.invalidate()
             afkHandler.postDelayed(this, 1000L)
         }
@@ -63,9 +68,40 @@ class GameActivity : AndroidApplication() {
         }
         localStore = LocalGameStore(this)
         authStore = AuthSessionStore(this)
-        cloudSession = authStore.load()
+        val session = authStore.load()
+        if (session == null) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            finish()
+            return
+        }
+        cloudSession = session
         HeroGameState.playerName = authStore.savedPlayerName()
         refreshCloudSessionIfNeeded()
+        cloudSaveSync = CloudSaveSync(
+            api = SupabaseCloudSaveApi(cloudApi),
+            sessionProvider = { authStore.load() },
+            snapshotProvider = { localStore.exportCloudSnapshot() },
+            localRevisionProvider = { localStore.lastCloudRevision },
+            saveLocalRevision = { localStore.lastCloudRevision = it },
+            onSessionChanged = { updatedSession ->
+                cloudSession = updatedSession
+                if (updatedSession != null) {
+                    authStore.save(updatedSession)
+                } else {
+                    authStore.clearSession()
+                }
+            },
+            onStateChanged = { state ->
+                runOnUiThread {
+                    if (state is CloudSyncState.AuthRequired && !isFinishing && !isDestroyed) {
+                        Toast.makeText(this, "Sesi akun berakhir. Silakan masuk lagi.", Toast.LENGTH_LONG).show()
+                        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                        finish()
+                    }
+                }
+            },
+            executor = cloudExecutor
+        )
         afkLedger = localStore.restore(System.currentTimeMillis())
         GameStory.manager.worldStateProvider = {
             StoryWorldState(
@@ -135,7 +171,7 @@ class GameActivity : AndroidApplication() {
         }
         factoryScreenView.onNavigateHero = { showHero() }
         factoryScreenView.onNavigateZone = { goPage(true) }
-        heroScreenView.onCloudAccount = { openCloudAccount() }
+        heroScreenView.onCloudAccount = { openAccountDialog() }
         heroScreenView.onNavigateHome = { goPage(false) }
         heroScreenView.onNavigateZone = { goPage(true) }
         heroScreenView.onOpenLeaderboard = { LeaderboardDialog.show(this) }
@@ -156,6 +192,7 @@ class GameActivity : AndroidApplication() {
             addView(transitionShield, FrameLayout.LayoutParams(-1, -1))
             addView(startupVeil, FrameLayout.LayoutParams(-1, -1))
         })
+        startResolveCloudSave()
     }
 
     private fun lockNavigation() {
@@ -334,135 +371,103 @@ class GameActivity : AndroidApplication() {
         localStore.storyState = GameStory.manager.snapshot
         localStore.merchantState = GameMerchant.manager.snapshot
         localStore.save(afkLedger, durable)
-    }
-
-    private fun cloudError(error: Throwable): String = when {
-        error is SupabaseCloud.CloudException && error.status == 401 -> "Sesi habis atau email/password salah. Silakan masuk lagi."
-        error is SupabaseCloud.CloudException && (error.status == 409 || error.message?.contains("Save conflict") == true) ->
-            "Save berubah di perangkat lain. Buka Cloud Save lagi untuk memilih versi terbaru."
-        error is java.io.IOException -> "Tidak bisa terhubung. Periksa internet dan coba lagi."
-        else -> error.message?.take(180) ?: "Terjadi kesalahan. Coba lagi."
-    }
-
-    private fun <T> cloudTask(work: () -> T, done: (T) -> Unit) {
-        val loading = AlertDialog.Builder(this).setMessage("Menghubungkan ke Cloud Save...").setCancelable(false).create()
-        loading.show()
-        cloudExecutor.execute {
-            val result = runCatching(work)
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) {
-                    loading.dismiss()
-                    result.onSuccess(done).onFailure { error ->
-                        if (error is SupabaseCloud.CloudException && error.status == 401) {
-                            cloudSession = null
-                            authStore.clearSession()
-                        }
-                        AlertDialog.Builder(this).setTitle("Cloud Save").setMessage(cloudError(error)).setPositiveButton("OK", null).show()
-                    }
-                }
-            }
+        if (::cloudSaveSync.isInitialized) {
+            cloudSaveSync.markDirty()
         }
     }
 
-    private fun openCloudAccount() {
-        val session = cloudSession
-        if (session != null) { showCloudOptions(session); return }
-        if (localStore.hasRestoreBackup()) {
-            AlertDialog.Builder(this).setTitle("Cloud Save")
-                .setItems(arrayOf("Masuk atau daftar", "Pulihkan cadangan perangkat")) { _, which ->
-                    if (which == 0) showCloudLogin() else confirmLocalRecovery()
-                }.setNegativeButton("Tutup", null).show()
-        } else showCloudLogin()
-    }
-
-    private fun showCloudLogin() {
-        val padding = (20 * resources.displayMetrics.density).toInt()
-        val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(padding, padding, padding, 0) }
-        val email = EditText(this).apply { hint = "Email"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
-        val password = EditText(this).apply { hint = "Password"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
-        fields.addView(email); fields.addView(password)
-        val dialog = AlertDialog.Builder(this).setTitle("Akun GearWorks").setMessage("Masuk atau daftar untuk menyimpan progres ke cloud.")
-            .setView(fields).setNegativeButton("Batal", null).setPositiveButton("Masuk", null).setNeutralButton("Daftar", null).create()
-        dialog.setOnShowListener {
-            fun authenticate(register: Boolean) {
-                val address = email.text.toString().trim(); val pass = password.text.toString()
-                if (address.isBlank() || pass.isBlank()) { Toast.makeText(this, "Isi email dan password dulu", Toast.LENGTH_SHORT).show(); return }
-                dialog.dismiss()
-                if (register) cloudTask({ cloudApi.signUp(address, pass) }) { result ->
-                    val signedIn = result.session
-                    if (signedIn != null) {
-                        cloudSession = signedIn
-                        authStore.save(signedIn)
-                        showCloudOptions(signedIn)
-                    } else {
-                        AlertDialog.Builder(this).setTitle("Akun GearWorks")
-                            .setMessage("Periksa email untuk verifikasi, lalu masuk.")
-                            .setPositiveButton("OK", null).show()
-                    }
-                } else cloudTask({ cloudApi.signIn(address, pass) }) { signedIn ->
-                    cloudSession = signedIn
-                    authStore.save(signedIn)
-                    showCloudOptions(signedIn)
-                }
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { authenticate(false) }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { authenticate(true) }
-        }
+    private fun startResolveCloudSave() {
+        if (cloudRestorePending) return
+        val dialog = AlertDialog.Builder(this)
+            .setMessage("Menyinkronkan save akun...")
+            .setCancelable(false)
+            .create()
         dialog.show()
-    }
+        cloudResolveDialog = dialog
 
-    private fun showCloudOptions(session: SupabaseCloud.Session) {
-        cloudTask({ cloudApi.read(session) }) { backup ->
-            val actions = buildList {
-                add("Simpan progres ke cloud")
-                if (backup != null) add("Ambil progres dari cloud")
-                if (localStore.hasRestoreBackup()) add("Pulihkan cadangan perangkat")
-                add("Keluar akun")
-            }.toTypedArray()
-            val status = if (backup == null) "Belum ada save di cloud." else "Ada save di cloud (versi ${backup.revision})."
-            AlertDialog.Builder(this).setTitle("Cloud Save � $status").setItems(actions) { _, which ->
-                when (actions[which]) {
-                    "Simpan progres ke cloud" -> {
-                        val note = if (backup == null) "Simpan progres perangkat ini ke akun?" else "Save cloud versi ${backup.revision} akan diganti dengan progres perangkat ini. Lanjut?"
-                        AlertDialog.Builder(this).setTitle("Simpan ke cloud").setMessage(note).setNegativeButton("Batal", null)
-                            .setPositiveButton("Simpan") { _, _ ->
-                                saveProgress(durable = true)
-                                val snapshot = JSONObject(localStore.exportCloudSnapshot())
-                                cloudTask({ cloudApi.write(session, snapshot, backup?.revision ?: 0L) }) {
-                                    Toast.makeText(this, "Progres tersimpan di cloud", Toast.LENGTH_LONG).show()
-                                }
-                            }.show()
-                    }
-                    "Ambil progres dari cloud" -> if (backup != null) {
-                        AlertDialog.Builder(this).setTitle("Ambil dari cloud")
-                            .setMessage("Progres perangkat ini akan diganti dengan save cloud versi ${backup.revision}. Salinan lokal sebelumnya disimpan. Lanjut?")
-                            .setNegativeButton("Batal", null).setPositiveButton("Ambil") { _, _ ->
-                                cloudTask({
-                                    val latest = cloudApi.read(session) ?: error("Save cloud sudah tidak ada")
-                                    check(latest.revision == backup.revision) { "Save berubah di perangkat lain. Buka Cloud Save lagi." }
-                                    val raw = latest.snapshot.toString(); localStore.validateCloudSnapshot(raw); raw
-                                }) { raw ->
-                                    restartWithRestoredSave { localStore.importCloudSnapshot(raw) }
-                                }
-                            }.show()
-                    }
-                    "Pulihkan cadangan perangkat" -> confirmLocalRecovery()
-                    else -> {
-                        cloudSession = null
-                        authStore.signOut()
-                        Toast.makeText(this, "Keluar dari akun", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }.setNegativeButton("Tutup", null).show()
+        cloudExecutor.execute {
+            val result = cloudSaveSync.resolve()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                dialog.dismiss()
+                cloudResolveDialog = null
+                handleResolveResult(result)
+            }
         }
     }
 
-    private fun confirmLocalRecovery() {
-        AlertDialog.Builder(this).setTitle("Pulihkan cadangan perangkat")
-            .setMessage("Gunakan progres perangkat sebelum pemulihan terakhir? Progres saat ini akan disimpan sebagai cadangan.")
-            .setNegativeButton("Batal", null).setPositiveButton("Pulihkan") { _, _ ->
-                restartWithRestoredSave { localStore.restorePreviousLocalBackup() }
-            }.show()
+    private fun handleResolveResult(result: CloudResolveResult) {
+        when (result) {
+            is CloudResolveResult.Load -> {
+                localStore.importCloudSnapshot(result.raw)
+                localStore.lastCloudRevision = result.revision
+                restartWithRestoredSave { }
+            }
+            is CloudResolveResult.UpToDate, is CloudResolveResult.Created -> {
+                saveProgress()
+            }
+            is CloudResolveResult.NoSession -> {
+                authStore.signOut()
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                finish()
+            }
+            is CloudResolveResult.Failed -> {
+                if (cloudSaveSync.currentState == CloudSyncState.AuthRequired) {
+                    Toast.makeText(this, "Sesi akun tidak valid. Silakan masuk lagi.", Toast.LENGTH_LONG).show()
+                    authStore.signOut()
+                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    finish()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Sinkronisasi Akun")
+                        .setMessage("Butuh internet untuk memuat save akun.")
+                        .setCancelable(false)
+                        .setPositiveButton("Coba lagi") { _, _ ->
+                            startResolveCloudSave()
+                        }
+                        .setNegativeButton("Keluar") { _, _ ->
+                            finishAffinity()
+                        }
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun openAccountDialog() {
+        val email = authStore.savedEmail() ?: "Pemain"
+        val statusText = when (cloudSaveSync.currentState) {
+            is CloudSyncState.Synced -> "Tersimpan"
+            is CloudSyncState.Syncing -> "Menyimpan"
+            is CloudSyncState.Offline -> "Offline"
+            is CloudSyncState.Conflict -> "Konflik"
+            is CloudSyncState.AuthRequired -> "Sesi Habis"
+            is CloudSyncState.Idle -> "Tersimpan"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Akun GearWorks")
+            .setMessage("Email: $email\nStatus: $statusText")
+            .setPositiveButton("Tutup", null)
+            .setNegativeButton("Keluar akun") { _, _ ->
+                confirmSignOut()
+            }
+            .show()
+    }
+
+    private fun confirmSignOut() {
+        AlertDialog.Builder(this)
+            .setTitle("Keluar akun")
+            .setMessage("Apakah kamu yakin ingin keluar dari akun ini? Kamu akan kembali ke layar login.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Keluar") { _, _ ->
+                cloudSaveSync.cloudReady = false
+                authStore.signOut()
+                Toast.makeText(this, "Keluar dari akun", Toast.LENGTH_SHORT).show()
+                val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                finish()
+            }
+            .show()
     }
 
     private fun restartWithRestoredSave(restore: () -> Unit) {
@@ -470,13 +475,13 @@ class GameActivity : AndroidApplication() {
             cloudRestorePending = true
             afkHandler.removeCallbacks(afkTick)
             restore()
-            Toast.makeText(this, "Save dimuat. Game dibuka ulang.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Save akun dimuat. Game dibuka ulang.", Toast.LENGTH_LONG).show()
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             finish()
         } catch (error: Exception) {
             cloudRestorePending = false
             afkHandler.postDelayed(afkTick, 1000L)
-            AlertDialog.Builder(this).setTitle("Cloud Save").setMessage(cloudError(error)).setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setTitle("Sinkronisasi Akun").setMessage(error.message ?: "Gagal memuat save").setPositiveButton("OK", null).show()
         }
     }
 
@@ -530,10 +535,14 @@ class GameActivity : AndroidApplication() {
             localStore.visibleZone = game.activeZone
             saveProgress(durable = true)
         }
+        if (::cloudSaveSync.isInitialized) {
+            cloudSaveSync.flush()
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
+        cloudResolveDialog?.dismiss()
         OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
         cloudExecutor.shutdownNow()

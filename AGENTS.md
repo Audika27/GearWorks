@@ -182,7 +182,7 @@ Format handoff:
   - naikkan versi save,
   - tambah migration/validasi,
   - tambah unit test.
-- Game harus tetap bisa dimainkan offline. Cloud hanya backup opsional.
+- Game wajib online + login; save terikat akun dan auto-sync.
 - Jangan menaruh secret (service-role key, database password) di repo.
 - Jangan mengubah teks/UI string di luar task visual yang disepakati.
 

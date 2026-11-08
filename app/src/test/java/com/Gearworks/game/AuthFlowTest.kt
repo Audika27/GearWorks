@@ -23,8 +23,8 @@ class AuthFlowTest {
     }
 
     @Test
-    fun guestModeSkipsLogin() {
-        assertFalse(StartupRouter.loginRequired(hasSession = false, guestMode = true))
+    fun guestModeStillRequiresLogin() {
+        assertTrue(StartupRouter.loginRequired(hasSession = false, guestMode = true))
     }
 
     @Test

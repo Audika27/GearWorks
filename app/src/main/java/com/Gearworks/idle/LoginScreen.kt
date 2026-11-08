@@ -133,7 +133,7 @@ private data class LoginEmberParticle(
 @Composable
 fun LoginScreen(
     onSignedIn: (SupabaseCloud.Session) -> Unit,
-    onContinueAsGuest: () -> Unit,
+    onContinueAsGuest: () -> Unit = {},
     embedded: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -309,7 +309,7 @@ fun LoginScreen(
             Spacer(Modifier.height(if (embedded) 6.dp else 8.dp))
 
             Text(
-                text = "Masuk untuk menyinkronkan progres ke cloud,\natau langsung main sebagai Guest.",
+                text = "Masuk atau daftar untuk memainkan GearWorks.\nGame ini membutuhkan koneksi internet.",
                 color = MutedParchment,
                 fontFamily = LoginBodyFont,
                 fontSize = if (embedded) 12.sp else 13.sp,
@@ -581,84 +581,20 @@ fun LoginScreen(
                             letterSpacing = 0.5.sp
                         )
                     }
-
-                    // PEMBATAS ORNAMEN RETRO
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(1.dp)
-                                .background(PanelBorderOuter)
-                        )
-                        Text(
-                            text = "  ATAU  ",
-                            color = DarkParchment,
-                            fontFamily = LoginBodyBoldFont,
-                            fontSize = 10.sp
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(1.dp)
-                                .background(PanelBorderOuter)
-                        )
-                    }
-
-                    // TOMBOL MAIN SEBAGAI GUEST
-                    Button(
-                        onClick = {
-                                if (!com.Gearworks.game.NetworkUtils.isOnline(context)) {
-                                    message = "⚠️ Tidak ada koneksi internet. GearWorks adalah game online."
-                                    messageIsError = true
-                                } else {
-                                    onContinueAsGuest()
-                                }
-                            },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (embedded) 40.dp else 44.dp),
-                        enabled = !busy,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF22160F),
-                            contentColor = Parchment,
-                            disabledContainerColor = Color(0xFF18100B),
-                            disabledContentColor = DarkParchment
-                        ),
-                        border = BorderStroke(1.dp, Color(0xFF4A301D))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.sword),
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "MAIN SEBAGAI GUEST",
-                                fontFamily = LoginBodyBoldFont,
-                                fontSize = 12.sp,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-                    }
                 }
             }
 
             Spacer(Modifier.height(if (embedded) 10.dp else 14.dp))
 
-            // Catatan info status Guest di bawah form
+            // Catatan info status Akun di bawah form
             Text(
-                text = "Progres guest tetap tersimpan aman di perangkat ini.",
+                text = "Masuk atau daftar untuk memainkan GearWorks. Game ini membutuhkan koneksi internet.",
                 color = DarkParchment,
                 fontFamily = LoginBodyFont,
                 fontSize = 11.sp,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             if (!embedded) {

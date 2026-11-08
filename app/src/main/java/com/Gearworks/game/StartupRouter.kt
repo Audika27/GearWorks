@@ -16,6 +16,6 @@ enum class AppStartupScreen {
 object StartupRouter {
     fun afterSplash(): AppStartupScreen = AppStartupScreen.LOADING
 
-    fun loginRequired(hasSession: Boolean, guestMode: Boolean): Boolean =
-        !hasSession && !guestMode
+    fun loginRequired(hasSession: Boolean, guestMode: Boolean = false): Boolean =
+        !hasSession
 }

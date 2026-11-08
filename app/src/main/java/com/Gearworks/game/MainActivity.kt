@@ -62,8 +62,7 @@ class MainActivity : AppCompatActivity() {
                             LoadingScreen(
                                 onFinished = { launchLibGdxGame() },
                                 loginRequired = loginRequired,
-                                onSignedIn = { session -> authStore.save(session) },
-                                onContinueAsGuest = { authStore.setGuestMode(true) }
+                                onSignedIn = { session -> authStore.save(session) }
                             )
                         }
                     }

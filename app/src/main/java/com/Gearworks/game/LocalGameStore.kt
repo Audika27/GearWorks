@@ -163,6 +163,12 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         }
     }
 
+    var lastCloudRevision: Long
+        get() = preferences.getLong("cloud_revision", 0L)
+        set(value) {
+            preferences.edit().putLong("cloud_revision", value).apply()
+        }
+
     fun exportCloudSnapshot(): String = preferences.getString("snapshot", null) ?: error("Belum ada save lokal")
 
     fun hasRestoreBackup(): Boolean = preferences.contains("before_cloud_restore")

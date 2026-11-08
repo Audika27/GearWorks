@@ -572,7 +572,7 @@ class HeroScreenView @JvmOverloads constructor(
         // Title "HERO"
         drawText(canvas, "HERO", 220f, 275f, 96f, Color.WHITE)
 
-        // Header Action Buttons: 1. RANK, 2. QUEST, 3. TOKO, 4. CHAT, 5. CLOUD
+        // Header Action Buttons: 1. RANK, 2. QUEST, 3. TOKO, 4. CHAT, 5. AKUN
         val bW = 228f
         val bH = 92f
         val bY = 350f
@@ -627,10 +627,10 @@ class HeroScreenView @JvmOverloads constructor(
             onOpenChat?.invoke() ?: GlobalChatDialog.show(context, cloudSessionProvider?.invoke())
         })
 
-        // 5. CLOUD
+        // 5. AKUN
         val b5X = b4X + bW + gap
         drawPanel(canvas, b5X, bY, bW, bH, Color.rgb(78, 54, 41), Color.rgb(154, 115, 65), 8f)
-        drawCenteredText(canvas, "\u2601\ufe0f CLOUD", b5X + bW / 2f, 410f, 28f, Color.WHITE)
+        drawCenteredText(canvas, "\uD83D\uDC64 AKUN", b5X + bW / 2f, 410f, 28f, Color.WHITE)
         touchRegions.add(TouchTarget(RectF(b5X, bY, b5X + bW, bY + bH)) { onCloudAccount?.invoke() })
 
         // Coin container (Matching Forest and Zone screen layout & style)
