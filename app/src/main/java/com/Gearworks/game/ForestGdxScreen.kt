@@ -235,6 +235,7 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
         camera.setToOrtho(false, DESIGN_WIDTH, DESIGN_HEIGHT)
         interfaceCamera.setToOrtho(false, DESIGN_WIDTH, DESIGN_HEIGHT)
         Gdx.input.inputProcessor = null
+        game.syncZoneBgm(isBossArenaActive = false)
         if (hasIntroPlayed) {
             introTime = 5.0f // Skip cinematic intro when switching tabs, hero continues farming instantly!
         } else {
@@ -694,11 +695,19 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
             if (uiX in 1174f..1266f && uiY in 116f..216f) { /* Feedback tap without free debug coins */ }
-            if (uiX in 870f..1290f) {
-                if (uiY in 235f..305f) {
-                    game.onOpenQuest?.invoke()
-                } else if (uiY in 306f..380f) {
-                    game.onOpenMerchant?.invoke()
+            // Dropdown Menu: Menu Utama Toggle Button (uiY in 230f..298f, uiX in 980f..1295f)
+            if (uiX in 980f..1295f && uiY in 230f..298f) {
+                game.topMenuDropdownOpen = !game.topMenuDropdownOpen
+            } else if (game.topMenuDropdownOpen) {
+                if (uiY in 295f..375f && uiX in 840f..1295f) {
+                    if (uiX < 1070f) {
+                        game.onOpenQuest?.invoke()
+                    } else {
+                        game.onOpenMerchant?.invoke()
+                    }
+                    game.topMenuDropdownOpen = false
+                } else {
+                    game.topMenuDropdownOpen = false
                 }
             }
             if (uiY in 2840f..3014f) {
@@ -1293,41 +1302,68 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     private fun drawFloatingQuestMerchantPills(yOffset: Float = 0f) {
         val y = 100f + yOffset
-        val pillW = 380f
-        val pillH = 56f
-        val pillX = 890f
-        val qY = y + 144f
         val ready = GameStory.manager.readyToClaim
-        val activeCh = GameStory.manager.activeChapter
-        val qLabel = when {
-            ready -> "KLAIM REWARD!"
-            activeCh != null -> "BAB ${activeCh.chapterNumber}: QUEST"
-            else -> "QUEST REALM"
-        }
-        val (qBgR, qBgG, qBgB) = if (ready) Triple(0.55f, 0.32f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
-        val (qBdR, qBdG, qBdB) = if (ready) Triple(1f, 0.84f, 0f) else Triple(0.55f, 0.40f, 0.22f)
-        drawPanel(pillX, qY, pillW, pillH, qBgR, qBgG, qBgB, 0.94f, qBdR, qBdG, qBdB, 1f, 6f)
+        val isOpen = game.topMenuDropdownOpen
 
-        // Draw Quest Scroll Icon
+        // 1. Menu Utama Minimalist Button: [ MENU v ] or [ MENU ^ ]
+        val menuBtnW = 280f
+        val menuBtnH = 50f
+        val menuBtnX = 1000f
+        val menuBtnY = y + 144f
+
+        val (bgR, bgG, bgB) = if (ready) Triple(0.48f, 0.28f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
+        val (bdR, bdG, bdB) = if (ready) Triple(1f, 0.85f, 0.2f) else Triple(0.65f, 0.48f, 0.24f)
+        drawPanel(menuBtnX, menuBtnY, menuBtnW, menuBtnH, bgR, bgG, bgB, 0.95f, bdR, bdG, bdB, 1f, 8f)
+
         game.batch.setColor(1f, 1f, 1f, 1f)
-        questIconRegion?.let { drawReg(it, pillX + 10f, qY + 7f, 42f, 42f) }
-        drawLeftText(qLabel, pillX + 60f, qY + 36f, 0.74f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.50f else 0.75f, 1f)
-
-        val mY = qY + 66f
-        val isMerchantUnlocked = GameStory.isMerchantUnlocked
-        val mLabel = if (isMerchantUnlocked) "TOKO MERCHANT" else "TOKO (TERKUNCI)"
-        val (mBgR, mBgG, mBgB) = if (isMerchantUnlocked) Triple(0.24f, 0.18f, 0.12f) else Triple(0.12f, 0.10f, 0.09f)
-        val (mBdR, mBdG, mBdB) = if (isMerchantUnlocked) Triple(0.85f, 0.65f, 0.25f) else Triple(0.35f, 0.30f, 0.28f)
-        drawPanel(pillX, mY, pillW, pillH, mBgR, mBgG, mBgB, 0.94f, mBdR, mBdG, mBdB, 1f, 6f)
-
-        // Draw Merchant Shop Icon (or Lock)
-        game.batch.setColor(1f, 1f, 1f, 1f)
-        if (isMerchantUnlocked) {
-            merchantIconRegion?.let { drawReg(it, pillX + 10f, mY + 7f, 42f, 42f) }
-        } else {
-            gembokRegion?.let { drawReg(it, pillX + 14f, mY + 9f, 36f, 38f) }
+        questIconRegion?.let { drawReg(it, menuBtnX + 12f, menuBtnY + 7f, 36f, 36f) }
+        val menuLabel = when {
+            isOpen -> "MENU ^"
+            ready -> "MENU (!) v"
+            else -> "MENU v"
         }
-        drawLeftText(mLabel, pillX + 60f, mY + 36f, 0.72f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
+        drawLeftText(menuLabel, menuBtnX + 58f, menuBtnY + 32f, 0.72f, if (ready) 1f else 0.95f, if (ready) 0.90f else 0.88f, if (ready) 0.45f else 0.78f, 1f)
+
+        // 2. Dropdown Panel (Expanded): [ QUEST | TOKO ]
+        if (isOpen) {
+            val dropW = 440f
+            val dropH = 62f
+            val dropX = 840f
+            val dropY = menuBtnY + menuBtnH + 8f
+
+            drawPanel(dropX, dropY, dropW, dropH, 0.12f, 0.09f, 0.08f, 0.96f, 0.85f, 0.65f, 0.25f, 1f, 8f)
+
+            // Left Section: QUEST
+            val qBtnX = dropX + 6f
+            val qBtnW = (dropW - 16f) / 2f
+            val qBtnY = dropY + 6f
+            val qBtnH = dropH - 12f
+            if (ready) {
+                drawPanel(qBtnX, qBtnY, qBtnW, qBtnH, 0.55f, 0.35f, 0.10f, 0.92f, 1f, 0.84f, 0.2f, 1f, 6f)
+            }
+            game.batch.setColor(1f, 1f, 1f, 1f)
+            questIconRegion?.let { drawReg(it, qBtnX + 8f, qBtnY + 7f, 36f, 36f) }
+            val qText = if (ready) "KLAIM!" else "QUEST"
+            drawLeftText(qText, qBtnX + 50f, qBtnY + 32f, 0.70f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.45f else 0.75f, 1f)
+
+            // Center Golden Divider "|"
+            fillRect(0.70f, 0.55f, 0.25f, 0.85f, dropX + dropW / 2f - 1f, dropY + 8f, 2f, dropH - 16f)
+
+            // Right Section: MERCHANT
+            val isMerchantUnlocked = GameStory.isMerchantUnlocked
+            val mBtnX = dropX + dropW / 2f + 4f
+            val mBtnW = qBtnW
+            val mBtnY = qBtnY
+            val mBtnH = qBtnH
+            game.batch.setColor(1f, 1f, 1f, 1f)
+            if (isMerchantUnlocked) {
+                merchantIconRegion?.let { drawReg(it, mBtnX + 8f, mBtnY + 7f, 36f, 36f) }
+            } else {
+                gembokRegion?.let { drawReg(it, mBtnX + 10f, mBtnY + 9f, 30f, 32f) }
+            }
+            val mText = if (isMerchantUnlocked) "TOKO" else "KUNCI"
+            drawLeftText(mText, mBtnX + 50f, mBtnY + 32f, 0.70f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
+        }
     }
 
     // -------------------------------------------------------------------------

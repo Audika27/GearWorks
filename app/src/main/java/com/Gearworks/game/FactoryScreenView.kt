@@ -812,11 +812,11 @@ class FactoryScreenView @JvmOverloads constructor(
         fillRoundRect(c, frameBrown, 0f, 0f, DW, 224f, 38f)
         fillRoundRect(c, darkIn, 24f, 24f, DW - 48f, 176f, 28f)
         c.save()
-        c.clipRect(24f, 24f, 720f, 200f)
+        c.clipRect(24f, 24f, 1150f, 200f)
         c.translate(-DW * (menuTitleMotion?.invoke() ?: 0f), 0f)
         icon("LOGO/LOGO KASTIL.png")?.let { drawFit(c, it, 38f, 35f, 160f, 153f) }
         textW(c, if (showingZone) "ZONE MAP" else "FACTORY", 221f, 147f,
-            if (showingZone) 580f else 505f, Color.WHITE)
+            if (showingZone) 460f else 505f, Color.WHITE)
         c.restore()
 
         expandIcon?.let { c.drawBitmap(it, null, RectF(1190f, 60f, 1282f, 152f), expandPaint) }

@@ -2,6 +2,8 @@ package com.Gearworks.game
 
 import android.util.Log
 import com.badlogic.gdx.Game
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.audio.Music
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 
 enum class ActiveZone {
@@ -48,6 +50,7 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
     val visibleSceneHeight: Float get() = (scenePanelTop?.invoke() ?: 1640f).coerceIn(1640f, 3014f)
     @Volatile var heroOverlayVisible = false
     @Volatile var navigationLocked = false
+    @Volatile var topMenuDropdownOpen = false
     @Volatile var compactMenuMotion = 0f
     val compactTitleMotion: Float get() = (compactMenuMotion / 0.45f).coerceIn(0f, 1f)
     val compactBodyMotion: Float get() = ((compactMenuMotion - 0.20f) / 0.80f).coerceIn(0f, 1f)
@@ -60,11 +63,43 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
     var onOpenFactoryScreen: (() -> Unit)? = null
     var onOpenQuest: (() -> Unit)? = null
     var onOpenMerchant: (() -> Unit)? = null
+    var zoneBgmMusic: Music? = null
+
+    fun syncZoneBgm(isBossArenaActive: Boolean = false) {
+        try {
+            val bgm = zoneBgmMusic ?: return
+            val shouldPlay = !isBossArenaActive
+            if (shouldPlay) {
+                if (!bgm.isPlaying) {
+                    bgm.volume = 0.35f
+                    bgm.play()
+                }
+            } else {
+                if (bgm.isPlaying) {
+                    bgm.pause()
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w("GearWorksGame", "Error syncing zone BGM", e)
+        }
+    }
 
     override fun create() {
         try {
             batch = SpriteBatch()
             characterAnimations.preload()
+            try {
+                val themeFile = Gdx.files.internal("game/object/AUDIO/bgm_theme.ogg")
+                if (themeFile.exists()) {
+                    zoneBgmMusic = Gdx.audio.newMusic(themeFile).apply {
+                        isLooping = true
+                        volume = 0.35f
+                    }
+                    syncZoneBgm(isBossArenaActive = false)
+                }
+            } catch (e: Throwable) {
+                Log.w("GearWorksGame", "Could not load zone BGM theme", e)
+            }
             val initialScreen = ForestGdxScreen(this)
             forestScreen = initialScreen
             setScreen(initialScreen)
@@ -153,6 +188,7 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
             miningManager.dispose()
             crystalManager.dispose()
             characterAnimations.dispose()
+            zoneBgmMusic?.dispose()
             batch.dispose()
         } catch (_: Throwable) {}
     }

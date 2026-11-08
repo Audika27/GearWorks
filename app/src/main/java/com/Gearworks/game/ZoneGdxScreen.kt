@@ -461,9 +461,9 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     fun syncBossAudioState() {
         val boss = bossMonsters[0]
+        val isBossArena = currentDestinationIndex == 4 && game.activeZone == ActiveZone.MONSTER
         val shouldPlayBossBgm = isLoaded &&
-            currentDestinationIndex == 4 &&
-            game.activeZone == ActiveZone.MONSTER &&
+            isBossArena &&
             !game.heroOverlayVisible &&
             boss.hp > 0 &&
             boss.state != MobState.DYING
@@ -480,6 +480,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                     }
                 }
             }
+            game.syncZoneBgm(isBossArenaActive = isBossArena)
         } catch (_: Exception) {}
     }
     private val monsterPopups = ArrayList<LootPopup>(16)
@@ -531,6 +532,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
         Gdx.input.inputProcessor = this
         coinCount = HeroGameState.coins
+        syncBossAudioState()
         if (isLoaded) return
 
         // 1x1 white pixel for batch rect rendering
@@ -1046,7 +1048,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             val maxWidth = when {
                 cy < 1917f -> 940f
                 x == 229f -> 530f
-                x == 221f -> 340f
+                x == 221f -> 900f
                 x >= 1000f -> 1290f - x
                 else -> DESIGN_WIDTH - x - 40f
             }
@@ -3325,41 +3327,68 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     }
 
     private fun drawFloatingQuestMerchantPills(y: Float = 100f) {
-        val pillW = 380f
-        val pillH = 56f
-        val pillX = 890f
-        val qY = y + 144f
         val ready = GameStory.manager.readyToClaim
-        val activeCh = GameStory.manager.activeChapter
-        val qLabel = when {
-            ready -> "KLAIM REWARD!"
-            activeCh != null -> "BAB ${activeCh.chapterNumber}: QUEST"
-            else -> "QUEST REALM"
-        }
-        val (qBgR, qBgG, qBgB) = if (ready) Triple(0.55f, 0.32f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
-        val (qBdR, qBdG, qBdB) = if (ready) Triple(1f, 0.84f, 0f) else Triple(0.55f, 0.40f, 0.22f)
-        drawPanel(pillX, qY, pillW, pillH, qBgR, qBgG, qBgB, 0.94f, qBdR, qBdG, qBdB, 1f, 6f)
+        val isOpen = game.topMenuDropdownOpen
 
-        // Draw Quest Scroll Icon
+        // 1. Menu Utama Minimalist Button: [ MENU v ] or [ MENU ^ ]
+        val menuBtnW = 280f
+        val menuBtnH = 50f
+        val menuBtnX = 1000f
+        val menuBtnY = y + 144f
+
+        val (bgR, bgG, bgB) = if (ready) Triple(0.48f, 0.28f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
+        val (bdR, bdG, bdB) = if (ready) Triple(1f, 0.85f, 0.2f) else Triple(0.65f, 0.48f, 0.24f)
+        drawPanel(menuBtnX, menuBtnY, menuBtnW, menuBtnH, bgR, bgG, bgB, 0.95f, bdR, bdG, bdB, 1f, 8f)
+
         game.batch.setColor(1f, 1f, 1f, 1f)
-        questIconRegion?.let { drawReg(it, pillX + 10f, qY + 7f, 42f, 42f) }
-        drawLeftText(qLabel, pillX + 60f, qY + 36f, 0.74f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.50f else 0.75f, 1f)
-
-        val mY = qY + 66f
-        val isMerchantUnlocked = GameStory.isMerchantUnlocked
-        val mLabel = if (isMerchantUnlocked) "TOKO MERCHANT" else "TOKO (TERKUNCI)"
-        val (mBgR, mBgG, mBgB) = if (isMerchantUnlocked) Triple(0.24f, 0.18f, 0.12f) else Triple(0.12f, 0.10f, 0.09f)
-        val (mBdR, mBdG, mBdB) = if (isMerchantUnlocked) Triple(0.85f, 0.65f, 0.25f) else Triple(0.35f, 0.30f, 0.28f)
-        drawPanel(pillX, mY, pillW, pillH, mBgR, mBgG, mBgB, 0.94f, mBdR, mBdG, mBdB, 1f, 6f)
-
-        // Draw Merchant Shop Icon (or Lock)
-        game.batch.setColor(1f, 1f, 1f, 1f)
-        if (isMerchantUnlocked) {
-            merchantIconRegion?.let { drawReg(it, pillX + 10f, mY + 7f, 42f, 42f) }
-        } else {
-            lockRegion?.let { drawReg(it, pillX + 14f, mY + 9f, 36f, 38f) }
+        questIconRegion?.let { drawReg(it, menuBtnX + 12f, menuBtnY + 7f, 36f, 36f) }
+        val menuLabel = when {
+            isOpen -> "MENU ^"
+            ready -> "MENU (!) v"
+            else -> "MENU v"
         }
-        drawLeftText(mLabel, pillX + 60f, mY + 36f, 0.72f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
+        drawLeftText(menuLabel, menuBtnX + 58f, menuBtnY + 32f, 0.72f, if (ready) 1f else 0.95f, if (ready) 0.90f else 0.88f, if (ready) 0.45f else 0.78f, 1f)
+
+        // 2. Dropdown Panel (Expanded): [ QUEST | TOKO ]
+        if (isOpen) {
+            val dropW = 440f
+            val dropH = 62f
+            val dropX = 840f
+            val dropY = menuBtnY + menuBtnH + 8f
+
+            drawPanel(dropX, dropY, dropW, dropH, 0.12f, 0.09f, 0.08f, 0.96f, 0.85f, 0.65f, 0.25f, 1f, 8f)
+
+            // Left Section: QUEST
+            val qBtnX = dropX + 6f
+            val qBtnW = (dropW - 16f) / 2f
+            val qBtnY = dropY + 6f
+            val qBtnH = dropH - 12f
+            if (ready) {
+                drawPanel(qBtnX, qBtnY, qBtnW, qBtnH, 0.55f, 0.35f, 0.10f, 0.92f, 1f, 0.84f, 0.2f, 1f, 6f)
+            }
+            game.batch.setColor(1f, 1f, 1f, 1f)
+            questIconRegion?.let { drawReg(it, qBtnX + 8f, qBtnY + 7f, 36f, 36f) }
+            val qText = if (ready) "KLAIM!" else "QUEST"
+            drawLeftText(qText, qBtnX + 50f, qBtnY + 32f, 0.70f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.45f else 0.75f, 1f)
+
+            // Center Golden Divider "|"
+            fillRect(0.70f, 0.55f, 0.25f, 0.85f, dropX + dropW / 2f - 1f, dropY + 8f, 2f, dropH - 16f)
+
+            // Right Section: MERCHANT
+            val isMerchantUnlocked = GameStory.isMerchantUnlocked
+            val mBtnX = dropX + dropW / 2f + 4f
+            val mBtnW = qBtnW
+            val mBtnY = qBtnY
+            val mBtnH = qBtnH
+            game.batch.setColor(1f, 1f, 1f, 1f)
+            if (isMerchantUnlocked) {
+                merchantIconRegion?.let { drawReg(it, mBtnX + 8f, mBtnY + 7f, 36f, 36f) }
+            } else {
+                lockRegion?.let { drawReg(it, mBtnX + 10f, mBtnY + 9f, 30f, 32f) }
+            }
+            val mText = if (isMerchantUnlocked) "TOKO" else "KUNCI"
+            drawLeftText(mText, mBtnX + 50f, mBtnY + 32f, 0.70f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
+        }
     }
 
     private fun drawCoinBadgePill() {
@@ -3430,7 +3459,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             game.batch.setColor(1f, 1f, 1f, 1f)
             drawReg(it, 38f - DESIGN_WIDTH * game.compactTitleMotion, 1723f, 160f, 153f)
         }
-        drawLeftText("ZONE MAP", 221f - DESIGN_WIDTH * game.compactTitleMotion, 1800f, 2.05f, 1f, 1f, 1f, 1f)
+        drawLeftText("ZONE MAP", 221f - DESIGN_WIDTH * game.compactTitleMotion, 1800f, 1.85f, 1f, 1f, 1f, 1f)
 
         game.batch.setColor(1f, 1f, 1f, 1f)
         expandRegion?.let { drawReg(it, 1190f, 1748f, 92f, 92f) }
@@ -3815,13 +3844,27 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
             return true
         }
-        if (uiX in 870f..1290f) {
-            if (rawY in 235f..305f) {
-                game.onOpenQuest?.invoke()
+        // Dropdown Menu: Menu Utama Toggle Button (rawY in 230f..298f, uiX in 980f..1295f)
+        if (uiX in 980f..1295f && rawY in 230f..298f) {
+            game.topMenuDropdownOpen = !game.topMenuDropdownOpen
+            pickupSound?.play(0.80f)
+            return true
+        }
+
+        // Dropdown Menu: Selections [ QUEST | TOKO ] (rawY in 295f..375f, uiX in 840f..1295f)
+        if (game.topMenuDropdownOpen) {
+            if (rawY in 295f..375f && uiX in 840f..1295f) {
+                if (uiX < 1070f) {
+                    game.onOpenQuest?.invoke()
+                } else {
+                    game.onOpenMerchant?.invoke()
+                }
+                game.topMenuDropdownOpen = false
+                pickupSound?.play(0.85f)
                 return true
-            } else if (rawY in 306f..380f) {
-                game.onOpenMerchant?.invoke()
-                return true
+            } else {
+                // Sentuhan di luar dropdown langsung menutup dropdown
+                game.topMenuDropdownOpen = false
             }
         }
 
