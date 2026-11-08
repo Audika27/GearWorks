@@ -106,6 +106,7 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | BOSS-04 | Sinematik Awakening Stone Golem Opsi A (Clean Layer -> Zoom Altar -> Bangkit dari Altar -> Roar -> Zoom Out -> Hero Charge) & Spritesheet Golem Pixel Art Asli (Kronovi 67-frame) via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `mecha_stone_golem_sheet.png`, `sfx_boss_stone_awaken_rumble.wav`, `sfx_boss_awaken_shake.ogg` | `[gemini] Implement Boss Awakening cinematic zoom sequence with hand-drawn Golem spritesheet` | Hapus sprite rig prosedural; pakai spritesheet hand-drawn Kronovi 1000x1000 (14f Awaken Rise, 10f Stomp/Roar, 7f Heavy Smash, 8f Walk, 14f Death Crumble); sinematik Opsi A 2.35s dengan letterbox, kamera zoom 1.48x ke Altar Rune, dan pengisian Mega Boss HP Bar |
 | BOSS-05 | Efek Boss Defeat / Finisher ala Guardian Tales (BGM Cut + Clean Layer + Zoom-In 1.52x + 11 Rapid Chain Explosions + Core Light Detonation + White Flash + 14f Crumble + Coin Fountain + Gate Unseal) & Penggantian Penuh VFX/OST/SFX dengan Open-Source Murni via Camofox | Gemini | Selesai | `ZoneGdxScreen.kt`, `assets/game/object/BOSS_FX/fx_gt_*.png`, `assets/game/object/AUDIO/**` | `[gemini] Add Guardian Tales-style Boss Defeat finisher sequence with open-source VFX and OST` | 9 spritesheet hand-drawn baru dari Super Pixel Effects Gigapack & OpenGameArt; OST 16-bit Boss Battle Loop, SFX Chain Explosions ber-pitch naik, Final Core Explosion, dan RPG Victory Fanfare asli; 0% aset AI/prosedural |
 | ACCOUNT-SAVE-01 | Akun = Save (wajib login, auto cloud save, hapus tombol Cloud manual) | Gemini | Selesai | `CloudSaveSync.kt`, `CloudSaveSyncTest.kt`, `GameActivity.kt`, `LocalGameStore.kt`, `HeroScreenView.kt`, `StartupRouter.kt`, `AuthFlowTest.kt`, `LoginScreen.kt`, `MainActivity.kt` | `[gemini] Implement ACCOUNT-SAVE-01 mandatory login, auto cloud save sync, and account dialog` | Wajib login & online; guest dihapus; auto-save setiap 30 detik & onPause; dialog AKUN menggantikan CLOUD; revision conflict protection |
+| ONLINE-DEMO-01 | Chat & Leaderboard live presentasi 5 orang | Gemini | Selesai | `GlobalChatDialog.kt`, `OnlineService.kt`, `LeaderboardDialog.kt`, `HeroScreenView.kt`, `LocalGameStore.kt`, `GameActivity.kt` | `[gemini] Implement ONLINE-DEMO-01 real-time chat polling, non-blocking leaderboard, and per-user saves` | Background fetch + polling 3s di chat, parse ISO created_at, feedback rate limit P0002, tombol Segarkan di leaderboard, fix duplicate name via snapshot playerName, shutdown gracefully |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -130,6 +131,32 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-08 — ONLINE-DEMO-01 — Gemini → user / OpenCode
+- **Task:** Implementasi **ONLINE-DEMO-01 — Chat & Leaderboard siap presentasi 5 orang**.
+- **Status:** Selesai; unit test 100% lulus, `test assembleDebug` lulus (10s), terverifikasi live di emulator Android (`emulator-5554`).
+- **Rincian Implementasi:**
+  1. **P0-A Chat Live (`GlobalChatDialog.kt`, `OnlineService.kt`):**
+     - Background executor untuk fetch pesan obrolan tanpa memblokir UI thread.
+     - Auto-polling tiap 3000ms menggunakan `Handler(Looper.getMainLooper())`, otomatis dihentikan saat dialog ditutup.
+     - Smart scroll: UI hanya me-rebuild list saat ID pesan berubah, dan hanya auto-scroll jika pengguna sedang berada di posisi terbawah.
+     - `sendChatMessage` dengan asynchronous callback: umpan balik rate limit P0002 (Toast "Tunggu 2 detik sebelum kirim lagi"), teks input dikembalikan jika gagal kirim, dan tombol KIRIM di-disable ~2.5s setelah sukses.
+     - Merge local unconfirmed cache dengan online messages agar pesan lokal tidak hilang sebelum muncul dari server.
+     - Banner online menampilkan jumlah asli (tanpa `coerceAtLeast(1)`), teks "Belum ada blacksmith lain online" jika 0.
+     - Parse ISO 8601 `created_at` dari Supabase ke `ChatMessage.timestamp`, ditampilkan jam `HH:mm` di setiap kartu pesan.
+  2. **P0-B Leaderboard Non-Blocking (`LeaderboardDialog.kt`, `HeroScreenView.kt`):**
+     - Dialog langsung muncul dengan indikator "Memuat peringkat..." dan memuat data di background.
+     - Menambahkan tombol "🔄 SEGARKAN" dan label status update "Diperbarui HH:mm:ss".
+     - Menghapus panggilan network `getLeaderboard()` pada UI thread di listener tap avatar `HeroScreenView.kt` (menggunakan `cachedSelfRank`).
+  3. **P0-C Fix Nama Dobel (`LocalGameStore.kt`):**
+     - Menambahkan `"playerName"` ke dalam snapshot save v3. Trigger database `202611050004` membaca `snapshot->>'playerName'` sehingga nama di leaderboard identik dengan nama in-game dan tidak pernah dobel.
+  4. **P0-D Graceful Cloud Flush (`GameActivity.kt`):**
+     - Mengubah `cloudExecutor.shutdownNow()` menjadi `cloudExecutor.shutdown()` dengan `awaitTermination(2s)` pada `onDestroy()` agar auto-save `onPause` tidak terpotong.
+  5. **P1 Save Terpisah per Akun (`GameActivity.kt`):**
+     - Inisialisasi `LocalGameStore` menggunakan `gearworks_local_${session.userId}` setelah sesi dibaca.
+     - Migrasi otomatis save lama `gearworks_local_progress` ke akun pertama jika belum ada save spesifik.
+     - Restore `HeroGameState.playerName` dan `authStore.setPlayerName` saat import cloud snapshot.
+- **Commit:** `[gemini] Implement ONLINE-DEMO-01 real-time chat polling, non-blocking leaderboard, and per-user saves`
 
 ### Handoff — 2026-11-08 — ACCOUNT-SAVE-01 — Gemini → user / OpenCode
 - **Task:** Implementasi **ACCOUNT-SAVE-01 — Akun = Save (wajib login, auto cloud save, hapus tombol Cloud manual)**.

@@ -790,7 +790,7 @@ class HeroScreenView @JvmOverloads constructor(
                 coins = HeroGameState.coins.toLong(),
                 weaponName = HeroGameState.equippedWeapon?.name ?: "Wooden Sword",
                 armorName = HeroGameState.equippedArmor?.name ?: "Wooden Armor",
-                rank = OnlineService.getLeaderboard().firstOrNull { it.name.equals(HeroGameState.playerName, ignoreCase = true) }?.rank ?: 1
+                rank = OnlineService.cachedSelfRank
             )
             PlayerProfileDialog.show(context, selfPlayer) {
                 invalidate()

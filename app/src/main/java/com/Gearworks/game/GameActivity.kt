@@ -2,6 +2,7 @@ package com.Gearworks.game
 
 import android.animation.Animator
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.text.InputType
 import android.widget.EditText
@@ -9,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.os.Bundle
@@ -66,7 +68,6 @@ class GameActivity : AndroidApplication() {
             useAccelerometer = false
             useCompass = false
         }
-        localStore = LocalGameStore(this)
         authStore = AuthSessionStore(this)
         val session = authStore.load()
         if (session == null) {
@@ -75,6 +76,9 @@ class GameActivity : AndroidApplication() {
             return
         }
         cloudSession = session
+        val userPrefsName = "gearworks_local_${session.userId}"
+        migrateLegacyLocalSaveIfNeeded(userPrefsName)
+        localStore = LocalGameStore(this, preferencesName = userPrefsName)
         HeroGameState.playerName = authStore.savedPlayerName()
         refreshCloudSessionIfNeeded()
         cloudSaveSync = CloudSaveSync(
@@ -376,6 +380,27 @@ class GameActivity : AndroidApplication() {
         }
     }
 
+    private fun migrateLegacyLocalSaveIfNeeded(userPrefsName: String) {
+        val userPrefs = getSharedPreferences(userPrefsName, Context.MODE_PRIVATE)
+        if (!userPrefs.contains("snapshot")) {
+            val legacyPrefs = getSharedPreferences("gearworks_local_progress", Context.MODE_PRIVATE)
+            val legacySnapshot = legacyPrefs.getString("snapshot", null)
+            if (legacySnapshot != null) {
+                val editor = userPrefs.edit()
+                legacyPrefs.all.forEach { (key, value) ->
+                    when (value) {
+                        is String -> editor.putString(key, value)
+                        is Boolean -> editor.putBoolean(key, value)
+                        is Int -> editor.putInt(key, value)
+                        is Long -> editor.putLong(key, value)
+                        is Float -> editor.putFloat(key, value)
+                    }
+                }
+                editor.commit()
+            }
+        }
+    }
+
     private fun startResolveCloudSave() {
         if (cloudRestorePending) return
         val dialog = AlertDialog.Builder(this)
@@ -401,6 +426,11 @@ class GameActivity : AndroidApplication() {
             is CloudResolveResult.Load -> {
                 localStore.importCloudSnapshot(result.raw)
                 localStore.lastCloudRevision = result.revision
+                val importedName = runCatching { JSONObject(result.raw).optString("playerName", "") }.getOrNull()
+                if (!importedName.isNullOrBlank()) {
+                    HeroGameState.playerName = importedName
+                    authStore.setPlayerName(importedName)
+                }
                 restartWithRestoredSave { }
             }
             is CloudResolveResult.UpToDate, is CloudResolveResult.Created -> {
@@ -545,7 +575,8 @@ class GameActivity : AndroidApplication() {
         cloudResolveDialog?.dismiss()
         OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
-        cloudExecutor.shutdownNow()
+        cloudExecutor.shutdown()
+        runCatching { cloudExecutor.awaitTermination(2, TimeUnit.SECONDS) }
         panelAnimator?.removeAllListeners()
         panelAnimator?.cancel()
         super.onDestroy()

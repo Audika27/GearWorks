@@ -51,6 +51,9 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             HeroGameState.goldCount = stats.getInt("gold")
             HeroGameState.crystalCount = stats.optInt("crystal", 0)
             HeroGameState.playerTitle = stats.optString("title", "")
+            data.optString("playerName", "").takeIf { it.isNotBlank() }?.let {
+                HeroGameState.playerName = it
+            }
             HeroGameState.autoSellWeakGear = data.optBoolean("autoSell", false)
             HeroGameState.crystalCliffUnlocked = data.optBoolean("crystalCliffUnlocked", false)
             HeroGameState.stoneGolemUnlocked = data.optBoolean("stoneGolemUnlocked", false)
@@ -117,6 +120,7 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         storyState?.let { data.put("story", encodeStory(it)) }
         merchantState?.let { data.put("merchant", encodeMerchant(it)) }
         data.put("prologue", hasSeenPrologue)
+        data.put("playerName", HeroGameState.playerName)
         forestProgress?.let { data.put("forest", encodeForest(it)) }
         val editor = preferences.edit().putString("snapshot", data.toString())
             .putString("factory_progress", factory.toString())

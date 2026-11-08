@@ -20,6 +20,7 @@ object OnlineService {
     private const val BASE_URL = "https://wctjsupwclmtnetpvlxe.supabase.co"
     private const val PUBLISHABLE_KEY = "sb_publishable_GtyrGO29YOvrEPCml87TDA_eT7kelHG"
     const val ADMIN_EMAIL = "audika.tr5@gmail.com"
+    @Volatile var cachedSelfRank: Int = 1
 
     private val localChatCache = CopyOnWriteArrayList<ChatMessage>()
     private var heartbeatScheduler: ScheduledExecutorService? = null
@@ -174,24 +175,41 @@ object OnlineService {
             player.rank = index + 1
         }
 
+        val selfEntry = sorted.firstOrNull { it.name.equals(currentName, ignoreCase = true) }
+        if (selfEntry != null) {
+            cachedSelfRank = selfEntry.rank
+        }
+
         return sorted
     }
 
     /**
      * Mengambil daftar pesan Global Chat asli dari Supabase.
+     * Menggabungkan pesan lokal yang belum tersinkronisasi ke server agar tidak hilang saat refetch.
      */
     fun getChatMessages(): List<ChatMessage> {
         val onlineMessages = runCatching { fetchSupabaseChat() }.getOrNull()
-        if (!onlineMessages.isNullOrEmpty()) {
-            return onlineMessages
+        if (onlineMessages != null) {
+            localChatCache.removeAll { local ->
+                onlineMessages.any { online ->
+                    online.senderName.equals(local.senderName, ignoreCase = true) &&
+                    online.message == local.message
+                }
+            }
+            val combined = (onlineMessages + localChatCache).distinctBy { it.id }
+            return combined.sortedBy { it.timestamp }
         }
-        return localChatCache.toList()
+        return localChatCache.toList().sortedBy { it.timestamp }
     }
 
     /**
-     * Mengirim pesan baru ke Global Chat.
+     * Mengirim pesan baru ke Global Chat dengan asynchronous callback untuk umpan balik error (P0002 rate limit, dll).
      */
-    fun sendChatMessage(text: String, session: SupabaseCloud.Session? = null): ChatMessage {
+    fun sendChatMessage(
+        text: String,
+        session: SupabaseCloud.Session?,
+        onResult: (ChatMessage?, String?) -> Unit
+    ) {
         val cleanText = text.trim().take(140)
         val isAdmin = isAdminEmail(session?.email)
         val newMsg = ChatMessage(
@@ -204,15 +222,71 @@ object OnlineService {
         )
         localChatCache.add(newMsg)
 
-        if (session != null) {
-            Thread {
-                runCatching {
-                    postSupabaseChat(cleanText, session, isAdmin)
-                }
-            }.start()
+        if (session == null) {
+            onResult(newMsg, null)
+            return
         }
 
-        return newMsg
+        Thread {
+            try {
+                val conn = URL("$BASE_URL/rest/v1/chat_messages").openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 4000
+                conn.readTimeout = 4000
+                conn.setRequestProperty("apikey", PUBLISHABLE_KEY)
+                conn.setRequestProperty("Authorization", "Bearer ${session.token}")
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+
+                val body = JSONObject().apply {
+                    put("sender_id", session.userId)
+                    put("sender_name", HeroGameState.playerName)
+                    put("sender_level", HeroGameState.level)
+                    put("message", cleanText)
+                    put("role", if (isAdmin) "admin" else "player")
+                }
+
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val status = conn.responseCode
+                if (status in 200..299) {
+                    onResult(newMsg, null)
+                } else {
+                    val errBody = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    localChatCache.remove(newMsg)
+                    val errMsg = runCatching {
+                        val json = JSONObject(errBody)
+                        json.optString("message").ifBlank { json.optString("msg") }
+                    }.getOrNull()
+                    val finalMsg = if (!errMsg.isNullOrBlank()) errMsg else "Gagal mengirim pesan (HTTP $status)"
+                    onResult(null, finalMsg)
+                }
+                conn.disconnect()
+            } catch (e: Exception) {
+                localChatCache.remove(newMsg)
+                onResult(null, e.message ?: "Koneksi terputus")
+            }
+        }.start()
+    }
+
+    /**
+     * Overload synchronous untuk kompatibilitas test dan caller lama.
+     */
+    fun sendChatMessage(text: String, session: SupabaseCloud.Session? = null): ChatMessage {
+        var result: ChatMessage? = null
+        val latch = java.util.concurrent.CountDownLatch(1)
+        sendChatMessage(text, session) { msg, _ ->
+            result = msg
+            latch.countDown()
+        }
+        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        return result ?: ChatMessage(
+            id = System.currentTimeMillis(),
+            senderName = HeroGameState.playerName,
+            senderLevel = HeroGameState.level,
+            message = text.trim().take(140),
+            timestamp = System.currentTimeMillis(),
+            role = if (isAdminEmail(session?.email)) "admin" else "player"
+        )
     }
 
     private fun fetchSupabaseLeaderboard(): List<LeaderboardPlayer>? {
@@ -247,6 +321,28 @@ object OnlineService {
         return result
     }
 
+    private fun parseIsoToMillis(isoString: String): Long {
+        if (isoString.isBlank()) return System.currentTimeMillis()
+        val patterns = arrayOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        )
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val date = sdf.parse(isoString)
+                if (date != null) return date.time
+            } catch (_: Exception) {}
+        }
+        return System.currentTimeMillis()
+    }
+
     private fun fetchSupabaseChat(): List<ChatMessage>? {
         val conn = URL("$BASE_URL/rest/v1/chat_messages?select=*&order=created_at.desc&limit=40").openConnection() as HttpURLConnection
         conn.requestMethod = "GET"
@@ -261,40 +357,19 @@ object OnlineService {
         val result = mutableListOf<ChatMessage>()
         for (i in (array.length() - 1) downTo 0) {
             val obj = array.getJSONObject(i)
+            val createdAtStr = obj.optString("created_at", "")
+            val parsedTime = parseIsoToMillis(createdAtStr)
             result.add(
                 ChatMessage(
-                    id = obj.optLong("id", System.currentTimeMillis()),
+                    id = obj.optLong("id", parsedTime),
                     senderName = obj.optString("sender_name", "Player"),
                     senderLevel = obj.optInt("sender_level", 1),
                     message = obj.optString("message", ""),
-                    timestamp = System.currentTimeMillis(),
+                    timestamp = parsedTime,
                     role = obj.optString("role", "player")
                 )
             )
         }
         return if (result.isNotEmpty()) result else null
-    }
-
-    private fun postSupabaseChat(message: String, session: SupabaseCloud.Session, isAdmin: Boolean) {
-        val conn = URL("$BASE_URL/rest/v1/chat_messages").openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
-        conn.connectTimeout = 4000
-        conn.readTimeout = 4000
-        conn.setRequestProperty("apikey", PUBLISHABLE_KEY)
-        conn.setRequestProperty("Authorization", "Bearer ${session.token}")
-        conn.setRequestProperty("Content-Type", "application/json")
-        conn.doOutput = true
-
-        val body = JSONObject().apply {
-            put("sender_id", session.userId)
-            put("sender_name", HeroGameState.playerName)
-            put("sender_level", HeroGameState.level)
-            put("message", message)
-            put("role", if (isAdmin) "admin" else "player")
-        }
-
-        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        conn.responseCode
-        conn.disconnect()
     }
 }

@@ -4,6 +4,8 @@ import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -11,17 +13,24 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
 
 object GlobalChatDialog {
 
     fun show(context: Context, session: SupabaseCloud.Session? = null) {
+        val handler = Handler(Looper.getMainLooper())
+        val executor = Executors.newSingleThreadExecutor()
+
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(25, 22, 21))
             setPadding(30, 24, 30, 24)
         }
 
-        // Title Header with Online Dot & Online Presence Button
+        // Title Header with Online Dot & Title
         val titleLayout = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -59,7 +68,7 @@ object GlobalChatDialog {
         }
 
         val onlineTextTv = TextView(context).apply {
-            text = "🟢 Cek Siapa yang Lagi Main..."
+            text = "Memuat status blacksmith online..."
             textSize = 11f
             setTextColor(Color.rgb(160, 235, 160))
             setTypeface(typeface, Typeface.BOLD)
@@ -80,22 +89,74 @@ object GlobalChatDialog {
             showOnlinePlayersDialog(context)
         }
 
-        // Ambil async daftar online untuk update teks banner
-        Thread {
-            val actives = OnlineService.getActivePlayers()
-            onlineTextTv.post {
-                val count = actives.size.coerceAtLeast(1)
-                onlineTextTv.text = "🟢 $count Blacksmith Sedang Main (Realtime)"
-            }
-        }.start()
-
         val chatContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
 
-        fun populateMessages() {
+        val loadingTv = TextView(context).apply {
+            text = "Memuat obrolan..."
+            textSize = 13f
+            setTextColor(Color.rgb(180, 180, 180))
+            gravity = Gravity.CENTER
+            setPadding(0, 70, 0, 70)
+        }
+        chatContainer.addView(loadingTv)
+
+        val scroll = ScrollView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (350 * context.resources.displayMetrics.density).toInt()
+            )
+            addView(chatContainer)
+        }
+        root.addView(scroll)
+
+        // Input & Send Section
+        val inputRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 16, 0, 0)
+        }
+
+        val inputEt = EditText(context).apply {
+            hint = "Ketik pesan blacksmith..."
+            setHintTextColor(Color.rgb(140, 140, 140))
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setBackgroundColor(Color.rgb(38, 32, 30))
+            setPadding(24, 20, 24, 20)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = 12
+            }
+        }
+        inputRow.addView(inputEt)
+
+        val sendBtn = Button(context).apply {
+            text = "KIRIM"
+            textSize = 13f
+            setTextColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(245, 194, 99))
+        }
+        inputRow.addView(sendBtn)
+        root.addView(inputRow)
+
+        val dialog = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setView(root)
+            .setPositiveButton("TUTUP", null)
+            .create()
+
+        var displayedMessageIds = listOf<Long>()
+        val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+        fun updateMessagesUi(messages: List<ChatMessage>, forceScroll: Boolean = false) {
+            val newIds = messages.map { it.id }
+            if (!forceScroll && newIds == displayedMessageIds) {
+                return
+            }
+            val wasAtBottom = forceScroll || !scroll.canScrollVertically(1) || displayedMessageIds.isEmpty()
+            displayedMessageIds = newIds
+
             chatContainer.removeAllViews()
-            val messages = OnlineService.getChatMessages()
 
             if (messages.isEmpty()) {
                 val emptyLayout = LinearLayout(context).apply {
@@ -187,8 +248,16 @@ object GlobalChatDialog {
                     text = " (ketuk profil)"
                     textSize = 10f
                     setTextColor(Color.rgb(130, 130, 130))
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 headerRow.addView(tipTap)
+
+                val timeTv = TextView(context).apply {
+                    text = timeFormat.format(Date(msg.timestamp))
+                    textSize = 10f
+                    setTextColor(Color.rgb(150, 145, 140))
+                }
+                headerRow.addView(timeTv)
                 msgCard.addView(headerRow)
 
                 val contentTv = TextView(context).apply {
@@ -201,66 +270,91 @@ object GlobalChatDialog {
 
                 chatContainer.addView(msgCard)
             }
-        }
 
-        populateMessages()
-
-        val scroll = ScrollView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (350 * context.resources.displayMetrics.density).toInt()
-            )
-            addView(chatContainer)
-        }
-        root.addView(scroll)
-
-        // Input & Send Section
-        val inputRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 16, 0, 0)
-        }
-
-        val inputEt = EditText(context).apply {
-            hint = "Ketik pesan blacksmith..."
-            setHintTextColor(Color.rgb(140, 140, 140))
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            setBackgroundColor(Color.rgb(38, 32, 30))
-            setPadding(24, 20, 24, 20)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                rightMargin = 12
+            if (wasAtBottom) {
+                scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
             }
         }
-        inputRow.addView(inputEt)
 
-        val sendBtn = Button(context).apply {
-            text = "KIRIM"
-            textSize = 13f
-            setTextColor(Color.BLACK)
-            setBackgroundColor(Color.rgb(245, 194, 99))
-            setOnClickListener {
-                val txt = inputEt.text.toString().trim()
-                if (txt.isNotEmpty()) {
-                    OnlineService.sendChatMessage(txt, session)
-                    inputEt.setText("")
-                    populateMessages()
-                    scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
-                } else {
-                    Toast.makeText(context, "Pesan tidak boleh kosong", Toast.LENGTH_SHORT).show()
+        fun updateOnlineBanner(actives: List<ActivePlayer>) {
+            val count = actives.size
+            if (count <= 0) {
+                onlineTextTv.text = "Belum ada blacksmith lain online"
+                dotTv.text = "⚪"
+            } else {
+                onlineTextTv.text = "🟢 $count Blacksmith Sedang Main (Realtime)"
+                dotTv.text = "🟢"
+            }
+        }
+
+        val pollRunnable = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                executor.execute {
+                    val messages = OnlineService.getChatMessages()
+                    val actives = OnlineService.getActivePlayers()
+                    handler.post {
+                        if (dialog.isShowing) {
+                            updateMessagesUi(messages)
+                            updateOnlineBanner(actives)
+                            handler.postDelayed(this, 3000L)
+                        }
+                    }
                 }
             }
         }
-        inputRow.addView(sendBtn)
-        root.addView(inputRow)
 
-        val dialog = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setView(root)
-            .setPositiveButton("TUTUP", null)
-            .create()
+        dialog.setOnDismissListener {
+            handler.removeCallbacks(pollRunnable)
+            executor.shutdown()
+        }
+
+        sendBtn.setOnClickListener {
+            val txt = inputEt.text.toString().trim()
+            if (txt.isEmpty()) {
+                Toast.makeText(context, "Pesan tidak boleh kosong", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            sendBtn.isEnabled = false
+            inputEt.setText("")
+
+            OnlineService.sendChatMessage(txt, session) { msg, error ->
+                handler.post {
+                    if (!dialog.isShowing) return@post
+                    if (error != null) {
+                        inputEt.setText(txt)
+                        inputEt.setSelection(txt.length)
+                        sendBtn.isEnabled = true
+                        val toastMsg = if (error.contains("P0002") || error.contains("2 detik") || error.contains("rate limit", ignoreCase = true)) {
+                            "Tunggu 2 detik sebelum kirim lagi"
+                        } else {
+                            error
+                        }
+                        Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                    } else {
+                        // Segera refresh chat list agar pesan langsung muncul
+                        executor.execute {
+                            val newMsgs = OnlineService.getChatMessages()
+                            handler.post {
+                                if (dialog.isShowing) {
+                                    updateMessagesUi(newMsgs, forceScroll = true)
+                                }
+                            }
+                        }
+                        // Cooldown tombol KIRIM ~2.5 detik
+                        handler.postDelayed({
+                            if (dialog.isShowing) {
+                                sendBtn.isEnabled = true
+                            }
+                        }, 2500L)
+                    }
+                }
+            }
+        }
 
         dialog.show()
-        scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        // Mulai polling langsung
+        pollRunnable.run()
     }
 
     /**
