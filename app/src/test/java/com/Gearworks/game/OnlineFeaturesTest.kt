@@ -122,6 +122,40 @@ class OnlineFeaturesTest {
     }
 
     @Test
+    fun chatLocalEchoMatchesServerMessageAfterRename() {
+        val localEcho = ChatMessage(
+            id = 1L,
+            senderName = "OldName",
+            senderLevel = 10,
+            message = "Halo",
+            timestamp = 1_000L,
+            senderId = "user_abc"
+        )
+        val serverCopy = localEcho.copy(
+            id = 99L,
+            senderName = "NewName",
+            timestamp = 2_000L
+        )
+
+        assertTrue(OnlineService.isSameMessage(serverCopy, localEcho))
+    }
+
+    @Test
+    fun chatLocalEchoDoesNotMatchAnotherPlayerWithSameText() {
+        val localEcho = ChatMessage(
+            id = 1L,
+            senderName = "Me",
+            senderLevel = 10,
+            message = "Halo",
+            timestamp = 1_000L,
+            senderId = "user_me"
+        )
+        val otherPlayer = localEcho.copy(id = 2L, senderId = "user_other")
+
+        assertFalse(OnlineService.isSameMessage(otherPlayer, localEcho))
+    }
+
+    @Test
     fun adminRoleSeparationRecognizesAdminEmail() {
         assertTrue("audika.tr5@gmail.com should be admin", OnlineService.isAdminEmail("audika.tr5@gmail.com"))
         assertTrue("Case insensitive check", OnlineService.isAdminEmail("AUDIKA.TR5@GMAIL.COM"))

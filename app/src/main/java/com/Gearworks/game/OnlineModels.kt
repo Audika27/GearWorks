@@ -24,7 +24,8 @@ data class ChatMessage(
     val senderLevel: Int,
     val message: String,
     val timestamp: Long = System.currentTimeMillis(),
-    val role: String = "player"
+    val role: String = "player",
+    val senderId: String = ""
 ) {
     val isAdmin: Boolean get() = role.equals("admin", ignoreCase = true)
 }

@@ -183,8 +183,13 @@ object GlobalChatDialog {
                 return
             }
 
+            val myId = OnlineService.currentUserId
             messages.forEach { msg ->
-                val isMe = msg.senderName.equals(HeroGameState.playerName, ignoreCase = true)
+                val isMe = if (msg.senderId.isNotEmpty() && myId != null) {
+                    msg.senderId == myId
+                } else {
+                    msg.senderName.equals(HeroGameState.playerName, ignoreCase = true)
+                }
                 val isAdmin = msg.isAdmin
 
                 val msgCard = LinearLayout(context).apply {
@@ -226,9 +231,10 @@ object GlobalChatDialog {
                     isClickable = true
                     setOnClickListener {
                         val player = OnlineService.getLeaderboard().firstOrNull {
-                            it.name.equals(msg.senderName, ignoreCase = true)
+                            (msg.senderId.isNotEmpty() && it.id == msg.senderId) ||
+                                (msg.senderId.isEmpty() && it.name.equals(msg.senderName, ignoreCase = true))
                         } ?: LeaderboardPlayer(
-                            id = msg.senderName,
+                            id = msg.senderId.ifEmpty { msg.senderName },
                             name = msg.senderName,
                             level = msg.senderLevel,
                             atk = msg.senderLevel * 3 + 5,

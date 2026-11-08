@@ -216,17 +216,39 @@ object OnlineService {
      */
     fun getChatMessages(): List<ChatMessage> {
         val onlineMessages = runCatching { fetchSupabaseChat() }.getOrNull()
-        if (onlineMessages != null) {
+        val merged = if (onlineMessages != null) {
             localChatCache.removeAll { local ->
-                onlineMessages.any { online ->
-                    online.senderName.equals(local.senderName, ignoreCase = true) &&
-                    online.message == local.message
+                onlineMessages.any { online -> isSameMessage(online, local) }
+            }
+            (onlineMessages + localChatCache).distinctBy { it.id }
+        } else {
+            localChatCache.toList()
+        }
+        val myId = currentUserId
+        return merged
+            .map { msg ->
+                if (myId != null && msg.senderId == myId) {
+                    // Pesan sendiri selalu memakai nama terbaru, walau server
+                    // belum sempat menyinkronkan nama setelah rename.
+                    msg.copy(senderName = HeroGameState.playerName)
+                } else {
+                    msg
                 }
             }
-            val combined = (onlineMessages + localChatCache).distinctBy { it.id }
-            return combined.sortedBy { it.timestamp }
+            .sortedBy { it.timestamp }
+    }
+
+    /**
+     * Cocokkan pesan lokal (optimistic) dengan pesan server.
+     * Utamakan sender id supaya rename tidak membuat pesan dianggap berbeda
+     * dan muncul dobel; fallback ke waktu kirim kalau id belum tersedia.
+     */
+    internal fun isSameMessage(online: ChatMessage, local: ChatMessage): Boolean {
+        if (online.message != local.message) return false
+        if (online.senderId.isNotEmpty() && local.senderId.isNotEmpty()) {
+            return online.senderId == local.senderId
         }
-        return localChatCache.toList().sortedBy { it.timestamp }
+        return kotlin.math.abs(online.timestamp - local.timestamp) < 15_000L
     }
 
     /**
@@ -245,7 +267,8 @@ object OnlineService {
             senderLevel = HeroGameState.level,
             message = cleanText,
             timestamp = System.currentTimeMillis(),
-            role = if (isAdmin) "admin" else "player"
+            role = if (isAdmin) "admin" else "player",
+            senderId = session?.userId ?: currentUserId ?: ""
         )
         localChatCache.add(newMsg)
 
@@ -312,7 +335,8 @@ object OnlineService {
             senderLevel = HeroGameState.level,
             message = text.trim().take(140),
             timestamp = System.currentTimeMillis(),
-            role = if (isAdminEmail(session?.email)) "admin" else "player"
+            role = if (isAdminEmail(session?.email)) "admin" else "player",
+            senderId = session?.userId ?: currentUserId ?: ""
         )
     }
 
@@ -389,6 +413,7 @@ object OnlineService {
             val obj = array.getJSONObject(i)
             val createdAtStr = obj.optString("created_at", "")
             val parsedTime = parseIsoToMillis(createdAtStr)
+            val senderId = if (obj.isNull("sender_id")) "" else obj.optString("sender_id", "")
             result.add(
                 ChatMessage(
                     id = obj.optLong("id", parsedTime),
@@ -396,7 +421,8 @@ object OnlineService {
                     senderLevel = obj.optInt("sender_level", 1),
                     message = obj.optString("message", ""),
                     timestamp = parsedTime,
-                    role = obj.optString("role", "player")
+                    role = obj.optString("role", "player"),
+                    senderId = senderId
                 )
             )
         }
