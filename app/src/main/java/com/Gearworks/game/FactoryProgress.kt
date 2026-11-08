@@ -8,15 +8,14 @@ class FactoryProgress {
     }
     val levels = IntArray(MACHINE_KEYS.size)
 
-    fun barCost(index: Int): Int = 3 * (levels[index] + 1)
-    fun coinCost(index: Int): Int = 25 * (levels[index] + 1)
-    fun canUpgrade(index: Int, bars: Int, coins: Int): Boolean =
-        levels[index] < MAX_LEVEL && bars >= barCost(index) && coins >= coinCost(index)
+    fun barCost(index: Int): Int = 0
+    fun coinCost(index: Int): Int = 75 * (levels[index] + 1)
+    fun canUpgrade(index: Int, bars: Int = HeroGameState.barCount, coins: Int = HeroGameState.coins): Boolean =
+        levels[index] < MAX_LEVEL && coins >= coinCost(index)
 
-    /** One transaction: an unaffordable upgrade never spends either resource. */
+    /** One transaction: an unaffordable upgrade never spends coins. */
     fun purchase(index: Int): Boolean = synchronized(HeroGameState) {
         if (!canUpgrade(index, HeroGameState.barCount, HeroGameState.coins)) return false
-        HeroGameState.barCount -= barCost(index)
         HeroGameState.coins -= coinCost(index)
         levels[index]++
         true

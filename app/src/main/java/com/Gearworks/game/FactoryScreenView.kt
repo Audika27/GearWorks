@@ -141,8 +141,8 @@ class FactoryScreenView @JvmOverloads constructor(
     ) = listOf(
         Recipe(kayu.first, kayu.second, listOf(Res.WOOD to 2), null, 0),
         Recipe(batu.first, batu.second, if (armor) listOf(Res.STONE to 2) else listOf(Res.STONE to 2, Res.WOOD to 2), null, 1),
-        Recipe(besi.first, besi.second, if (armor) listOf(Res.BAR to 2) else listOf(Res.BAR to 2, Res.WOOD to 3), 0 to 4, 2),
-        Recipe(emas.first, emas.second, if (armor) listOf(Res.GOLD to 5) else listOf(Res.GOLD to 5, Res.WOOD to 3), 1 to 6, 3)
+        Recipe(besi.first, besi.second, if (armor) listOf(Res.ORE to 2) else listOf(Res.ORE to 2, Res.WOOD to 3), 0 to 4, 2),
+        Recipe(emas.first, emas.second, if (armor) listOf(Res.CRYSTAL to 5) else listOf(Res.CRYSTAL to 5, Res.WOOD to 3), 1 to 6, 3)
     )
 
     private val recipes: List<List<Recipe>> = listOf(
@@ -173,7 +173,7 @@ class FactoryScreenView @JvmOverloads constructor(
         )
     )
 
-    private val materialRows = listOf(Res.ORE, Res.WOOD, Res.BAR, Res.STONE, Res.CRYSTAL, Res.GOLD)
+    private val materialRows = listOf(Res.ORE, Res.WOOD, Res.STONE, Res.CRYSTAL)
     private val materialDesc = mapOf(
         Res.ORE to "PURE IRON ORE MINED BY FREEPORT",
         Res.WOOD to "A TREE TRUNK. LOOKS REALLY THICK.",
@@ -402,12 +402,7 @@ class FactoryScreenView @JvmOverloads constructor(
         tickTimer += dt
         if (tickTimer >= 1f) tickTimer -= 1f
 
-        // Produksi pasif bahan (tidak menggerakkan sabuk).
-        ecoTimer += dt
-        if (ecoTimer >= cycleSeconds()) {
-            ecoTimer -= cycleSeconds()
-            completeCycle()
-        }
+        // Produksi pasif bahan dinonaktifkan: mesin hanya bekerja saat CRAFT manual.
 
         // Progres crafting mengikuti lama pembuatan.
         val job = jobRecipe
@@ -434,6 +429,7 @@ class FactoryScreenView @JvmOverloads constructor(
     private fun finishJob(r: Recipe) {
         EquipmentCatalog.grantCrafted(ROOT + r.path, levelFor(r))?.let { GameStory.onGearCrafted(it) }
         owned[r.name] = (owned[r.name] ?: 0) + 1
+        if (r.costs.any { it.first == Res.ORE }) GameStory.onIronBarProduced(2)
         // Crafting animation must fully clear after completion; do not leave the finished item on the conveyor.
         lastResult = null
         jobRecipe = null
@@ -588,10 +584,10 @@ class FactoryScreenView @JvmOverloads constructor(
         progress = 0f
         prevProgress = 0f
         lastResult = null
-        addFloat(x, y, "MULAI: ${r.name}", Color.rgb(120, 235, 100))
+        addFloat(x, y, "CRAFTING: ${r.name}", Color.rgb(120, 235, 100))
     }
 
-    private fun upCost(i: Int): Int = factoryProgress.barCost(i)
+    private fun upCost(i: Int): Int = factoryProgress.coinCost(i)
 
     private fun upgrade(i: Int, x: Float, y: Float) = synchronized(HeroGameState) {
         if (lv[i] >= MAX_LEVEL) {
@@ -599,7 +595,7 @@ class FactoryScreenView @JvmOverloads constructor(
             return
         }
         if (!factoryProgress.purchase(i)) {
-            addFloat(x, y, if (HeroGameState.coins < factoryProgress.coinCost(i)) "NOT ENOUGH COINS" else "NOT ENOUGH MATERIALS", red)
+            addFloat(x, y, "NOT ENOUGH COINS", red)
             return
         }
         onUpgradeCompleted?.invoke()
@@ -927,8 +923,14 @@ class FactoryScreenView @JvmOverloads constructor(
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
     private fun rawPath(main: Res): String = when (main) {
-        Res.BAR -> Res.ORE.path
-        Res.GOLD -> "LAND/ORE/BATU GOLD.png"
+        Res.BAR, Res.ORE -> Res.ORE.path
+        Res.GOLD, Res.CRYSTAL -> "LAND/ORE/BATU GOLD.png"
+        else -> main.path
+    }
+
+    private fun donePath(main: Res): String = when (main) {
+        Res.ORE, Res.BAR -> Res.BAR.path
+        Res.CRYSTAL, Res.GOLD -> Res.GOLD.path
         else -> main.path
     }
 
@@ -954,10 +956,10 @@ class FactoryScreenView @JvmOverloads constructor(
         val leftRes = activeRecipe?.let { leftResOf(it) }
         val leftUsed = leftRes != null
         val rightUsed = activeRecipe?.let { usesWood(it) } ?: true
-        val main = leftRes ?: Res.BAR
-        val smelts = main == Res.BAR || main == Res.GOLD
+        val main = leftRes ?: Res.ORE
+        val smelts = main == Res.BAR || main == Res.GOLD || main == Res.ORE || main == Res.CRYSTAL
         val rawL = rawPath(main)
-        val doneL = main.path
+        val doneL = donePath(main)
 
         // ---------- posisi item kiri & kanan menurut fase siklus ----------
         val leftStart = 108f
@@ -1341,9 +1343,9 @@ class FactoryScreenView @JvmOverloads constructor(
 
     private fun drawMaterialScreen(c: Canvas) {
         val count = materialRows.size
-        val rowH = 142f
-        val gap = 40f
-        val startY = 1420f
+        val rowH = 180f
+        val gap = 60f
+        val startY = 1460f
         val x = 103f
         val ds = descSize()
         for (i in 0 until count) {
@@ -1381,26 +1383,21 @@ class FactoryScreenView @JvmOverloads constructor(
 
             val maxed = lv[i] >= MAX_LEVEL
             val cost = upCost(i)
-            val ok = factoryProgress.canUpgrade(i, have(Res.BAR), HeroGameState.coins)
+            val ok = factoryProgress.canUpgrade(i)
 
             text(c, "LV.${lv[i]}", 317f, y + lvOff[row], ds, textLight)
             val by = y + btnOff[row]
             button(c, "up$i", if (maxed) "MAX" else "UPGRADE", 320f, by, 389f, 72f, ok, ok) {
                 upgrade(i, 514f, by)
             }
-            icon(Res.BAR.path)?.let { drawFit(c, it, 760f, by + 6f, 58f, 58f) }
-            text(c, "${have(Res.BAR)}/$cost", 825f, by + 36f + ds * 0.3f, ds * 0.85f, textLight, Paint.Align.LEFT, 145f)
             if (!maxed) {
-                icon("LOGO/gold_coin.png")?.let { drawFit(c, it, 984f, by + 10f, 48f, 48f) }
-                text(c, "${HeroGameState.coins}/${factoryProgress.coinCost(i)}", 1043f, by + 36f + ds * 0.3f,
-                    ds * 0.85f, if (HeroGameState.coins >= factoryProgress.coinCost(i)) textLight else red, Paint.Align.LEFT, 180f)
+                icon("LOGO/gold_coin.png")?.let { drawFit(c, it, 760f, by + 8f, 56f, 56f) }
+                text(c, "${HeroGameState.coins} / $cost", 830f, by + 36f + ds * 0.3f,
+                    ds * 0.95f, if (HeroGameState.coins >= cost) textLight else red, Paint.Align.LEFT, 350f)
+            } else {
+                text(c, "MAX LEVEL", 780f, by + 36f + ds * 0.3f, ds * 0.95f, Color.rgb(255, 210, 90), Paint.Align.LEFT, 350f)
             }
-            val machineRequirement = when (i) {
-                0 -> "SMELTER: IRON BAR + COINS"
-                1 -> "FORGE: IRON BAR + COINS"
-                2 -> "SAW: IRON BAR + COINS"
-                else -> "CONVEYOR: IRON BAR + COINS"
-            }
+            val machineRequirement = if (maxed) "${upNames[i]}: FULLY UPGRADED" else "${upNames[i]}: UPGRADE WITH COINS"
             text(c, machineRequirement, 842f, y + h - 18f, ds * 0.62f, cream)
         }
     }
