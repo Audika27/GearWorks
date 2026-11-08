@@ -60,6 +60,15 @@ class GameActivity : AndroidApplication() {
     private lateinit var transitionShield: View
     private lateinit var travelOverlay: ZoneTravelOverlay
 
+    private companion object {
+        /**
+         * User id yang terakhir memuat GameActivity di proses ini.
+         * Dipakai untuk mendeteksi ganti akun tanpa proses app mati, supaya
+         * state singleton HeroGameState tidak diwariskan ke akun berikutnya.
+         */
+        @Volatile private var lastLoadedUserId: String? = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val config = AndroidApplicationConfiguration().apply {
@@ -78,9 +87,16 @@ class GameActivity : AndroidApplication() {
         }
         cloudSession = session
         OnlineService.currentUserId = session.userId
+        val isAccountSwitch = lastLoadedUserId != null && lastLoadedUserId != session.userId
+        lastLoadedUserId = session.userId
         val userPrefsName = "gearworks_local_${session.userId}"
         migrateLegacyLocalSaveIfNeeded(userPrefsName)
         localStore = LocalGameStore(this, preferencesName = userPrefsName)
+        if (isAccountSwitch) {
+            // Logout/login tanpa mematikan proses: reset state global dulu agar
+            // akun baru tidak mewarisi level, koin, gear, atau progress akun lama.
+            HeroGameState.resetToDefault()
+        }
         HeroGameState.playerName = authStore.savedPlayerName()
         refreshCloudSessionIfNeeded()
         cloudSaveSync = CloudSaveSync(

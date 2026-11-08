@@ -25,14 +25,19 @@ class AuthSessionStore(context: Context) {
     }
 
     fun save(session: SupabaseCloud.Session) {
-        prefs.edit()
+        val previousUserId = prefs.getString(KEY_USER_ID, null)
+        val editor = prefs.edit()
             .putString(KEY_ACCESS_TOKEN, session.token)
             .putString(KEY_USER_ID, session.userId)
             .putString(KEY_REFRESH_TOKEN, session.refreshToken)
             .putString(KEY_EMAIL, session.email)
             .putLong(KEY_EXPIRES_AT, session.expiresAtMillis)
             .putBoolean(KEY_GUEST_MODE, false)
-            .apply()
+        // Nama panggilan tidak boleh terbawa saat akun di device ini berganti.
+        if (previousUserId != session.userId) {
+            editor.remove(KEY_PLAYER_NAME)
+        }
+        editor.apply()
     }
 
     /** Hapus sesi cloud, tetapi pertahankan pilihan guest kalau ada. */
