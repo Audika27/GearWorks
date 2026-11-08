@@ -145,7 +145,7 @@ object GlobalChatDialog {
             .setPositiveButton("TUTUP", null)
             .create()
 
-        var displayedMessageIds = listOf<Long>()
+        var displayedMessageIds: List<Long>? = null
         val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
         fun updateMessagesUi(messages: List<ChatMessage>, forceScroll: Boolean = false) {
@@ -153,7 +153,7 @@ object GlobalChatDialog {
             if (!forceScroll && newIds == displayedMessageIds) {
                 return
             }
-            val wasAtBottom = forceScroll || !scroll.canScrollVertically(1) || displayedMessageIds.isEmpty()
+            val wasAtBottom = forceScroll || !scroll.canScrollVertically(1) || displayedMessageIds.isNullOrEmpty()
             displayedMessageIds = newIds
 
             chatContainer.removeAllViews()

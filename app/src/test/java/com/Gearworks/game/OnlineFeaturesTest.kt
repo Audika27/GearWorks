@@ -106,6 +106,22 @@ class OnlineFeaturesTest {
     }
 
     @Test
+    fun chatTimestampParsesMicrosecondsWithoutDrift() {
+        val iso = "2026-11-08T23:10:34.245561+00:00"
+        val expected = java.time.Instant.parse("2026-11-08T23:10:34.245Z").toEpochMilli()
+
+        assertEquals(expected, OnlineService.parseIsoToMillis(iso))
+    }
+
+    @Test
+    fun chatTimestampParsesWholeSeconds() {
+        val iso = "2026-11-08T23:10:34+00:00"
+        val expected = java.time.Instant.parse("2026-11-08T23:10:34Z").toEpochMilli()
+
+        assertEquals(expected, OnlineService.parseIsoToMillis(iso))
+    }
+
+    @Test
     fun adminRoleSeparationRecognizesAdminEmail() {
         assertTrue("audika.tr5@gmail.com should be admin", OnlineService.isAdminEmail("audika.tr5@gmail.com"))
         assertTrue("Case insensitive check", OnlineService.isAdminEmail("AUDIKA.TR5@GMAIL.COM"))

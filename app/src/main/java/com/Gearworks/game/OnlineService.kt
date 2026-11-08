@@ -348,11 +348,14 @@ object OnlineService {
         return result
     }
 
-    private fun parseIsoToMillis(isoString: String): Long {
+    internal fun parseIsoToMillis(isoString: String): Long {
         if (isoString.isBlank()) return System.currentTimeMillis()
+        // Supabase mengirim pecahan detik 6 digit (microseconds), sedangkan
+        // SimpleDateFormat "SSS" membaca 3 digit sebagai milliseconds. Kalau
+        // 6 digit dibiarkan, nilainya terbaca sebagai milliseconds dan waktu
+        // meleset beberapa menit. Potong ke 3 digit sebelum parsing.
+        val normalized = isoString.replace(Regex("(\\.\\d{3})\\d+"), "$1")
         val patterns = arrayOf(
-            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
-            "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",
             "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
             "yyyy-MM-dd'T'HH:mm:ss.SSS",
             "yyyy-MM-dd'T'HH:mm:ssXXX",
@@ -363,7 +366,7 @@ object OnlineService {
                 val sdf = SimpleDateFormat(pattern, Locale.US).apply {
                     timeZone = TimeZone.getTimeZone("UTC")
                 }
-                val date = sdf.parse(isoString)
+                val date = sdf.parse(normalized)
                 if (date != null) return date.time
             } catch (_: Exception) {}
         }
