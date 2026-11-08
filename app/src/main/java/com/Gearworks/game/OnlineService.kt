@@ -22,6 +22,7 @@ object OnlineService {
     private const val PUBLISHABLE_KEY = "sb_publishable_GtyrGO29YOvrEPCml87TDA_eT7kelHG"
     const val ADMIN_EMAIL = "audika.tr5@gmail.com"
     @Volatile var cachedSelfRank: Int = 1
+    @Volatile var cachedLeaderboard: List<LeaderboardPlayer> = emptyList()
 
     /** User id akun yang sedang login; dipakai agar leaderboard mencocokkan diri lewat id, bukan nama. */
     @Volatile var currentUserId: String? = null
@@ -104,6 +105,68 @@ object OnlineService {
         conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         conn.responseCode
         conn.disconnect()
+
+        // Perbarui data perlengkapan & stats pemain di tabel leaderboard secara realtime
+        runCatching {
+            val lbConn = URL("$BASE_URL/rest/v1/leaderboard?player_id=eq.${session.userId}").openConnection() as HttpURLConnection
+            lbConn.requestMethod = "PATCH"
+            lbConn.connectTimeout = 4000
+            lbConn.readTimeout = 4000
+            lbConn.setRequestProperty("apikey", PUBLISHABLE_KEY)
+            lbConn.setRequestProperty("Authorization", "Bearer ${session.token}")
+            lbConn.setRequestProperty("Content-Type", "application/json")
+            lbConn.doOutput = true
+            val lbBody = JSONObject().apply {
+                put("player_name", HeroGameState.playerName)
+                put("level", HeroGameState.level)
+                put("total_atk", HeroGameState.totalAtk)
+                put("total_def", HeroGameState.totalDef)
+                put("hp", HeroGameState.maxHp)
+                put("coins", HeroGameState.coins)
+                put("equipped_weapon", HeroGameState.equippedWeapon?.name ?: "(Kosong)")
+                put("equipped_armor", HeroGameState.equippedArmor?.name ?: "(Kosong)")
+                put("updated_at", nowUtc)
+            }
+            lbConn.outputStream.use { it.write(lbBody.toString().toByteArray(Charsets.UTF_8)) }
+            lbConn.responseCode
+            lbConn.disconnect()
+        }
+    }
+
+    /**
+     * Sinkronisasi data gear & stats hero ke leaderboard Supabase secara eksplisit.
+     */
+    fun syncLeaderboardStats(session: SupabaseCloud.Session?) {
+        if (session == null) return
+        Thread {
+            runCatching {
+                val nowUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }.format(Date())
+                val lbConn = URL("$BASE_URL/rest/v1/leaderboard?player_id=eq.${session.userId}").openConnection() as HttpURLConnection
+                lbConn.requestMethod = "PATCH"
+                lbConn.connectTimeout = 4000
+                lbConn.readTimeout = 4000
+                lbConn.setRequestProperty("apikey", PUBLISHABLE_KEY)
+                lbConn.setRequestProperty("Authorization", "Bearer ${session.token}")
+                lbConn.setRequestProperty("Content-Type", "application/json")
+                lbConn.doOutput = true
+                val lbBody = JSONObject().apply {
+                    put("player_name", HeroGameState.playerName)
+                    put("level", HeroGameState.level)
+                    put("total_atk", HeroGameState.totalAtk)
+                    put("total_def", HeroGameState.totalDef)
+                    put("hp", HeroGameState.maxHp)
+                    put("coins", HeroGameState.coins)
+                    put("equipped_weapon", HeroGameState.equippedWeapon?.name ?: "(Kosong)")
+                    put("equipped_armor", HeroGameState.equippedArmor?.name ?: "(Kosong)")
+                    put("updated_at", nowUtc)
+                }
+                lbConn.outputStream.use { it.write(lbBody.toString().toByteArray(Charsets.UTF_8)) }
+                lbConn.responseCode
+                lbConn.disconnect()
+            }
+        }.start()
     }
 
     /**
@@ -167,8 +230,8 @@ object OnlineService {
             def = HeroGameState.totalDef,
             hp = HeroGameState.maxHp,
             coins = HeroGameState.coins.toLong(),
-            weaponName = HeroGameState.equippedWeapon?.name ?: "Wooden Sword",
-            armorName = HeroGameState.equippedArmor?.name ?: "Wooden Armor",
+            weaponName = HeroGameState.equippedWeapon?.name ?: "(Kosong)",
+            armorName = HeroGameState.equippedArmor?.name ?: "(Kosong)",
             role = if (isAdminEmail(currentName)) "admin" else "player"
         )
 
@@ -191,6 +254,7 @@ object OnlineService {
             cachedSelfRank = selfEntry.rank
         }
 
+        cachedLeaderboard = sorted
         return sorted
     }
 
@@ -379,8 +443,8 @@ object OnlineService {
                     def = obj.optInt("total_def", 2),
                     hp = obj.optInt("hp", 100),
                     coins = obj.optLong("coins", 0L),
-                    weaponName = obj.optString("equipped_weapon", "Wooden Sword"),
-                    armorName = obj.optString("equipped_armor", "Wooden Armor"),
+                    weaponName = obj.optString("equipped_weapon", "(Kosong)"),
+                    armorName = obj.optString("equipped_armor", "(Kosong)"),
                     role = obj.optString("role", "player")
                 )
             )

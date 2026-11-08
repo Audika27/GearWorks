@@ -811,8 +811,8 @@ class HeroScreenView @JvmOverloads constructor(
                 def = HeroGameState.totalDef,
                 hp = HeroGameState.maxHp,
                 coins = HeroGameState.coins.toLong(),
-                weaponName = HeroGameState.equippedWeapon?.name ?: "Wooden Sword",
-                armorName = HeroGameState.equippedArmor?.name ?: "Wooden Armor",
+                weaponName = HeroGameState.equippedWeapon?.name ?: "(Kosong)",
+                armorName = HeroGameState.equippedArmor?.name ?: "(Kosong)",
                 rank = OnlineService.cachedSelfRank
             )
             PlayerProfileDialog.show(context, selfPlayer) {

@@ -230,22 +230,53 @@ object GlobalChatDialog {
                     setTypeface(typeface, Typeface.BOLD)
                     isClickable = true
                     setOnClickListener {
-                        val player = OnlineService.getLeaderboard().firstOrNull {
-                            (msg.senderId.isNotEmpty() && it.id == msg.senderId) ||
-                                (msg.senderId.isEmpty() && it.name.equals(msg.senderName, ignoreCase = true))
-                        } ?: LeaderboardPlayer(
-                            id = msg.senderId.ifEmpty { msg.senderName },
-                            name = msg.senderName,
-                            level = msg.senderLevel,
-                            atk = msg.senderLevel * 3 + 5,
-                            def = msg.senderLevel * 2 + 2,
-                            hp = 100 + msg.senderLevel * 20,
-                            coins = 0L,
-                            weaponName = "Wooden Sword",
-                            armorName = "Wooden Armor",
-                            role = msg.role
-                        )
-                        PlayerProfileDialog.show(context, player)
+                        if (isMe) {
+                            val selfPlayer = LeaderboardPlayer(
+                                id = myId ?: "self",
+                                name = HeroGameState.playerName,
+                                level = HeroGameState.level,
+                                atk = HeroGameState.totalAtk,
+                                def = HeroGameState.totalDef,
+                                hp = HeroGameState.maxHp,
+                                coins = HeroGameState.coins.toLong(),
+                                weaponName = HeroGameState.equippedWeapon?.name ?: "(Kosong)",
+                                armorName = HeroGameState.equippedArmor?.name ?: "(Kosong)",
+                                role = if (isAdmin) "admin" else "player"
+                            )
+                            PlayerProfileDialog.show(context, selfPlayer)
+                        } else {
+                            val cached = OnlineService.cachedLeaderboard.firstOrNull {
+                                (msg.senderId.isNotEmpty() && it.id == msg.senderId) ||
+                                    it.name.equals(msg.senderName, ignoreCase = true)
+                            }
+                            if (cached != null) {
+                                PlayerProfileDialog.show(context, cached)
+                            } else {
+                                executor.execute {
+                                    val freshList = OnlineService.getLeaderboard()
+                                    val found = freshList.firstOrNull {
+                                        (msg.senderId.isNotEmpty() && it.id == msg.senderId) ||
+                                            it.name.equals(msg.senderName, ignoreCase = true)
+                                    } ?: LeaderboardPlayer(
+                                        id = msg.senderId.ifEmpty { msg.senderName },
+                                        name = msg.senderName,
+                                        level = msg.senderLevel,
+                                        atk = msg.senderLevel * 3 + 5,
+                                        def = msg.senderLevel * 2 + 2,
+                                        hp = 100 + msg.senderLevel * 20,
+                                        coins = 0L,
+                                        weaponName = "(Kosong)",
+                                        armorName = "(Kosong)",
+                                        role = msg.role
+                                    )
+                                    handler.post {
+                                        if (dialog.isShowing) {
+                                            PlayerProfileDialog.show(context, found)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 headerRow.addView(senderTv)
@@ -300,6 +331,7 @@ object GlobalChatDialog {
                 executor.execute {
                     val messages = OnlineService.getChatMessages()
                     val actives = OnlineService.getActivePlayers()
+                    val lb = OnlineService.getLeaderboard()
                     handler.post {
                         if (dialog.isShowing) {
                             updateMessagesUi(messages)

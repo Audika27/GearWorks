@@ -21,6 +21,21 @@ import android.widget.Toast
 object PlayerProfileDialog {
 
     fun show(context: Context, player: LeaderboardPlayer, onProfileUpdated: (() -> Unit)? = null) {
+        val isSelf = player.id == "self" || player.name.equals(HeroGameState.playerName, ignoreCase = true)
+        val effectivePlayer = if (isSelf) {
+            player.copy(
+                level = HeroGameState.level,
+                atk = HeroGameState.totalAtk,
+                def = HeroGameState.totalDef,
+                hp = HeroGameState.maxHp,
+                coins = HeroGameState.coins.toLong(),
+                weaponName = HeroGameState.equippedWeapon?.name ?: "(Kosong)",
+                armorName = HeroGameState.equippedArmor?.name ?: "(Kosong)"
+            )
+        } else {
+            player
+        }
+
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(25, 22, 21))
@@ -28,7 +43,7 @@ object PlayerProfileDialog {
         }
 
         // Muat animasi karakter hero sesuai weapon dan armor yang dipakai
-        val frames = loadCharacterFrames(context, player.weaponName, player.armorName)
+        val frames = loadCharacterFrames(context, effectivePlayer.weaponName, effectivePlayer.armorName)
 
         // 1. Header Card (Avatar + Title + Name + Level/Coins)
         val headerCard = LinearLayout(context).apply {
@@ -56,32 +71,32 @@ object PlayerProfileDialog {
         }
 
         val rankTitle = when {
-            player.isAdmin -> "👑 ADMINISTRATOR & GAME CREATOR"
-            player.rank == 1 -> "👑 RANK #1 • MASTER OF FORGE"
-            player.rank == 2 -> "🥈 RANK #2 • GRAND BLACKSMITH"
-            player.rank == 3 -> "🥉 RANK #3 • ELITE WEAPONSMITH"
-            player.rank in 4..10 -> "⭐ TOP 10 BLACKSMITH (RANK #${player.rank})"
-            else -> "APPRENTICE BLACKSMITH (RANK #${player.rank})"
+            effectivePlayer.isAdmin -> "👑 ADMINISTRATOR & GAME CREATOR"
+            effectivePlayer.rank == 1 -> "👑 RANK #1 • MASTER OF FORGE"
+            effectivePlayer.rank == 2 -> "🥈 RANK #2 • GRAND BLACKSMITH"
+            effectivePlayer.rank == 3 -> "🥉 RANK #3 • ELITE WEAPONSMITH"
+            effectivePlayer.rank in 4..10 -> "⭐ TOP 10 BLACKSMITH (RANK #${effectivePlayer.rank})"
+            else -> "APPRENTICE BLACKSMITH (RANK #${effectivePlayer.rank})"
         }
 
         val rankTv = TextView(context).apply {
             text = rankTitle
             textSize = 11f
-            setTextColor(if (player.isAdmin) Color.rgb(255, 215, 0) else Color.rgb(245, 194, 99))
+            setTextColor(if (effectivePlayer.isAdmin) Color.rgb(255, 215, 0) else Color.rgb(245, 194, 99))
             setTypeface(typeface, Typeface.BOLD)
         }
         headerInfo.addView(rankTv)
 
         val nameTv = TextView(context).apply {
-            text = if (player.isAdmin) "👑 ${player.name.uppercase()}" else player.name.uppercase()
+            text = if (effectivePlayer.isAdmin) "👑 ${effectivePlayer.name.uppercase()}" else effectivePlayer.name.uppercase()
             textSize = 20f
-            setTextColor(if (player.isAdmin) Color.rgb(255, 225, 120) else Color.WHITE)
+            setTextColor(if (effectivePlayer.isAdmin) Color.rgb(255, 225, 120) else Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
         }
         headerInfo.addView(nameTv)
 
         val levelTv = TextView(context).apply {
-            text = "Level ${player.level} • ${player.coins} Coins"
+            text = "Level ${effectivePlayer.level} • ${effectivePlayer.coins} Coins"
             textSize = 13f
             setTextColor(Color.rgb(180, 180, 180))
         }
@@ -142,8 +157,13 @@ object PlayerProfileDialog {
         stageCard.addView(charFrameBox)
 
         // Label status gear yang tampak
+        val hasW = effectivePlayer.weaponName.isNotBlank() && !effectivePlayer.weaponName.contains("kosong", ignoreCase = true) && !effectivePlayer.weaponName.contains("none", ignoreCase = true)
+        val hasA = effectivePlayer.armorName.isNotBlank() && !effectivePlayer.armorName.contains("kosong", ignoreCase = true) && !effectivePlayer.armorName.contains("none", ignoreCase = true)
+        val wDisp = if (hasW) effectivePlayer.weaponName else "Tanpa Senjata"
+        val aDisp = if (hasA) effectivePlayer.armorName else "Tanpa Armor"
+
         val gearStatusTv = TextView(context).apply {
-            text = "⚔️ ${player.weaponName}  •  🛡️ ${player.armorName}"
+            text = "⚔️ $wDisp  •  🛡️ $aDisp"
             textSize = 12f
             setTextColor(Color.rgb(235, 215, 180))
             setTypeface(typeface, Typeface.BOLD)
@@ -200,9 +220,9 @@ object PlayerProfileDialog {
             }
         }
 
-        statsBox.addView(createStatCol("HP", "${player.hp}", Color.rgb(46, 204, 113)))
-        statsBox.addView(createStatCol("TOTAL ATK", "+${player.atk}", Color.rgb(241, 196, 15)))
-        statsBox.addView(createStatCol("TOTAL DEF", "+${player.def}", Color.rgb(52, 152, 219)))
+        statsBox.addView(createStatCol("HP", "${effectivePlayer.hp}", Color.rgb(46, 204, 113)))
+        statsBox.addView(createStatCol("TOTAL ATK", "+${effectivePlayer.atk}", Color.rgb(241, 196, 15)))
+        statsBox.addView(createStatCol("TOTAL DEF", "+${effectivePlayer.def}", Color.rgb(52, 152, 219)))
         root.addView(statsBox)
 
         // 4. Equipment Section
@@ -250,11 +270,12 @@ object PlayerProfileDialog {
             }
         }
 
-        root.addView(createEquipRow("SENJATA", player.weaponName, "+${player.atk - 5} ATK"))
-        root.addView(createEquipRow("ARMOR", player.armorName, "+${player.def - 2} DEF"))
+        val wBonus = if (hasW) "+${(effectivePlayer.atk - 5).coerceAtLeast(1)} ATK" else "+0 ATK"
+        val aBonus = if (hasA) "+${(effectivePlayer.def - 2).coerceAtLeast(1)} DEF" else "+0 DEF"
+        root.addView(createEquipRow("SENJATA", wDisp, wBonus))
+        root.addView(createEquipRow("ARMOR", aDisp, aBonus))
 
         // 5. Action Buttons: Duel PvP Simulasi & Kirim Gift Material / Ubah Nama
-        val isSelf = player.id == "self" || player.name.equals(HeroGameState.playerName, ignoreCase = true)
         val actionRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -286,7 +307,7 @@ object PlayerProfileDialog {
                     rightMargin = 12
                 }
                 setOnClickListener {
-                    simulateDuel(context, player)
+                    simulateDuel(context, effectivePlayer)
                 }
             }
             val giftBtn = Button(context).apply {
@@ -296,7 +317,7 @@ object PlayerProfileDialog {
                 setBackgroundColor(Color.rgb(245, 194, 99))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
-                    sendGift(context, player)
+                    sendGift(context, effectivePlayer)
                 }
             }
             actionRow.addView(duelBtn)
@@ -340,8 +361,12 @@ object PlayerProfileDialog {
      * Memuat frame animasi idle karakter 64x64 pixel art sesuai perlengkapan aktif pemain.
      */
     fun loadCharacterFrames(context: Context, weaponName: String?, armorName: String?): List<Bitmap> {
-        val wLower = weaponName?.lowercase().orEmpty()
-        val aLower = armorName?.lowercase().orEmpty()
+        val wLower = weaponName?.lowercase().orEmpty().trim()
+        val aLower = armorName?.lowercase().orEmpty().trim()
+
+        val hasWeapon = wLower.isNotEmpty() && !wLower.contains("kosong") && !wLower.contains("tanpa") && !wLower.contains("none")
+        val hasArmor = aLower.isNotEmpty() && !aLower.contains("kosong") && !aLower.contains("tanpa") && !aLower.contains("none") &&
+            ("armor" in aLower || "plate" in aLower || "iron" in aLower || "chestplate" in aLower || "chainmail" in aLower || "baju" in aLower || "batu" in aLower || "kayu" in aLower || "emas" in aLower || "stone" in aLower || "gold" in aLower)
 
         val role = when {
             "pickaxe" in wLower || "beliung" in wLower -> "PICKAXE"
@@ -356,8 +381,6 @@ object PlayerProfileDialog {
             else -> "KAYU"
         }
 
-        val hasArmor = ("armor" in aLower || "plate" in aLower || "iron" in aLower || "chestplate" in aLower || "chainmail" in aLower || "baju" in aLower || "batu" in aLower || "kayu" in aLower || "emas" in aLower) && !aLower.contains("tanpa") && !aLower.contains("kosong")
-
         val armorTier = when {
             "gold" in aLower || "emas" in aLower -> "ARMOR_GOLD"
             "iron" in aLower || "besi" in aLower || "steel" in aLower -> "ARMOR_IRON"
@@ -369,37 +392,45 @@ object PlayerProfileDialog {
 
         val baseFolders = mutableListOf<String>()
 
-        when (role) {
-            "PICKAXE" -> {
-                if (hasArmor) {
-                    baseFolders.add("VERSI ANIMASI PICKAXE $tier + ARMOR KAYU")
-                    baseFolders.add("VERSI ANIMASI PICKAXE BESI + ARMOR KAYU")
-                    baseFolders.add("VERSI ANIMASI PICKAXE KAYU + ARMOR KAYU")
-                } else {
-                    baseFolders.add("VERSI ANIMASI PICKAXE $tier")
-                    baseFolders.add("VERSI ANIMASI PICKAXE BESI")
-                    baseFolders.add("VERSI ANIMASI PICKAXE KAYU")
-                }
+        if (!hasWeapon) {
+            if (hasArmor) {
+                baseFolders.add("VERSI ARMOR KAYU")
+            } else {
+                baseFolders.add("VERSI KOSONGAN")
             }
-            "AXE" -> {
-                if (hasArmor) {
-                    baseFolders.add("VERSI ANIMASI AXE $tier + ARMOR KAYU")
-                    baseFolders.add("VERSI ANIMASI KAPAK $tier + ARMOR KAYU")
-                    baseFolders.add("VERSI ANIMASI AXE KAYU + ARMOR KAYU")
-                } else {
-                    baseFolders.add("VERSI ANIMASI KAPAK $tier")
-                    baseFolders.add("VERSI ANIMASI KAPAK KAYU")
+        } else {
+            when (role) {
+                "PICKAXE" -> {
+                    if (hasArmor) {
+                        baseFolders.add("VERSI ANIMASI PICKAXE $tier + ARMOR KAYU")
+                        baseFolders.add("VERSI ANIMASI PICKAXE BESI + ARMOR KAYU")
+                        baseFolders.add("VERSI ANIMASI PICKAXE KAYU + ARMOR KAYU")
+                    } else {
+                        baseFolders.add("VERSI ANIMASI PICKAXE $tier")
+                        baseFolders.add("VERSI ANIMASI PICKAXE BESI")
+                        baseFolders.add("VERSI ANIMASI PICKAXE KAYU")
+                    }
                 }
-            }
-            else -> {
-                if (hasArmor) {
-                    baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG $tier")
-                    baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG BESI")
-                    baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG KAYU")
-                } else {
-                    baseFolders.add("VERSI ANIMASI PEDANG $tier")
-                    baseFolders.add("VERSI ANIMASI PEDANG BESI")
-                    baseFolders.add("VERSI ANIMASI PEDANG KAYU")
+                "AXE" -> {
+                    if (hasArmor) {
+                        baseFolders.add("VERSI ANIMASI AXE $tier + ARMOR KAYU")
+                        baseFolders.add("VERSI ANIMASI KAPAK $tier + ARMOR KAYU")
+                        baseFolders.add("VERSI ANIMASI AXE KAYU + ARMOR KAYU")
+                    } else {
+                        baseFolders.add("VERSI ANIMASI KAPAK $tier")
+                        baseFolders.add("VERSI ANIMASI KAPAK KAYU")
+                    }
+                }
+                else -> {
+                    if (hasArmor) {
+                        baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG $tier")
+                        baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG BESI")
+                        baseFolders.add("VERSI ANIMASI ARMOR KAYU + PEDANG KAYU")
+                    } else {
+                        baseFolders.add("VERSI ANIMASI PEDANG $tier")
+                        baseFolders.add("VERSI ANIMASI PEDANG BESI")
+                        baseFolders.add("VERSI ANIMASI PEDANG KAYU")
+                    }
                 }
             }
         }

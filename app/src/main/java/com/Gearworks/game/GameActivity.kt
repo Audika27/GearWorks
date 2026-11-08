@@ -415,6 +415,9 @@ class GameActivity : AndroidApplication() {
         if (::cloudSaveSync.isInitialized) {
             cloudSaveSync.markDirty()
         }
+        if (durable) {
+            OnlineService.syncLeaderboardStats(cloudSession)
+        }
     }
 
     private fun migrateLegacyLocalSaveIfNeeded(userPrefsName: String) {

@@ -162,6 +162,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // Top HUD Regions
     private var forestLogoRegion: TextureRegion? = null
     private var goldCoinRegion: TextureRegion? = null
+    private var questIconRegion: TextureRegion? = null
+    private var merchantIconRegion: TextureRegion? = null
 
     // Middle Area - Header Bar
     private var castleLogoRegion: TextureRegion? = null
@@ -590,6 +592,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         forestLogoRegion = loadRegion("game/object/OTHER/LOGO/LOGO STARTING FOREST.png")
         goldCoinRegion = loadRegion("game/object/OTHER/LOGO/gold_coin.png")
             ?: loadRegion("game/object/OTHER/LOGO/koin.png")
+        questIconRegion = loadRegion("game/object/OTHER/LOGO/icon_quest_scroll.png")
+        merchantIconRegion = loadRegion("game/object/OTHER/LOGO/icon_merchant_shop.png")
 
         // Middle Area Header
         castleLogoRegion = loadRegion("game/object/OTHER/LOGO/LOGO KASTIL.png")
@@ -3314,27 +3318,42 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         drawPanel(1174f, y + 16f, 92f, 100f, 0.306f, 0.235f, 0.180f, 1f, 0.286f, 0.208f, 0.176f, 1f, 8f)
         drawCenteredText("+", 1220f, y + 66f, 1.35f, 1f, 0.96f, 0.84f, 1f)
 
-        // Floating Quest & Merchant pills stacked under coins
-        val qY = y + 146f
+        // Floating Quest & Merchant pills stacked under coins (compact & with icon)
+        val pillW = 380f
+        val pillH = 56f
+        val pillX = 890f
+        val qY = y + 144f
         val ready = GameStory.manager.readyToClaim
         val activeCh = GameStory.manager.activeChapter
         val qLabel = when {
-            ready -> "KLAIM!"
-            activeCh != null -> "BAB ${activeCh.chapterNumber}"
-            else -> "QUEST"
+            ready -> "KLAIM REWARD!"
+            activeCh != null -> "BAB ${activeCh.chapterNumber}: QUEST"
+            else -> "QUEST REALM"
         }
         val (qBgR, qBgG, qBgB) = if (ready) Triple(0.55f, 0.32f, 0.08f) else Triple(0.18f, 0.14f, 0.12f)
         val (qBdR, qBdG, qBdB) = if (ready) Triple(1f, 0.84f, 0f) else Triple(0.55f, 0.40f, 0.22f)
-        drawPanel(730f, qY, 560f, 74f, qBgR, qBgG, qBgB, 0.94f, qBdR, qBdG, qBdB, 1f, 8f)
-        drawCenteredText(qLabel, 1010f, qY + 45f, 0.88f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.50f else 0.75f, 1f)
+        drawPanel(pillX, qY, pillW, pillH, qBgR, qBgG, qBgB, 0.94f, qBdR, qBdG, qBdB, 1f, 6f)
 
-        val mY = qY + 84f
+        // Draw Quest Scroll Icon
+        game.batch.setColor(1f, 1f, 1f, 1f)
+        questIconRegion?.let { drawReg(it, pillX + 10f, qY + 7f, 42f, 42f) }
+        drawLeftText(qLabel, pillX + 60f, qY + 36f, 0.74f, if (ready) 1f else 0.95f, if (ready) 0.92f else 0.85f, if (ready) 0.50f else 0.75f, 1f)
+
+        val mY = qY + 66f
         val isMerchantUnlocked = GameStory.isMerchantUnlocked
-        val mLabel = if (isMerchantUnlocked) "TOKO" else "KUNCI"
+        val mLabel = if (isMerchantUnlocked) "TOKO MERCHANT" else "TOKO (TERKUNCI)"
         val (mBgR, mBgG, mBgB) = if (isMerchantUnlocked) Triple(0.24f, 0.18f, 0.12f) else Triple(0.12f, 0.10f, 0.09f)
         val (mBdR, mBdG, mBdB) = if (isMerchantUnlocked) Triple(0.85f, 0.65f, 0.25f) else Triple(0.35f, 0.30f, 0.28f)
-        drawPanel(730f, mY, 560f, 74f, mBgR, mBgG, mBgB, 0.94f, mBdR, mBdG, mBdB, 1f, 8f)
-        drawCenteredText(mLabel, 1010f, mY + 45f, 0.88f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
+        drawPanel(pillX, mY, pillW, pillH, mBgR, mBgG, mBgB, 0.94f, mBdR, mBdG, mBdB, 1f, 6f)
+
+        // Draw Merchant Shop Icon (or Lock)
+        game.batch.setColor(1f, 1f, 1f, 1f)
+        if (isMerchantUnlocked) {
+            merchantIconRegion?.let { drawReg(it, pillX + 10f, mY + 7f, 42f, 42f) }
+        } else {
+            lockRegion?.let { drawReg(it, pillX + 14f, mY + 9f, 36f, 38f) }
+        }
+        drawLeftText(mLabel, pillX + 60f, mY + 36f, 0.72f, if (isMerchantUnlocked) 1f else 0.65f, if (isMerchantUnlocked) 0.88f else 0.60f, if (isMerchantUnlocked) 0.45f else 0.55f, 1f)
     }
 
     private fun drawCoinBadgePill() {
@@ -3790,11 +3809,11 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
             return true
         }
-        if (uiX in 730f..1290f) {
-            if (rawY in 246f..320f) {
+        if (uiX in 870f..1290f) {
+            if (rawY in 235f..305f) {
                 game.onOpenQuest?.invoke()
                 return true
-            } else if (rawY in 330f..404f) {
+            } else if (rawY in 306f..380f) {
                 game.onOpenMerchant?.invoke()
                 return true
             }
