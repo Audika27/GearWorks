@@ -60,4 +60,39 @@ class HeroDamageTest {
         HeroGameState.updateRegen(1f)
         assertEquals(HeroGameState.maxHp, HeroGameState.hp)
     }
+    @Test fun stoneGolemKillsWeakArmorsButIsWinnableWithIronGearAtLevel20() {
+        assertEquals(40f, ZoneGdxScreen.BOSS_RESPAWN_COOLDOWN_SECONDS, 0.01f)
+        assertEquals(20, ZoneGdxScreen.BOSS_LEVEL)
+        assertEquals(760, ZoneGdxScreen.BOSS_MAX_HP)
+
+        fun simulateFightDamage(armorPath: String?, craftLevel: Int = 1, p1Hits: Int, p2Hits: Int): Int {
+            HeroGameState.resetToDefault()
+            repeat(19) { HeroGameState.levelUp() }
+            if (armorPath != null) {
+                HeroGameState.equipItem(EquipmentCatalog.grantCrafted(armorPath, craftLevel)!!)
+            }
+            var total = 0
+            repeat(p1Hits) { total += HeroGameState.receiveDamage(ZoneGdxScreen.BOSS_PHASE1_RAW_DAMAGE) }
+            repeat(p2Hits) { total += HeroGameState.receiveDamage(ZoneGdxScreen.BOSS_PHASE2_RAW_DAMAGE) }
+            return total
+        }
+
+        // Level 20 hero has 480 maxHp
+        // No armor, Wooden armor, and Stone armor all succumb over a 760 HP boss fight
+        assertEquals(480, simulateFightDamage(null, 1, p1Hits = 7, p2Hits = 10))
+        assertEquals(480, simulateFightDamage("game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN KAYU.png", 3, p1Hits = 8, p2Hits = 11))
+        assertEquals(480, simulateFightDamage("game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN BATU.png", 3, p1Hits = 8, p2Hits = 11))
+
+        // Crafted Iron Armor (Lv.3 required by factory upgrades) + Iron Sword (~8 P1 + 10 P2 hits) survives with real tension
+        val ironDamageTaken = simulateFightDamage("game/object/OTHER/EQUIPMENT/ARMOR/ARMOR BADAN BESI.png", 3, p1Hits = 8, p2Hits = 10)
+        assertTrue(ironDamageTaken in 380 until 480)
+        assertTrue(HeroGameState.hp > 0)
+    }
+    @Test fun stoneGolemResetsToFullHpAfter10SecondsWithoutDamage() {
+        assertEquals(10f, ZoneGdxScreen.BOSS_RESET_NO_DAMAGE_SECONDS, 0.01f)
+        assertFalse(ZoneGdxScreen.shouldResetBossHp(300, 760, 9.9f))
+        assertTrue(ZoneGdxScreen.shouldResetBossHp(300, 760, 10f))
+        assertFalse(ZoneGdxScreen.shouldResetBossHp(760, 760, 15f))
+        assertFalse(ZoneGdxScreen.shouldResetBossHp(0, 760, 15f))
+    }
 }

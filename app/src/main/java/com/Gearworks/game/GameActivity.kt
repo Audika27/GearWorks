@@ -191,6 +191,7 @@ class GameActivity : AndroidApplication() {
         game.onOpenFactoryScreen = { runOnUiThread { expandFactory(1f) } }
         game.onToggleZonePanel = { runOnUiThread { expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f) } }
         game.onOpenQuest = { runOnUiThread { StoryDialog.show(this) } }
+        game.onOpenZone2Portal = { runOnUiThread { ZonePortalDialog.show(this) } }
         game.onOpenMerchant = {
             runOnUiThread {
                 if (GameStory.isMerchantUnlocked) {

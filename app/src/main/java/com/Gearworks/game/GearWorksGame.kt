@@ -63,6 +63,7 @@ class GearWorksGame(initialForest: ForestProgress? = null) : Game() {
     var onOpenFactoryScreen: (() -> Unit)? = null
     var onOpenQuest: (() -> Unit)? = null
     var onOpenMerchant: (() -> Unit)? = null
+    var onOpenZone2Portal: (() -> Unit)? = null
     var zoneBgmMusic: Music? = null
 
     fun syncZoneBgm(isBossArenaActive: Boolean = false) {

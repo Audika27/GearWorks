@@ -544,9 +544,11 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
 
     private val worldTravel = WorldTravelRenderer()
     private val flexibleWorldTransform = Matrix4()
+    private val invFlexibleTransform = Matrix4()
     private val identityWorldTransform = Matrix4()
+    private val worldTouchVector = Vector3()
 
-    fun beginFlexibleWorld() {
+    private fun updateFlexibleWorldTransform() {
         val extra = if (homeReveal >= 0.99f) (game.visibleSceneHeight - 1640f) / 1374f else 0f
         val scale = 1f + 0.025f * extra
         val centerX = DESIGN_WIDTH / 2f
@@ -556,6 +558,10 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             .scale(scale, scale, 1f)
             .translate(-centerX, -centerY, 0f)
             .translate(game.travelShiftX, 0f, 0f)
+    }
+
+    fun beginFlexibleWorld() {
+        updateFlexibleWorldTransform()
         game.batch.transformMatrix = flexibleWorldTransform
     }
 
@@ -694,10 +700,12 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
             viewport.unproject(touchVector)
             val uiX = touchVector.x
             val uiY = DESIGN_HEIGHT - touchVector.y
+            var handledTopUi = false
             if (uiX in 1174f..1266f && uiY in 116f..216f) { /* Feedback tap without free debug coins */ }
             // Dropdown Menu: Menu Utama Toggle Button (uiY in 230f..298f, uiX in 980f..1295f)
             if (uiX in 980f..1295f && uiY in 230f..298f) {
                 game.topMenuDropdownOpen = !game.topMenuDropdownOpen
+                handledTopUi = true
             } else if (game.topMenuDropdownOpen) {
                 if (uiY in 295f..375f && uiX in 840f..1295f) {
                     if (uiX < 1070f) {
@@ -706,9 +714,21 @@ class ForestGdxScreen(private val game: GearWorksGame) : Screen {
                         game.onOpenMerchant?.invoke()
                     }
                     game.topMenuDropdownOpen = false
+                    handledTopUi = true
                 } else {
                     game.topMenuDropdownOpen = false
                 }
+            }
+            if (!handledTopUi && uiY < 2840f && showMonster && monsterZone != null) {
+                worldTouchVector.set(touchVector)
+                updateFlexibleWorldTransform()
+                invFlexibleTransform.set(flexibleWorldTransform).inv()
+                worldTouchVector.mul(invFlexibleTransform)
+                monsterZone.handleWorldTap(
+                    worldUiX = worldTouchVector.x,
+                    worldUiY = DESIGN_HEIGHT - worldTouchVector.y,
+                    screenUiY = uiY
+                )
             }
             if (uiY in 2840f..3014f) {
                 game.navigationLocked = false
