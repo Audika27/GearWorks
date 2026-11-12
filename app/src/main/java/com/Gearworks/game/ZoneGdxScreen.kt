@@ -69,7 +69,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         const val BOSS_LEVEL = 20
         const val BOSS_PHASE1_RAW_DAMAGE = 38
         const val BOSS_PHASE2_RAW_DAMAGE = 46
-        const val BOSS_RESPAWN_COOLDOWN_SECONDS = 40f
+        const val BOSS_RESPAWN_COOLDOWN_SECONDS = 60f
         const val BOSS_RESET_NO_DAMAGE_SECONDS = 10f
 
         fun shouldResetBossHp(bossHp: Int, bossMaxHp: Int, elapsedNoDamageSeconds: Float): Boolean =
