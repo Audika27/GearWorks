@@ -61,7 +61,7 @@ class HeroDamageTest {
         assertEquals(HeroGameState.maxHp, HeroGameState.hp)
     }
     @Test fun stoneGolemKillsWeakArmorsButIsWinnableWithIronGearAtLevel20() {
-        assertEquals(40f, ZoneGdxScreen.BOSS_RESPAWN_COOLDOWN_SECONDS, 0.01f)
+        assertEquals(60f, ZoneGdxScreen.BOSS_RESPAWN_COOLDOWN_SECONDS, 0.01f)
         assertEquals(20, ZoneGdxScreen.BOSS_LEVEL)
         assertEquals(760, ZoneGdxScreen.BOSS_MAX_HP)
 
