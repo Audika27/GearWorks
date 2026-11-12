@@ -267,13 +267,20 @@ object StoryDialog {
                     setTextColor(Color.WHITE)
                     typeface = Typeface.DEFAULT_BOLD
                     setOnClickListener {
+                        val claimedNumber = chapter.chapterNumber
+                        val hasOutro = GameStory.director.hasPendingClaimScene(claimedNumber)
                         val result = GameStory.manager.claimCurrentChapter()
                         if (result.success) {
                             Toast.makeText(context, "Berhasil klaim: ${result.message}", Toast.LENGTH_LONG).show()
                             onClaimed?.invoke()
                             dialog.dismiss()
-                            // Buka kembali dialog bab berikutnya jika ada
-                            if (result.nextChapter != null) {
+                            // Outro VN diputar setelah reward masuk; dialog bab
+                            // berikutnya baru dibuka kalau tidak ada outro.
+                            GameStory.director.onChapterClaim(claimedNumber)
+                            result.nextChapter?.let { next ->
+                                GameStory.director.onChapterStart(next.chapterNumber)
+                            }
+                            if (result.nextChapter != null && !hasOutro) {
                                 show(context, onClaimed)
                             }
                         } else {
@@ -298,15 +305,13 @@ object StoryDialog {
         root.addView(actionBtn)
 
         val replayPrologueBtn = Button(context).apply {
-            text = "📜 KISAH AWAL (SOSOK BAYANGAN)"
+            text = "📜 PUTAR ULANG PROLOGUE (VN)"
             textSize = 11f
             setBackgroundColor(Color.rgb(36, 28, 25))
             setTextColor(Color.rgb(255, 205, 90))
             setOnClickListener {
                 dialog.dismiss()
-                PrologueDialog.show(context) {
-                    show(context, onClaimed)
-                }
+                GameStory.director.startScene("prologue_awakening", force = true)
             }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

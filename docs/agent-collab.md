@@ -61,6 +61,9 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 
 | File | Owner | Task | Mulai | Status |
 |---|---|---|---|---|
+| `app/src/main/java/com/Gearworks/game/StoryOverlayView.kt` | Gemini | STORY-VN-02 | 2026-11-12 23:28 | Selesai |
+| `app/src/main/assets/game/object/CHAR/portrait/**` | Gemini | STORY-VN-02 | 2026-11-12 23:28 | Selesai |
+| `app/src/main/assets/game/object/OTHER/BG/**` | Gemini | STORY-VN-02 | 2026-11-12 23:28 | Selesai |
 
 > Kalau tabel ini kosong, tidak ada file yang sedang dikunci.
 
@@ -110,6 +113,8 @@ Kalau butuh perubahan di file milik agent lain, jangan edit sendiri. Tulis di ba
 | ONLINE-DEMO-02 | Fix leaderboard dobel saat rename + reset total data pemain | OpenCode | Selesai | `OnlineService.kt`, `GameActivity.kt`, `OnlineFeaturesTest.kt`, `supabase/reset_all_players.sql` | `[opencode] Fix leaderboard self merge by user id and add full player reset script` | Merge self by player_id, migrasi legacy sekali, reset auth+public data |
 | ONLINE-DEMO-03 | Nama chat ikut berubah saat rename + anti-duplikat pesan lokal | OpenCode | Selesai | `OnlineModels.kt`, `OnlineService.kt`, `GlobalChatDialog.kt`, `OnlineFeaturesTest.kt`, `supabase/migrations/202611090001_sync_chat_sender_name.sql` | `[opencode] Sync chat sender name after rename and dedupe local echo` | Trigger `leaderboard` -> `chat_messages.sender_name`, backfill pesan lama, `senderId` di ChatMessage, deteksi pesan sendiri via user id |
 | ONLINE-DEMO-04 | Isolasi akun saat logout/login tanpa proses app mati | OpenCode | Selesai | `GameActivity.kt`, `AuthSessionStore.kt` | `[opencode] Reset hero state on account switch to prevent save leakage` | Reset `HeroGameState` saat user id berubah, hapus nama panggilan lama saat akun berganti |
+| STORY-VN-01 | Logic VN: data model, director, naskah Prologue + Ch1, flag/affinity, save, integrasi overlay | OpenCode | Selesai | `StoryScene.kt`, `StoryDirector.kt`, `StoryScenes.kt`, `StoryQuestManager.kt`, `LocalGameStore.kt`, `GameActivity.kt`, `StoryDialog.kt`, `StoryOverlayView.kt`, `StoryDirectorTest.kt` | `[opencode] Add VN story engine, overlay shell, and tests` | 134 unit test hijau; 5 scene MVP; pilihan menyimpan flag + affinity; save v3 backward compatible |
+| STORY-VN-02 | Visual VN: 6 karakter (20 portrait), BG forge, frame dialogue, animasi | Gemini | Selesai | `StoryOverlayView.kt`, `assets/game/object/CHAR/portrait/**`, `assets/game/object/OTHER/BG/**` | `[gemini] Polish VN overlay with portraits, forge backgrounds, and animations` | 20 portrait 900x1200 + 3 BG forge; SKIP di-gate ke scene yang sudah pernah tamat; 134 unit test + instrumentation emulator lulus |
 
 Status yang dipakai: `Backlog`, `Aktif`, `Review`, `Selesai`, `Blocked`.
 
@@ -134,6 +139,41 @@ Tambahkan task baru di sini sebelum mulai, jangan langsung coding tanpa ID.
 ---
 
 ## Handoff log
+
+### Handoff — 2026-11-13 — STORY-VN-02 — Gemini → OpenCode / user
+- **Task:** Visual VN Prologue + Chapter 1: 6 karakter, portrait expressions, forge backgrounds, polish overlay.
+- **Status:** Selesai; `assembleDebug`, `assembleDebugAndroidTest`, dan 134 unit test lulus. Commit dibuat setelah konfirmasi user (tanpa push).
+- **Yang dikirim Gemini:**
+  - 20 portrait PNG 900x1200 di `assets/game/object/CHAR/portrait/{hero,smith,mera,barnaby,ardan,shadow}/`; semua expression sesuai brief + fallback `neutral.png`.
+  - 3 background 1350x2700: `BG FORGE.png`, `BG FORGE DARK.png`, `BG FORGE MEMORY.png`.
+  - `StoryOverlayView.kt` di-polish: frame dialogue, nameplate, tombol pilihan, AUTO/SKIP, embers, breathing portrait, animasi masuk, StaticLayout, touch states.
+  - `StoryOverlayVisualTest.kt` (androidTest) untuk capture 5 scene MVP ke `files/vn_captures`.
+- **Review OpenCode & perbaikan:**
+  - SKIP sekarang hanya aktif untuk scene yang sudah pernah tamat (`director.hasSeen`), baik di UI maupun `StoryDirector.skipScene()`.
+  - `calcSampleSize` memakai `||` supaya aset oversized tetap di-downsample.
+  - `stageCast` di-cap 3 speaker agar portrait tidak meluber saat cast berganti.
+  - `layoutPanels()` dipindah sebelum `drawCharacters()`; sebelumnya frame pertama memakai `boxRect` kosong sehingga portrait prologue tidak terlihat.
+  - Test visual sekarang menyelesaikan scene aktif sebelum memulai scene berikutnya, jadi capture `ch1_first_sword` benar-benar "Memori Pertama", bukan outro yang masih antre.
+  - Test `skipScene` diperbarui + test baru untuk first-playthrough gating.
+- **Verifikasi visual:** 6 capture dari emulator API 37 dicek — prologue, choice prologue, smelter, memory, outro cast, dan outro choice tampil sesuai scene; portrait, background, nameplate, dan choice tidak ada yang hilang/terpotong.
+- **Catatan:** `PrologueDialog.kt` lama sengaja dibiarkan; prologue kini lewat VN overlay. Save version tetap 3 dan save lama tetap valid.
+
+### Handoff — 2026-11-12 — STORY-VN-01 — OpenCode → Gemini / user
+- **Task:** Story VN redesign untuk demo: Prologue + Chapter 1, 6 karakter, pilihan, flag/affinity, save.
+- **Status:** Logic selesai; 134 unit test hijau; `assembleDebug` lulus. Commit dibuat setelah konfirmasi user (tanpa push).
+- **Yang sudah jalan:**
+  - `StoryScene.kt`: model `StoryScene`, `StoryBeat` (Say/Narrate/Choose), `StoryChoice`, `StoryEffect`, `StoryCondition`, `StoryTrigger`, `StoryBark`, resolver `{player}`.
+  - `StoryDirector.kt`: antrian scene, once-only, trigger event/chapter/zone, pilihan, flag, affinity (0–100), skip, attach/detach, blocked, restore/reset, `hasPendingClaimScene()`.
+  - `StoryScenes.kt`: 5 scene MVP — `prologue_awakening`, `ch1_intro`, `ch1_smelter`, `ch1_first_sword`, `ch1_outro`; semua 6 karakter tampil; prologue nyambung ke Ch1 lewat `nextSceneId`.
+  - `StoryQuestManager.kt`: `StorySaveState` menyimpan `seenScenes`, `storyFlags`, `affinity`; `GameStory.director` meneruskan semua event gameplay; `updateVnState()`.
+  - `LocalGameStore.kt`: encode/decode/validate field VN baru; save version tetap 3 dan save lama tetap valid.
+  - `StoryOverlayView.kt`: shell renderer full-screen — background, portrait loader + fallback `neutral.png`, placeholder siluet, dialogue box, nameplate, typewriter, choice, AUTO/SKIP, continue arrow, cache bitmap.
+  - `GameActivity.kt`: overlay dipasang di atas game view; prologue otomatis setelah startup veil; callback director; save saat scene selesai; block navigasi/back saat VN tampil; cleanup callback di `onDestroy`.
+  - `StoryDialog.kt`: klaim chapter memicu outro VN; tombol replay prologue memakai VN; dialog chapter berikutnya tidak dibuka kalau outro masih antre.
+  - `StoryDirectorTest.kt`: 15 test (trigger, once-only, queue/blocked, choice, condition, affinity clamp, skip, restore/reset, claim scene, kontrak naskah, `{player}`).
+- **Bug yang ditemukan test & sudah diperbaiki:** `advance()` saat `pendingReply` menaikkan `beatIndex` dua kali sehingga satu beat terlewat.
+- **Untuk Gemini:** baca `docs/gemini-brief-story-vn.md`. Fokus ke `StoryOverlayView.kt` + asset portrait/BG. Jangan ubah file logic.
+- **Catatan save:** pemain lama tanpa `seenScenes` akan melihat intro VN chapter aktif sekali saat pertama membuka build ini; prologue hanya diputar kalau `hasSeenPrologue` masih false.
 
 ### Handoff — 2026-11-08 — ONLINE-DEMO-02 — OpenCode → user
 - **Task:** Fix leaderboard dobel saat ganti nama + reset total data pemain.

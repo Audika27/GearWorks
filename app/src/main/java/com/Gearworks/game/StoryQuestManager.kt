@@ -66,7 +66,13 @@ data class StoryClaimResult(
 data class StorySaveState(
     val chapterIndex: Int = 0,
     val objectiveProgress: Map<String, Int> = emptyMap(),
-    val claimedChapters: Set<Int> = emptySet()
+    val claimedChapters: Set<Int> = emptySet(),
+    /** Scene VN yang sudah selesai; dipakai untuk once-only + replay. */
+    val seenScenes: Set<String> = emptySet(),
+    /** Flag pilihan cerita, mis. ch1_confront / mera_named. */
+    val storyFlags: Map<String, Int> = emptyMap(),
+    /** Affinity per karakter, disimpan sebagai nama enum StorySpeaker. */
+    val affinity: Map<String, Int> = emptyMap()
 )
 
 /**
@@ -326,9 +332,41 @@ class StoryQuestManager(
                 }
             }
         }
-        state = StorySaveState(chapterIndex, validProgress, claimed)
+        state = StorySaveState(
+            chapterIndex = chapterIndex,
+            objectiveProgress = validProgress,
+            claimedChapters = claimed,
+            seenScenes = source.seenScenes.filter { it.isNotBlank() && it.length <= 80 }.toSet(),
+            storyFlags = source.storyFlags
+                .filterKeys { it.isNotBlank() && it.length <= 80 }
+                .mapValues { it.value.coerceIn(0, 9999) },
+            affinity = source.affinity
+                .filterKeys { it.isNotBlank() && it.length <= 40 }
+                .mapValues { it.value.coerceIn(0, 100) }
+        )
         syncWorldStateLocked()
         notifyChanged()
+    }
+
+    /**
+     * Simpan state VN (scene yang sudah dilihat, flag, affinity) tanpa
+     * menyentuh progress objective. Dipanggil StoryDirector.
+     */
+    @Synchronized
+    fun updateVnState(
+        seenScenes: Set<String>,
+        storyFlags: Map<String, Int>,
+        affinity: Map<String, Int>
+    ) {
+        if (state.seenScenes == seenScenes &&
+            state.storyFlags == storyFlags &&
+            state.affinity == affinity
+        ) return
+        state = state.copy(
+            seenScenes = seenScenes,
+            storyFlags = storyFlags,
+            affinity = affinity
+        )
     }
 
     @Synchronized
@@ -430,34 +468,54 @@ object GameStoryRewardSink : StoryRewardSink {
 object GameStory {
     val manager = StoryQuestManager(GameStoryRewardSink)
 
-    fun restore(saved: StorySaveState?) = manager.restore(saved)
+    /** Engine VN; state-nya ikut tersimpan lewat manager.updateVnState(). */
+    val director = StoryDirector(StoryScenes.all).also { engine ->
+        engine.onPersist = { seen, flags, affinity ->
+            manager.updateVnState(seen, flags, affinity)
+        }
+    }
+
+    fun restore(saved: StorySaveState?) {
+        manager.restore(saved)
+        director.restore(saved)
+    }
+
+    fun resetAll() {
+        manager.reset()
+        director.reset()
+    }
 
     fun syncWorldState() = manager.syncWorldState()
 
+    private fun dispatch(event: StoryEvent) {
+        manager.onEvent(event)
+        director.onEvent(event)
+    }
+
     fun onWoodCollected(amount: Int) {
-        if (amount > 0) manager.onEvent(StoryEvent(StoryEventType.WOOD_COLLECTED, amount))
+        if (amount > 0) dispatch(StoryEvent(StoryEventType.WOOD_COLLECTED, amount))
     }
 
     fun onStoneMined(amount: Int) {
-        if (amount > 0) manager.onEvent(StoryEvent(StoryEventType.STONE_MINED, amount))
+        if (amount > 0) dispatch(StoryEvent(StoryEventType.STONE_MINED, amount))
     }
 
     fun onIronOreMined(amount: Int) {
-        if (amount > 0) manager.onEvent(StoryEvent(StoryEventType.IRON_ORE_MINED, amount))
+        if (amount > 0) dispatch(StoryEvent(StoryEventType.IRON_ORE_MINED, amount))
     }
 
     fun onIronBarProduced(amount: Int) {
-        if (amount > 0) manager.onEvent(StoryEvent(StoryEventType.IRON_BAR_PRODUCED, amount))
+        if (amount > 0) dispatch(StoryEvent(StoryEventType.IRON_BAR_PRODUCED, amount))
     }
 
     fun onMachineUpgraded(machineKey: String, newLevel: Int) {
         if (newLevel > 0) {
-            manager.onEvent(StoryEvent(StoryEventType.MACHINE_UPGRADED, newLevel, machineKey = machineKey))
+            dispatch(StoryEvent(StoryEventType.MACHINE_UPGRADED, newLevel, machineKey = machineKey))
         }
     }
 
     fun onGearCrafted(item: EquipmentItem) {
-        manager.onEvent(
+        dispatch(
             StoryEvent(
                 StoryEventType.GEAR_CRAFTED,
                 gearTier = EquipmentTier.of(item.id + item.iconAssetPath),
@@ -467,7 +525,7 @@ object GameStory {
     }
 
     fun onGearEquipped(item: EquipmentItem) {
-        manager.onEvent(
+        dispatch(
             StoryEvent(
                 StoryEventType.GEAR_EQUIPPED,
                 gearTier = EquipmentTier.of(item.id + item.iconAssetPath),
@@ -478,12 +536,12 @@ object GameStory {
 
     fun onMonsterDefeated(level: Int, isBoss: Boolean = false) {
         if (level > 0) {
-            manager.onEvent(StoryEvent(StoryEventType.MONSTER_DEFEATED, 1, isBoss = isBoss))
+            dispatch(StoryEvent(StoryEventType.MONSTER_DEFEATED, 1, isBoss = isBoss))
         }
     }
 
     fun onHeroLevelReached(level: Int) {
-        if (level > 0) manager.onEvent(StoryEvent(StoryEventType.HERO_LEVEL_REACHED, level))
+        if (level > 0) dispatch(StoryEvent(StoryEventType.HERO_LEVEL_REACHED, level))
     }
 
     val isMerchantUnlocked: Boolean get() = manager.isMerchantUnlocked

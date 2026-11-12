@@ -201,10 +201,19 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         saved.objectiveProgress.forEach { (key, value) -> progress.put(key, value) }
         val claimed = JSONArray()
         saved.claimedChapters.sorted().forEach { claimed.put(it) }
+        val seen = JSONArray()
+        saved.seenScenes.sorted().forEach { seen.put(it) }
+        val flags = JSONObject()
+        saved.storyFlags.forEach { (key, value) -> flags.put(key, value) }
+        val affinity = JSONObject()
+        saved.affinity.forEach { (key, value) -> affinity.put(key, value) }
         return JSONObject()
             .put("chapterIndex", saved.chapterIndex)
             .put("progress", progress)
             .put("claimed", claimed)
+            .put("seenScenes", seen)
+            .put("flags", flags)
+            .put("affinity", affinity)
     }
 
     private fun decodeStory(data: JSONObject): StorySaveState {
@@ -220,10 +229,35 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
         data.optJSONArray("claimed")?.let { saved ->
             for (index in 0 until saved.length()) claimed.add(saved.optInt(index))
         }
+        val seen = mutableSetOf<String>()
+        data.optJSONArray("seenScenes")?.let { saved ->
+            for (index in 0 until saved.length()) {
+                saved.optString(index, "").takeIf { it.isNotBlank() }?.let { seen.add(it) }
+            }
+        }
+        val flags = mutableMapOf<String, Int>()
+        data.optJSONObject("flags")?.let { saved ->
+            val keys = saved.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                flags[key] = saved.optInt(key, 0)
+            }
+        }
+        val affinity = mutableMapOf<String, Int>()
+        data.optJSONObject("affinity")?.let { saved ->
+            val keys = saved.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                affinity[key] = saved.optInt(key, 0)
+            }
+        }
         return StorySaveState(
             chapterIndex = data.optInt("chapterIndex", 0),
             objectiveProgress = progress,
-            claimedChapters = claimed
+            claimedChapters = claimed,
+            seenScenes = seen,
+            storyFlags = flags,
+            affinity = affinity
         )
     }
 
@@ -241,6 +275,31 @@ class LocalGameStore(context: Context, preferencesName: String = "gearworks_loca
             require(claimed.length() <= StoryQuestManager.CHAPTER_COUNT)
             for (index in 0 until claimed.length()) {
                 require(claimed.optInt(index) in 1..StoryQuestManager.CHAPTER_COUNT)
+            }
+        }
+        data.optJSONArray("seenScenes")?.let { seen ->
+            require(seen.length() <= 500)
+            for (index in 0 until seen.length()) {
+                val id = seen.optString(index, "")
+                require(id.length in 1..80)
+            }
+        }
+        data.optJSONObject("flags")?.let { flags ->
+            require(flags.length() <= 200)
+            val keys = flags.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                require(key.length in 1..80)
+                require(flags.optInt(key, 0) in 0..9999)
+            }
+        }
+        data.optJSONObject("affinity")?.let { affinity ->
+            require(affinity.length() <= 20)
+            val keys = affinity.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                require(key.length in 1..40)
+                require(affinity.optInt(key, 0) in 0..100)
             }
         }
     }

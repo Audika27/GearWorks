@@ -60,6 +60,7 @@ class GameActivity : AndroidApplication() {
     private var heroTransitionRunning = false
     private lateinit var transitionShield: View
     private lateinit var travelOverlay: ZoneTravelOverlay
+    private lateinit var storyOverlay: StoryOverlayView
 
     private companion object {
         /**
@@ -141,9 +142,14 @@ class GameActivity : AndroidApplication() {
         val startupVeil = HeroRevealView(this)
         startupVeil.onRevealFinished = {
             if (!localStore.hasSeenPrologue) {
-                PrologueDialog.show(this) {
-                    localStore.hasSeenPrologue = true
-                    saveProgress(durable = true)
+                // Prologue VN menggantikan PrologueDialog lama. Scene ini
+                // otomatis lanjut ke ch1_intro lewat nextSceneId.
+                GameStory.director.startScene("prologue_awakening", force = true)
+            } else {
+                // Save lama belum punya seenScenes: beri kesempatan sekali
+                // untuk melihat intro VN chapter yang sedang aktif.
+                GameStory.manager.activeChapter?.let { chapter ->
+                    GameStory.director.onChapterStart(chapter.chapterNumber)
                 }
             }
         }
@@ -190,7 +196,12 @@ class GameActivity : AndroidApplication() {
         game.onNavigateToZone = { runOnUiThread { goPage(true) } }
         game.onOpenFactoryScreen = { runOnUiThread { expandFactory(1f) } }
         game.onToggleZonePanel = { runOnUiThread { expandFactory(if (factoryScreenView.panelExpansion < 0.5f) 1f else 0f) } }
-        game.onOpenQuest = { runOnUiThread { StoryDialog.show(this) } }
+        game.onOpenQuest = {
+            runOnUiThread {
+                if (::storyOverlay.isInitialized && storyOverlay.isShowing) return@runOnUiThread
+                StoryDialog.show(this)
+            }
+        }
         game.onOpenZone2Portal = { runOnUiThread { ZonePortalDialog.show(this) } }
         game.onOpenMerchant = {
             runOnUiThread {
@@ -218,6 +229,44 @@ class GameActivity : AndroidApplication() {
             visibility = View.GONE
             isClickable = true
         }
+        storyOverlay = StoryOverlayView(this).apply {
+            director = GameStory.director
+            visibility = View.GONE
+        }
+        GameStory.director.onSceneStarted = { scene ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                storyOverlay.showScene(scene)
+            }
+        }
+        GameStory.director.onBeat = { beat ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                storyOverlay.showBeat(beat)
+            }
+        }
+        GameStory.director.onSceneEnded = { scene ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                storyOverlay.hideOverlay()
+                if (scene.id == "prologue_awakening") {
+                    localStore.hasSeenPrologue = true
+                }
+                saveProgress(durable = true)
+                if (scene.id == "ch1_outro") {
+                    // Teaser Chapter 2 selesai: tampilkan quest chapter baru.
+                    afkHandler.postDelayed({
+                        if (!isFinishing && !isDestroyed) StoryDialog.show(this)
+                    }, 500L)
+                }
+            }
+        }
+        GameStory.director.onStateChanged = {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && !cloudRestorePending) saveProgress()
+            }
+        }
+        GameStory.director.attach()
         setContentView(FrameLayout(this).apply {
             val full = FrameLayout.LayoutParams(-1, -1)
             addView(gameView, full)
@@ -225,6 +274,7 @@ class GameActivity : AndroidApplication() {
             addView(heroScreenView, FrameLayout.LayoutParams(-1, -1))
             addView(travelOverlay, FrameLayout.LayoutParams(-1, -1))
             addView(transitionShield, FrameLayout.LayoutParams(-1, -1))
+            addView(storyOverlay, FrameLayout.LayoutParams(-1, -1))
             addView(startupVeil, FrameLayout.LayoutParams(-1, -1))
         })
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -262,6 +312,7 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun expandFactory(target: Float) {
+        if (::storyOverlay.isInitialized && storyOverlay.isShowing) return
         if (game.navigationLocked) return
         lockNavigation()
         animateValue(factoryScreenView.panelExpansion, target,
@@ -288,6 +339,7 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun showHero() {
+        if (::storyOverlay.isInitialized && storyOverlay.isShowing) return
         if (game.navigationLocked || game.heroOverlayVisible) return
         game.heroOverlayVisible = true
         Gdx.app.postRunnable { Gdx.input.inputProcessor = null }
@@ -300,6 +352,7 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun goPage(toZone: Boolean) {
+        if (::storyOverlay.isInitialized && storyOverlay.isShowing) return
         if (game.navigationLocked) return
         if (game.heroOverlayVisible) {
             game.menuZone = toZone
@@ -334,6 +387,7 @@ class GameActivity : AndroidApplication() {
     }
 
     private fun travelToZone(index: Int, respawning: Boolean = false) {
+        if (::storyOverlay.isInitialized && storyOverlay.isShowing) return
         if (game.navigationLocked || index !in 0..4 || (HeroGameState.hp <= 0 && !respawning)) return
         if (index == 3 && !HeroGameState.crystalCliffUnlocked) return
         if (index == 4 && !HeroGameState.stoneGolemUnlocked) return
@@ -611,6 +665,11 @@ class GameActivity : AndroidApplication() {
     }
 
     override fun onDestroy() {
+        GameStory.director.detach()
+        GameStory.director.onSceneStarted = null
+        GameStory.director.onBeat = null
+        GameStory.director.onSceneEnded = null
+        GameStory.director.onStateChanged = null
         cloudResolveDialog?.dismiss()
         OnlineService.stopPresenceHeartbeat()
         afkHandler.removeCallbacks(afkTick)
@@ -640,6 +699,7 @@ class GameActivity : AndroidApplication() {
     private fun handleBackAction() {
         runOnUiThread {
             when {
+                ::storyOverlay.isInitialized && storyOverlay.isShowing -> Unit
                 game.heroOverlayVisible -> goPage(false)
                 factoryScreenView.panelExpansion > 0f -> expandFactory(0f)
                 game.menuZone -> goPage(false)
