@@ -63,6 +63,17 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         private const val DUNGEON_LAND_H = 1002f
         private const val TINY_RPG_SIZE = 860f
         private const val HERO_DRAW_SIZE = 185f
+
+        // Stone Golem Boss combat & respawn tuning (calibrated so No/Wood/Stone armor die at Lv.20, Iron armor+sword can win)
+        const val BOSS_MAX_HP = 760
+        const val BOSS_LEVEL = 20
+        const val BOSS_PHASE1_RAW_DAMAGE = 38
+        const val BOSS_PHASE2_RAW_DAMAGE = 46
+        const val BOSS_RESPAWN_COOLDOWN_SECONDS = 40f
+        const val BOSS_RESET_NO_DAMAGE_SECONDS = 10f
+
+        fun shouldResetBossHp(bossHp: Int, bossMaxHp: Int, elapsedNoDamageSeconds: Float): Boolean =
+            bossHp in 1 until bossMaxHp && elapsedNoDamageSeconds >= BOSS_RESET_NO_DAMAGE_SECONDS
     }
 
     enum class FocusMode {
@@ -271,6 +282,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     private var bossPhase2Triggered = false
     private var bossAttackCooldown = 0.9f
     private var bossPatrolPhase = 0f
+    private var bossNoDamageTimer = 0f
+    private var bossLastDamageTimeMs = 0L
 
     // Option A Boss Awakening Cinematic Sequence State (Zero-Allocation)
     private var bossAwakenTimer = 0f
@@ -371,11 +384,42 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
 
     // Dedicated Stone Golem Boss Arena (Destination 4 / Row 5) — anchored on the Rune Altar
     private val bossMonsters = arrayOf(
-        MonsterEntity(MobType.STONE_GOLEM, homeX = 755f, homeY = 1095f, maxHp = 240, level = 8, isBoss = true)
+        MonsterEntity(MobType.STONE_GOLEM, homeX = 755f, homeY = 1095f, maxHp = BOSS_MAX_HP, level = BOSS_LEVEL, isBoss = true)
     )
 
     private val currentMonsters: kotlin.Array<MonsterEntity>
         get() = if (currentDestinationIndex == 4) bossMonsters else regularMonsters
+
+    private fun resetBossToFullHp(notify: Boolean) {
+        val boss = bossMonsters[0]
+        boss.hp = boss.maxHp
+        boss.x = boss.homeX
+        boss.y = boss.homeY
+        boss.state = MobState.IDLE
+        boss.facingRight = false
+        boss.attackTimer = 0f
+        boss.hurtTimer = 0f
+        boss.knockbackTimer = 0f
+        bossPhase2Triggered = false
+        bossDisplayedHpRatio = 1f
+        bossAttackCooldown = 0.85f
+        bossNoDamageTimer = 0f
+        if (notify) {
+            showZoneNotification("Stone Golem recovered full HP!", success = false)
+        }
+    }
+
+    private fun advanceBossNoDamageReset(dt: Float) {
+        if (currentDestinationIndex != 4) return
+        val boss = bossMonsters[0]
+        if (boss.hp in 1 until boss.maxHp && boss.state != MobState.DYING) {
+            bossNoDamageTimer += dt
+            if (shouldResetBossHp(boss.hp, boss.maxHp, bossNoDamageTimer)) {
+                resetBossToFullHp(notify = true)
+                syncBossAudioState()
+            }
+        }
+    }
 
     private fun resetMonstersForZone() {
         monsterTargetIndex = -1
@@ -394,6 +438,13 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 boss.hp = boss.maxHp
                 boss.deathTimer = 0f
                 boss.respawnTimer = 0f
+                bossNoDamageTimer = 0f
+            } else if (bossLastDamageTimeMs > 0L) {
+                val wallElapsedSec = (System.currentTimeMillis() - bossLastDamageTimeMs) / 1000f
+                if (shouldResetBossHp(boss.hp, boss.maxHp, wallElapsedSec)) {
+                    boss.hp = boss.maxHp
+                    bossNoDamageTimer = 0f
+                }
             }
             boss.x = boss.homeX
             boss.y = boss.homeY
@@ -1278,6 +1329,15 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 monsterHeroAnimTime = 0f
                 heroRespawnTime = 0f
             }
+            if (currentDestinationIndex == 4) {
+                val boss = bossMonsters[0]
+                boss.animTime += dt
+                if (boss.state == MobState.ATTACKING || boss.state == MobState.WALKING) {
+                    boss.state = MobState.IDLE
+                    boss.attackTimer = 0f
+                }
+                advanceBossNoDamageReset(dt)
+            }
             heroRespawnTime += dt
             if (heroRespawnTime >= 30.0f) {
                 HeroGameState.hp = HeroGameState.maxHp
@@ -1291,6 +1351,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             }
             return
         }
+
+        advanceBossNoDamageReset(dt)
 
         // 1. Update each Orc mob's timers & states
         for (i in currentMonsters.indices) {
@@ -1327,8 +1389,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                         m.landedAttack = true
                         val damage = HeroGameState.receiveDamage(
                             when {
-                                m.isBoss && bossPhase2Triggered -> 18
-                                m.isBoss -> 14
+                                m.isBoss && bossPhase2Triggered -> BOSS_PHASE2_RAW_DAMAGE
+                                m.isBoss -> BOSS_PHASE1_RAW_DAMAGE
                                 m.type == MobType.BOAR -> 10
                                 else -> 8
                             }
@@ -1425,7 +1487,7 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                             m.deathTimer = 0f
                             m.state = MobState.IDLE
                             m.hp = 0
-                            m.respawnTimer = 5.5f
+                            m.respawnTimer = BOSS_RESPAWN_COOLDOWN_SECONDS
                             m.hurtTimer = 0f
                             m.knockbackTimer = 0f
                             bossDefeatWhiteFlash = 0f
@@ -1631,6 +1693,10 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
                 val baseAtk = HeroGameState.totalAtk
                 val damage = ((baseAtk / 5).coerceAtLeast(1)) * if (isSpecial) 2 else 1
                 activeTarget.hp -= damage
+                if (activeTarget.isBoss && damage > 0) {
+                    bossNoDamageTimer = 0f
+                    bossLastDamageTimeMs = System.currentTimeMillis()
+                }
                 activeTarget.knockbackTimer = if (activeTarget.isBoss) 0.20f else 0.35f
                 activeTarget.knockbackDir = if (activeTarget.x >= monsterHeroX) 1f else -1f
                 if (activeTarget.isBoss) {
@@ -1983,20 +2049,35 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
         val hideWorldUiForCinematic = (bossAwakenTimer > 0f && bossAwakenCinematicZoom && bossAwakenTimer < 1.75f) ||
             (boss.state == MobState.DYING && boss.deathTimer < 2.25f)
         if (!hideWorldUiForCinematic) {
-            val badgeW = 284f
-            val badgeH = 42f
+            val badgeW = 380f
+            val badgeH = 44f
             val badgeX = gateCenterX - badgeW * 0.5f
-            val badgeY = gateCenterY - gateH * 0.5f - 50f
+            val badgeY = gateCenterY - gateH * 0.5f - 52f
             if (isGateUnlocked) {
-                drawPanel(badgeX, badgeY, badgeW, badgeH, 0.08f, 0.28f, 0.34f, 0.92f, 0.35f, 0.95f, 1.0f, 1f, 4f)
-                drawCenteredText("GATE ZONA II: OPEN!", gateCenterX, badgeY + badgeH * 0.5f, 0.46f, 0.55f, 1.0f, 0.95f, 1f)
+                val pulse = 0.5f + 0.5f * sin(islandTime * 5f)
+                drawPanel(badgeX, badgeY, badgeW, badgeH, 0.08f, 0.28f, 0.34f, 0.94f, 0.35f, 0.92f + 0.08f * pulse, 1.0f, 1f, 6f)
+                drawCenteredText("ZONE II PORTAL: OPEN!", gateCenterX, badgeY + badgeH * 0.5f, 0.45f, 0.55f, 1.0f, 0.95f, 1f)
+
+                // Dedicated clickable button styled identically to Zone UI buttons (clear of braziers)
+                val btnW = 320f
+                val btnH = 58f
+                val btnX = gateCenterX - btnW * 0.5f
+                val btnY = gateCenterY + gateH * 0.5f + 24f
+                fillRect(0f, 0f, 0f, 0.48f, btnX + 4f, btnY + 6f, btnW, btnH)
+                drawPanel(
+                    btnX, btnY, btnW, btnH,
+                    0.46f, 0.28f, 0.10f, 0.96f,
+                    1.0f, 0.72f + 0.16f * pulse, 0.22f, 1f,
+                    8f
+                )
+                drawCenteredText("ENTER ZONE II", gateCenterX, btnY + btnH * 0.5f, 0.56f, 1f, 0.96f, 0.84f, 1f)
             } else {
-                drawPanel(badgeX, badgeY, badgeW, badgeH, 0.18f, 0.06f, 0.08f, 0.90f, 0.88f, 0.28f, 0.22f, 1f, 4f)
+                drawPanel(badgeX, badgeY, badgeW, badgeH, 0.18f, 0.06f, 0.08f, 0.90f, 0.88f, 0.28f, 0.22f, 1f, 6f)
                 lockRegion?.let {
                     game.batch.setColor(1f, 1f, 1f, 1f)
-                    drawReg(it, badgeX + 10f, badgeY + 4f, 32f, 34f)
+                    drawReg(it, badgeX + 10f, badgeY + 5f, 32f, 34f)
                 }
-                drawCenteredText("SEGEL ZONA II", gateCenterX + 14f, badgeY + badgeH * 0.5f, 0.46f, 1.0f, 0.75f, 0.68f, 1f)
+                drawCenteredText("ZONE II SEALED", gateCenterX + 14f, badgeY + badgeH * 0.5f, 0.45f, 1.0f, 0.75f, 0.68f, 1f)
             }
         }
 
@@ -3825,6 +3906,28 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
     // -------------------------------------------------------------------------
     // INPUT HANDLING: INSTANT RESPONSIVE TOUCH INTERACTIONS
     // -------------------------------------------------------------------------
+    /**
+     * Handles taps inside the active Zone scene (shared between ForestGdxScreen host and standalone ZoneGdxScreen).
+     * Expects [worldUiX]/[worldUiY] in un-transformed world design coordinates (0..1354, 0..3014 top-down)
+     * and [screenUiY] in screen top-down design coordinates for panel occlusion checks.
+     */
+    fun handleWorldTap(worldUiX: Float, worldUiY: Float, screenUiY: Float): Boolean {
+        val panelTopLimit = game.scenePanelTop?.invoke() ?: panelTop
+        if (screenUiY >= panelTopLimit) return false
+        if (currentDestinationIndex == 4 && worldUiX in 480f..875f && worldUiY in 530f..905f) {
+            val boss = bossMonsters[0]
+            val isGateUnlocked = !boss.isAlive && (boss.state != MobState.DYING || boss.deathTimer >= 2.15f)
+            if (isGateUnlocked) {
+                pickupSound?.play(0.85f)
+                game.onOpenZone2Portal?.invoke()
+            } else {
+                showZoneNotification("Defeat Stone Golem Boss to unlock Zone II Portal!", success = false)
+            }
+            return true
+        }
+        return false
+    }
+
     override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
         if (game.heroOverlayVisible) return true
         touchVector.set(screenX.toFloat(), screenY.toFloat(), 0f)
@@ -3881,6 +3984,8 @@ class ZoneGdxScreen(private val game: GearWorksGame) : Screen, InputProcessor {
             pickupSound?.play(0.85f)
             return true
         }
+
+        if (handleWorldTap(uiX, rawY, rawY)) return true
 
         if (rawY < 1640f * (1f - panelExpansion)) return false
 
